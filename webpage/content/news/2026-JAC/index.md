@@ -11,6 +11,4 @@ We are delighted that CView has been featured on the front page of the *Journal 
 
 CView is the group's open-source crystal-structure visualiser for DFT and materials researchers. Written in Rust with GTK4, it offers structure visualisation, k-path generation, XRD simulation and slab construction, and runs on Linux, Windows and macOS.
 
-[Read the paper](https://doi.org/10.1107/S1600576726009003) · [Manual and downloads](https://mavensgroup.github.io/cview/) · [Latest release](https://github.com/mavensgroup/cview/releases/latest)
-
-<!-- LinkedIn post: add the link here once the URL is available -->
+[Read the paper](https://doi.org/10.1107/S1600576726009003) · [Manual and downloads](https://mavensgroup.github.io/cview/) · [Latest release](https://github.com/mavensgroup/cview/releases/latest) · [LinkedIn post](https://www.linkedin.com/posts/mavensgroup_crystallography-materialsscience-dft-activity-7533975392605519872-Alv9)
