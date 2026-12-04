@@ -298,8 +298,9 @@ KS orbitals) yields the KS equations in their standard form:
 \qquad V\_{\rm eff} = V\_{\rm ext} + V\_{\rm H} + V\_{\rm xc}.
 \\]
 
-Note: \\(V\_{\rm eff}\\) depends on \\(\rho\\) which depends on the \\(\phi\_i\\) — the equations are
-nonlinear and must be solved self-consistently.
+Note: \\(V\_{\rm eff}\\) depends on \\(\rho\\) which depends on the \\(\phi\_i\\), so the equations must be
+solved self-consistently. With occupations \\(f\_i\\), each term of the derivative carries a factor
+\\(f\_i\\), which is divided out (or absorbed into the multipliers) for occupied orbitals.
 
 </div>
 
@@ -326,9 +327,51 @@ quantity is converged, and why is iterative solution necessary?
 **Answer Hint.** The SCF loop: (1) Start with an initial guess \\(\rho^{(0)}\\). (2) Construct
 \\(V\_{\rm eff}[\rho]\\). (3) Solve the KS eigenvalue problem to get \\(\\{\phi\_i, \epsilon\_i\\}\\). (4)
 Compute the output density \\(\rho^{\rm out} = \sum\_i f\_i |\phi\_i|^2\\). (5) Mix \\(\rho^{\rm in}\\) and
-\\(\rho^{\rm out}\\) to form the new input. Repeat until \\(|\rho^{\rm out} - \rho^{\rm in}| \lt \epsilon\_{\rm tol}\\).
+\\(\rho^{\rm out}\\) to form the new input. Repeat until the change in energy between passes and
+\\(\\|\rho^{\rm out} - \rho^{\rm in}\\|\\) are below their tolerances.
 Iteration is necessary because \\(V\_{\rm eff}\\) depends on \\(\rho\\), which in turn depends on the
 eigenstates of \\(V\_{\rm eff}\\) — a nonlinear self-consistency condition.
+
+</div>
+
+**Q3.4 [M]** A self-consistent LDA calculation for helium gives \\(\epsilon\_{1s} = -0.5703\\) Ha,
+\\(E\_{\rm H} = 1.9959\\) Ha, \\(E\_{\rm xc} = -0.9728\\) Ha and \\(\int V\_{\rm xc}\rho\\,d\mathbf{r} = -1.2747\\) Ha. Find the
+total energy. Why is \\(\int V\_{\rm H}\rho\\,d\mathbf{r} = 2E\_{\rm H}\\), while \\(\int V\_{\rm xc}\rho\\,d\mathbf{r} \neq 2E\_{\rm xc}\\)?
+
+<div class="remark">
+
+**Answer Hint.** \\(E = 2\epsilon\_{1s} - E\_{\rm H} - \int V\_{\rm xc}\rho + E\_{\rm xc} = -1.1406 - 1.9959 + 1.2747 - 0.9728 = -2.8346\\) Ha
+(the chapter's \\(-2.8345\\) comes from unrounded inputs). \\(E\_{\rm H}\\) is quadratic in \\(\rho\\), so
+\\(\int\rho\\,\delta E\_{\rm H}/\delta\rho = 2E\_{\rm H}\\) (Euler's theorem for a homogeneous functional of degree 2).
+The LDA exchange energy is homogeneous of degree \\(4/3\\), so \\(\int V\_{\rm x}\rho = \tfrac43E\_{\rm x}\\), and
+correlation is not homogeneous at all; in general \\(\int V\_{\rm xc}\rho\\) bears no fixed ratio to \\(E\_{\rm xc}\\).
+
+</div>
+
+**Q3.5 [S]** For one electron, what must the exact \\(E\_{\rm xc}\\) and \\(V\_{\rm xc}\\) be? For hydrogen,
+\\(E\_{\rm H} = 5/16\\) Ha; the LSDA gives \\(E\_{\rm x} = -0.268\\) and \\(E\_{\rm c} = -0.022\\) Ha on the exact density.
+What is the self-interaction error?
+
+<div class="remark">
+
+**Answer Hint.** With no interaction, \\(E\_{\rm H} + E\_{\rm xc} = 0\\) and \\(V\_{\rm H} + V\_{\rm xc} = 0\\), so \\(E\_{\rm x} = -E\_{\rm H}\\)
+and \\(E\_{\rm c} = 0\\), and the KS equation is the Schrödinger equation. LSDA:
+\\(0.3125 - 0.268 - 0.022 = +0.022\\) Ha \\(\approx 0.6\\) eV of residual self-interaction; the exchange part
+alone misses \\(0.044\\) Ha, partly offset by a correlation energy that should be zero.
+
+</div>
+
+**Q3.6 [S]** The Hartree potential is linear in \\(\rho\\). Why, then, is the SCF map
+\\(\rho\_{\rm out} = \mathcal{M}[\rho\_{\rm in}]\\) non-linear, and why does the inner eigenvalue solver not need to
+be converged fully in early SCF iterations?
+
+<div class="remark">
+
+**Answer Hint.** \\(\mathcal{M}\\) contains the solution of an eigenvalue problem: the orbitals, and so
+\\(\sum f\_i|\phi\_i|^2\\), depend non-linearly on \\(V\_{\rm eff}\\); \\(V\_{\rm xc}\\) is also non-linear in \\(\rho\\)
+(\\(\propto\rho^{1/3}\\) for LDA exchange). Accurate eigenvectors of a potential that will change in the next
+pass are wasted work, so codes do a few solver iterations per band and tighten the threshold as the
+density converges (QE reduces `diago_thr_init` automatically; VASP limits RMM-DIIS to `NRMM` steps).
 
 </div>
 

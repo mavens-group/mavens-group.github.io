@@ -34,7 +34,7 @@ ferromagnetic bcc Fe** that ties together all of Chapters 8–10.
 
 ### The Fixed-Point Formulation
 
-The SCF cycle of Chapter 3 (Section 3.4) consists of three computational steps: constructing
+The SCF cycle of Chapter 3 (Figure 3.2) consists of three computational steps: constructing
 \\(V\_{\rm eff}[\rho]\\) in the Kohn–Sham equations, diagonalising
 \\(\hat{h}\_{\rm KS}\\), and assembling
 \\(\rho\_{\rm out} = \sum\_i f\_i |\phi\_i|^2\\). We now recast this cycle as a **fixed-point
