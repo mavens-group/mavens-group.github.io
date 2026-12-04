@@ -33,7 +33,10 @@
         
         <script>
         window.MathJax = {
+          // Preload boldsymbol: autoloading it mid-typeset causes "Label multiply defined".
+          loader: { load: ['[tex]/boldsymbol'] },
           tex: {
+            packages: {'[+]': ['boldsymbol']},
             inlineMath:  [['\\(', '\\)']],
             displayMath: [['\\[', '\\]'], ['$$', '$$']],
             tags: 'ams',
@@ -43,12 +46,6 @@
           options: {
             skipHtmlTags: ['script','noscript','style','textarea','pre','code'],
           },
-          startup: {
-            ready() {
-              MathJax.startup.defaultReady();
-              MathJax.startup.promise.then(() => MathJax.typesetPromise());
-            }
-          }
         };
         </script>
         
@@ -84,7 +81,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9c1688a.js";
+            window.path_to_searchindex_js = "searchindex-836a2892.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -3901,7 +3898,7 @@ difference \(\theta(x) - \frac{1}{2}\,\mathrm{erfc}(x)\) in this basis and trunc
 \(N\) gives the MP approximation to the \(\delta\)-function:</p>
 <div>
 \begin{equation}
-    \tilde{\delta}_N(x) = \frac{e^{-x^2}}{\sqrt{\pi}} \sum_{n=0}^{N} A_n H_{2n}(x),
+    \tilde{\delta}_N(x) = e^{-x^2} \sum_{n=0}^{N} A_n H_{2n}(x),
     \label{eq:MP-delta}
 \end{equation}
 </div>
@@ -3922,7 +3919,7 @@ integration:</p>
 \(A_1 H_2(x) = -\frac{1}{4\sqrt{\pi}}(4x^2 - 2)\) to the \(\delta\)-function. Integrating gives:</p>
 <div>
 \begin{equation}
-    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) + \frac{1}{\sqrt{\pi}}\,x\,e^{-x^2},
+    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) - \frac{1}{2\sqrt{\pi}}\,x\,e^{-x^2},
     \qquad x = \frac{\epsilon_i - \epsilon_F}{\sigma}.}
     \label{eq:MP-N1}
 \end{equation}
@@ -4166,9 +4163,9 @@ density to produce the next iterate, and under what conditions this non-linear f
 iteration converges.</p>
 <p>Consider a concrete example. A spin-polarised calculation on a \(4 \times 4 \times 4\) supercell
 of bcc Fe (\(128\) atoms, \(\sim 50\,000\) plane waves per \(\mathbf{k}\)-point) will not converge
-with naive density iteration at any mixing parameter. The total energy oscillates indefinitely,
-swinging by several eV per iteration, because long-wavelength charge fluctuations slosh back
-and forth across the metallic Fermi surface with no restoring force. The same system converges
+with naive density iteration. The total energy oscillates and can swing by several eV per
+iteration, because the Kohn–Sham map strongly over-responds to long-wavelength charge
+fluctuations, which then slosh back and forth with growing amplitude. The same system converges
 smoothly in \(\sim 25\) iterations once Kerker preconditioning and Pulay mixing are applied. The
 difference is not a matter of patience — it is a qualitative change from divergence to
 convergence, rooted in the dielectric response of the electron gas.</p>
@@ -4240,9 +4237,13 @@ converges if and only if the <strong>spectral radius</strong> of \(J\) is less t
 condition is violated, the iteration diverges: small perturbations in the density are amplified
 rather than damped by successive KS cycles.</p>
 <h3 id="charge-sloshing-why-metals-are-difficult"><a class="header" href="#charge-sloshing-why-metals-are-difficult">Charge Sloshing: Why Metals Are Difficult</a></h3>
-<p>The physical content of the Jacobian becomes transparent in reciprocal space. For a
-homogeneous electron gas, the density response to a perturbation of wavevector \(\mathbf{G}\) is
-governed by the <strong>Lindhard dielectric function</strong>:</p>
+<p>The physical content of the Jacobian becomes transparent in reciprocal space. Suppose the input
+density is perturbed by \(\delta\rho_{\rm in}(\mathbf{G})\). This changes the Hartree potential by
+\(\delta V = v_c(G),\delta\rho_{\rm in}\), with \(v_c(G) = 4\pi e^2/G^2\), and the Kohn–Sham
+electrons respond with \(\delta\rho_{\rm out} = \chi_0(\mathbf{G}),\delta V\), where \(\chi_0 \lt 0\)
+is the non-interacting density–density response function. (We neglect the smaller
+exchange-correlation contribution and treat the system as homogeneous.) The <strong>Lindhard
+dielectric function</strong> is</p>
 <div>
 \begin{equation}
     \varepsilon(\mathbf{G}) = 1 - \frac{4\pi e^2}{G^2}\chi_0(\mathbf{G}),
@@ -4250,24 +4251,19 @@ governed by the <strong>Lindhard dielectric function</strong>:</p>
 \end{equation}
 </div>
 
-<p>where \(\chi_0(\mathbf{G})\) is the non-interacting density–density response function of the KS
-system. The KS map \(F\) relates the output density perturbation to the input perturbation
-through the inverse dielectric function: \(\delta\rho_{\rm out}(\mathbf{G}) =
-\varepsilon^{-1}(\mathbf{G})\,\delta\rho_{\rm in}(\mathbf{G})\). For the Jacobian, this means:</p>
+<p>so that \(\delta\rho_{\rm out} = (1-\varepsilon),\delta\rho_{\rm in}\), and the Jacobian is</p>
 <div>
 \begin{equation}
-    J(\mathbf{G}) \approx 1 - \varepsilon^{-1}(\mathbf{G}).
+    J(\mathbf{G}) \approx v_c(G)\,\chi_0(\mathbf{G}) = 1 - \varepsilon(\mathbf{G}).
     \label{eq:J-dielectric}
 \end{equation}
 </div>
 
-<p>For an insulator, there is a finite gap \(\Delta\) in the spectrum. The response function
-\(\chi_0\) remains bounded as \(G \to 0\), the dielectric constant \(\varepsilon(0)\) is finite
-(typically \(5\)–\(20\)), and all eigenvalues of \(J\) satisfy \(|\lambda| \lt 1\). The naive iteration
-converges, often rapidly.</p>
-<p>For a metal, the situation is qualitatively different. The density of states at the Fermi level
-is finite, so \(\chi_0(\mathbf{G}) \to -N(\epsilon_F)\) as \(G \to 0\) (the static Lindhard
-limit). The dielectric function diverges as:</p>
+<p>Since \(\varepsilon \ge 1\), every eigenvalue of \(J\) is zero or <strong>negative</strong>: the output density
+over-corrects, with the opposite sign to the input error. Naive iteration converges only if
+\(|J| \lt 1\), that is \(\varepsilon \lt 2\).</p>
+<p>For a metal, the density of states at the Fermi level is finite, so
+\(\chi_0(\mathbf{G}) \to -N(\epsilon_F)\) as \(G \to 0\), and the dielectric function diverges:</p>
 <div>
 \begin{equation}
     \varepsilon(\mathbf{G}) \approx 1 + \frac{k_{\rm TF}^2}{G^2}, \qquad G \to 0,
@@ -4276,34 +4272,26 @@ limit). The dielectric function diverges as:</p>
 </div>
 
 <p>where \(k_{\rm TF} = \sqrt{4\pi e^2 N(\epsilon_F)}\) is the <strong>Thomas–Fermi screening wavevector</strong>.
-This means \(\varepsilon^{-1}(\mathbf{G}) \to 0\) for small \(G\), and from equation
-\eqref{eq:J-dielectric}:</p>
+Therefore</p>
 <div>
 \begin{equation}
-    J(\mathbf{G}) \to 1 \quad \text{as} \quad G \to 0 \quad \text{(metals)}.
+    J(\mathbf{G}) \approx -\frac{k_{\rm TF}^2}{G^2} \to -\infty \quad \text{as} \quad G \to 0 \quad \text{(metals)}.
     \label{eq:charge-sloshing}
 \end{equation}
 </div>
 
-<p>The Jacobian has eigenvalues arbitrarily close to \(1\) for long-wavelength density fluctuations.
-These modes are neither damped nor amplified — they <strong>slosh</strong> back and forth between iterations
-without converging. This is the <strong>charge-sloshing instability</strong>, the dominant convergence
-problem in metallic DFT calculations. Physically, long-wavelength charge fluctuations in a
-metal cost very little energy (they are screened only weakly at long range), so the SCF cycle
-has no restoring force to drive them toward the self-consistent solution.</p>
+<p>A long-wavelength error is not merely slow to decay: it is <strong>amplified</strong> and changes sign at
+every iteration. This is the <strong>charge-sloshing instability</strong>, the dominant convergence problem
+in metallic DFT calculations. Physically, a small long-wavelength charge imbalance produces a
+large Coulomb potential (\(\propto 1/G^2\)), and the mobile electrons move far enough in response to
+overshoot. The larger the cell, the smaller the smallest \(G\), and the worse the problem.</p>
+<p>An insulator has no states at the Fermi level: \(\chi_0 \propto G^2\) at small \(G\), so
+\(\varepsilon\) tends to a finite constant. The instability does not grow with cell size, although
+naive iteration still fails if that constant exceeds 2, so some damping is needed.</p>
 <p>The key insight is that the convergence difficulty is <em>wavevector-dependent</em>: small-\(G\)
-components of the density converge slowly or not at all, while large-\(G\) components (short
-wavelength, within the screening cloud) converge quickly. An effective mixing scheme must
-therefore treat different Fourier components differently.</p>
-<p>To make this concrete: for fcc Al (a simple metal with \(k_{\rm TF} \approx 1.6\,\)Å\(^{-1}\)),
-the Jacobian eigenvalue for the smallest accessible \(\mathbf{G}\) in a conventional cell is
-\(\lambda \approx 0.97\). With simple mixing at \(\alpha = 0.3\), the convergence rate for this
-mode is \(|1 - 0.3(1 - 0.97)| = 0.991\) — meaning each iteration reduces the error by less
-than \(1\%\). Reaching \(10^{-6}\) convergence in this mode alone would require \(\sim 1400\)
-iterations. For bcc Fe with a denser Fermi surface, the situation is worse. By contrast, an
-insulator like MgO has \(\varepsilon(0) \approx 10\), giving \(\lambda \approx 0.9\) for the
-slowest mode and convergence in \(\sim 50\) iterations even with simple mixing — and much faster
-with Pulay extrapolation.</p>
+components of the metallic density are strongly over-corrected, while large-\(G\) components
+(where \(\varepsilon \approx 1\)) are barely affected. An effective mixing scheme must therefore
+treat different Fourier components differently.</p>
 <h2 id="density-mixing-schemes"><a class="header" href="#density-mixing-schemes">Density Mixing Schemes</a></h2>
 <p>With the fixed-point problem and its convergence difficulties established, we now derive the
 main mixing strategies used in practice. Each can be understood as a progressively more
@@ -4331,26 +4319,32 @@ a sequence of input–output pairs \((\rho_{\rm in}^{(n)}, \rho_{\rm out}^{(n)})
 
 <p>The effective iteration matrix is \(M = 1 - \alpha(1 - J)\), with eigenvalues
 \(\mu = 1 - \alpha(1 - \lambda)\) where \(\lambda\) is an eigenvalue of \(J\). Convergence requires
-\(|\mu| \lt 1\) for all eigenvalues, which gives the condition:</p>
+\(|\mu| \lt 1\) for all eigenvalues. For real \(\lambda \lt 1\) this gives the condition:</p>
 <div>
 \begin{equation}
-    \alpha \lt \frac{2}{1 + \lambda_{\rm max}}.
+    0 \lt \alpha \lt \frac{2}{1 - \lambda_{\rm min}} = \frac{2}{\varepsilon_{\rm max}},
     \label{eq:alpha-bound}
 \end{equation}
 </div>
 
-<p>For a metal with \(\lambda_{\rm max} \to 1\) (the charge-sloshing modes), this bound gives
-\(\alpha \lt 1\) — but the convergence rate for these modes is \(|1 - \alpha(1 - \lambda)| \approx
-1 - \alpha(1 - \lambda_{\rm max})\), which is very close to \(1\) for small \(\alpha\). Convergence
-is guaranteed but <em>extremely slow</em>: the long-wavelength modes creep toward self-consistency
-over hundreds of iterations.</p>
-<p><strong>Typical values:</strong> \(\alpha \sim 0.01\)–\(0.1\) for metals and magnetic systems; \(\alpha \sim
-0.3\)–\(0.7\) for insulators. The smaller values needed for metals reflect the charge-sloshing
-problem directly.</p>
+<p>where \(\lambda_{\rm min}\) is the most negative eigenvalue of \(J\) and
+\(\varepsilon_{\rm max} = 1 - \lambda_{\rm min}\). A small enough \(\alpha\) therefore always converges
+in this model, but at a price. The best choice, \(\alpha = 2/(\varepsilon_{\rm min} + \varepsilon_{\rm max})\),
+shrinks the error per iteration by the factor \((\kappa - 1)/(\kappa + 1)\), where
+\(\kappa = \varepsilon_{\rm max}/\varepsilon_{\rm min}\), and \(\varepsilon_{\rm min} \approx 1\) comes from the
+shortest wavelengths.</p>
+<p><strong>An estimate for aluminium</strong> (\(k_{\rm TF} \approx 2\) Å\(^{-1}\)). In the conventional cubic cell
+(\(a = 4.05\) Å) the smallest \(G = 2\pi/a\) gives \(\varepsilon_{\rm max} \approx 2.7\): optimal linear
+mixing gains a factor \(10^6\) in under \(20\) iterations. In a cell \(40\) Å long,
+\(\varepsilon_{\rm max} \approx 170\): stability requires \(\alpha \lt 0.012\), and the same reduction
+takes about \(1200\) iterations. Convergence is possible but <em>extremely slow</em>.</p>
+<p><strong>Typical values:</strong> \(\alpha \sim 0.01\)–\(0.1\) for metals and magnetic systems with plain linear
+mixing. Larger values (\(0.3\)–\(0.7\)) are common for insulators, but they rely on the history-based
+schemes below to remain stable.</p>
 <h3 id="kerker-preconditioning"><a class="header" href="#kerker-preconditioning">Kerker Preconditioning</a></h3>
 <p>The analysis of charge sloshing reveals that the convergence problem is concentrated at small
-\(\mathbf{G}\): long-wavelength components of the residual are barely damped, while
-short-wavelength components converge quickly. The <strong>Kerker preconditioner</strong> (Kerker, 1981)
+\(\mathbf{G}\): long-wavelength components of the residual are strongly over-corrected,
+while short-wavelength components converge quickly. The <strong>Kerker preconditioner</strong> (Kerker, 1981)
 addresses this by applying a \(\mathbf{G}\)-dependent damping to the residual before mixing.</p>
 <p>The idea is to approximate the inverse dielectric function and use it to precondition the
 residual. From equation \eqref{eq:eps-metal}, the metallic dielectric function at small \(G\) is
@@ -4486,12 +4480,13 @@ input–output history, then use it to compute a quasi-Newton update. This is <s
 <p>The Newton step for the fixed-point equation \(\rho - F[\rho] = 0\) would be:</p>
 <div>
 \begin{equation}
-    \rho^{(n+1)} = \rho^{(n)} - (1 - J)^{-1} R^{(n)} = \rho^{(n)} + G\, R^{(n)},
+    \rho^{(n+1)} = \rho^{(n)} + (1 - J)^{-1} R^{(n)} = \rho^{(n)} - G\, R^{(n)},
     \label{eq:newton-step}
 \end{equation}
 </div>
 
-<p>where \(G = -(1 - J)^{-1}\) is the inverse of the “SCF Jacobian” \((1 - J)\). Computing \(G\)
+<p>where \(G = -(1 - J)^{-1}\) is the inverse of the residual Jacobian
+\(\partial R/\partial\rho = J - 1\). Computing \(G\)
 exactly would require the full Jacobian \(J\), which is an \(N_{\rm PW} \times N_{\rm PW}\) matrix
 — completely intractable. The Broyden method builds an <em>approximation</em> \(G_n\) to \(G\) by
 requiring it to satisfy the <strong>secant condition</strong>: the approximate Jacobian must reproduce the
@@ -4506,8 +4501,8 @@ last observed input–residual relationship exactly.</p>
 </div>
 
 <p>The secant condition requires \(G_n \Delta R^{(n)} = \Delta\rho^{(n)}\). Among all matrices
-satisfying this condition, the <strong>Broyden rank-1 update</strong> chooses the one closest to \(G_{n-1}\)
-in the Frobenius norm:</p>
+satisfying this condition, <strong>Broyden’s second method</strong> chooses the one closest to \(G_{n-1}\)
+in the Frobenius norm, which gives a rank-1 update of the inverse Jacobian:</p>
 <div>
 \begin{equation}
     \boxed{G_n = G_{n-1} + \frac{(\Delta\rho^{(n)} - G_{n-1}\,\Delta R^{(n)})\,(\Delta R^{(n)})^T}{(\Delta R^{(n)})^T \Delta R^{(n)}}.}
@@ -4521,7 +4516,7 @@ one rank-1 correction. After \(n\) iterations, \(G_n\) has rank at most \(n\) pl
 and the update step is:</p>
 <div>
 \begin{equation}
-    \rho_{\rm in}^{(n+1)} = \rho_{\rm in}^{(n)} + G_n\, R^{(n)}.
+    \rho_{\rm in}^{(n+1)} = \rho_{\rm in}^{(n)} - G_n\, R^{(n)}.
     \label{eq:broyden-step}
 \end{equation}
 </div>
@@ -4531,13 +4526,9 @@ Instead, one stores the \(n\) vectors \(\{\Delta\rho^{(k)}, \Delta R^{(k)}\}\) a
 via a sequence of inner products and vector additions. For \(m\) stored iterations, this requires
 \(\mathcal{O}(m \cdot N_{\rm PW})\) storage and \(\mathcal{O}(m \cdot N_{\rm PW})\) operations per
 update — negligible compared to the KS diagonalisation.</p>
-<p><strong>Broyden’s second method</strong> (the “good Broyden” update) modifies the update formula to ensure
-that \(G_n\) remains symmetric. The physical motivation is that the true inverse Jacobian \(G\) of
-the SCF map inherits the symmetry of the density–density response function \(\chi\), which
-satisfies \(\chi(\mathbf{r}, \mathbf{r}') = \chi(\mathbf{r}', \mathbf{r})\) by time-reversal
-symmetry. A non-symmetric \(G_n\) can develop spurious antisymmetric components that couple
-charge and magnetisation modes or mix unrelated \(\mathbf{G}\)-vectors, leading to erratic
-convergence. The symmetric Broyden-2 update avoids this:</p>
+<p><strong>Broyden’s first method</strong> (often called the “good” Broyden method in numerical analysis) instead
+makes the smallest change to the Jacobian \(G_{n-1}^{-1}\) itself. Applying the Sherman–Morrison
+formula gives the corresponding update of the inverse:</p>
 <div>
 \begin{equation}
     G_n = G_{n-1} + \frac{(\Delta\rho^{(n)} - G_{n-1}\,\Delta R^{(n)})\,(\Delta\rho^{(n)})^T G_{n-1}}{(\Delta\rho^{(n)})^T G_{n-1}\,\Delta R^{(n)}}.
@@ -4545,8 +4536,9 @@ convergence. The symmetric Broyden-2 update avoids this:</p>
 \end{equation}
 </div>
 
-<p>In practice, Broyden-2 produces smoother convergence trajectories than Broyden-1, particularly
-for spin-polarised systems where the charge and magnetisation densities are mixed simultaneously.</p>
+<p>Both satisfy the same secant condition and neither update preserves symmetry in general. Density
+mixing usually builds on the second method, because it works directly with the inverse
+Jacobian.</p>
 <p><strong>Modified Broyden with metric:</strong> In practice, the inner products in the Broyden update can be
 weighted by a metric \(w(\mathbf{G})\) in reciprocal space, chosen to downweight high-\(G\)
 components (which are noisy and less important for convergence). This modified Broyden method
@@ -4566,7 +4558,7 @@ recommended settings:</p>
 <tr><th>System type</th><th>Recommended scheme</th><th>Typical parameters</th><th>Typical SCF iterations</th></tr>
 </thead>
 <tbody>
-<tr><td>Simple insulator (Si, NaCl)</td><td>Linear or Pulay</td><td>\(\alpha = 0.4\)–\(0.7\); no Kerker needed</td><td>\(10\)–\(15\)</td></tr>
+<tr><td>Simple insulator (Si, NaCl)</td><td>Pulay</td><td>\(\alpha = 0.4\)–\(0.7\); no Kerker needed</td><td>\(10\)–\(15\)</td></tr>
 <tr><td>Semiconductor with narrow gap</td><td>Pulay + mild Kerker</td><td>\(\alpha = 0.2\)–\(0.4\); \(k_0 \sim 1.0\) Å\(^{-1}\)</td><td>\(15\)–\(25\)</td></tr>
 <tr><td>Simple metal (Al, Cu)</td><td>Pulay + Kerker</td><td>\(\alpha = 0.05\)–\(0.2\); \(k_0 \sim 1.5\) Å\(^{-1}\)</td><td>\(15\)–\(30\)</td></tr>
 <tr><td>Magnetic metal (Fe, Ni)</td><td>Pulay + Kerker or Broyden</td><td>\(\alpha = 0.01\)–\(0.1\); \(k_0 \sim 1.5\) Å\(^{-1}\)</td><td>\(25\)–\(50\)</td></tr>
@@ -4736,8 +4728,8 @@ to RMM-DIIS at iteration \(5\) speeds up each step by \(\sim 40\%\).</p>
 \(TS \approx 0.3\,\)meV/atom confirms that \(\sigma = 0.2\,\)eV is acceptable.</p>
 <p><strong>What would go wrong with poor settings:</strong>
 With simple mixing (\(\alpha = 0.3\), no Kerker), the same system would oscillate for \(\gt 200\)
-iterations without converging — the charge-sloshing modes at small \(\mathbf{G}\) are barely
-damped. With Gaussian smearing (rather than MP \(N=1\)), the total energy
+iterations without converging — the charge-sloshing modes at small \(\mathbf{G}\) are
+over-corrected at every step. With Gaussian smearing (rather than MP \(N=1\)), the total energy
 would converge but the \(\sigma \to 0\) extrapolation would introduce an additional \(\sim 5\,\)meV
 error. With RMM-DIIS from the start (no initial Davidson), there is a risk of subspace collapse
 in the \(d\)-bands, which are nearly five-fold degenerate and prone to mixing.</p>
@@ -5701,7 +5693,7 @@ derive each from first principles.</p>
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="src/custom-cd58eebe.js"></script>
+        <script src="src/custom-dbd83f70.js"></script>
 
         <script>
         window.addEventListener('load', function() {

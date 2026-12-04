@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // formatting work normally — no delimiter fixing needed here.
     //
     // This code simply injects the .math-env-label as the first child of each
-    // matching div, then asks MathJax to retypeset.
+    // matching div. No retypeset: the labels contain no math.
     // =========================================================================
     var ENV_LABELS = {
         'theorem':     'Theorem',
@@ -92,9 +92,4 @@ document.addEventListener("DOMContentLoaded", function () {
             el.insertBefore(label, el.firstChild);
         });
     });
-
-    // Ask MathJax to retypeset after label injection
-    if (window.MathJax && window.MathJax.typesetPromise) {
-        window.MathJax.typesetPromise();
-    }
 });

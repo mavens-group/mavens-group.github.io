@@ -32,7 +32,10 @@
         
         <script>
         window.MathJax = {
+          // Preload boldsymbol: autoloading it mid-typeset causes "Label multiply defined".
+          loader: { load: ['[tex]/boldsymbol'] },
           tex: {
+            packages: {'[+]': ['boldsymbol']},
             inlineMath:  [['\\(', '\\)']],
             displayMath: [['\\[', '\\]'], ['$$', '$$']],
             tags: 'ams',
@@ -42,12 +45,6 @@
           options: {
             skipHtmlTags: ['script','noscript','style','textarea','pre','code'],
           },
-          startup: {
-            ready() {
-              MathJax.startup.defaultReady();
-              MathJax.startup.promise.then(() => MathJax.typesetPromise());
-            }
-          }
         };
         </script>
         
@@ -83,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9c1688a.js";
+            window.path_to_searchindex_js = "searchindex-836a2892.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -486,7 +483,7 @@ difference \(\theta(x) - \frac{1}{2}\,\mathrm{erfc}(x)\) in this basis and trunc
 \(N\) gives the MP approximation to the \(\delta\)-function:</p>
 <div>
 \begin{equation}
-    \tilde{\delta}_N(x) = \frac{e^{-x^2}}{\sqrt{\pi}} \sum_{n=0}^{N} A_n H_{2n}(x),
+    \tilde{\delta}_N(x) = e^{-x^2} \sum_{n=0}^{N} A_n H_{2n}(x),
     \label{eq:MP-delta}
 \end{equation}
 </div>
@@ -507,7 +504,7 @@ integration:</p>
 \(A_1 H_2(x) = -\frac{1}{4\sqrt{\pi}}(4x^2 - 2)\) to the \(\delta\)-function. Integrating gives:</p>
 <div>
 \begin{equation}
-    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) + \frac{1}{\sqrt{\pi}}\,x\,e^{-x^2},
+    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) - \frac{1}{2\sqrt{\pi}}\,x\,e^{-x^2},
     \qquad x = \frac{\epsilon_i - \epsilon_F}{\sigma}.}
     \label{eq:MP-N1}
 \end{equation}
@@ -789,7 +786,7 @@ updates—along with a unified SCF diagnostic toolkit and worked example tying t
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="src/custom-cd58eebe.js"></script>
+        <script src="src/custom-dbd83f70.js"></script>
 
 
 
