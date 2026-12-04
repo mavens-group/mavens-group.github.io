@@ -31,9 +31,12 @@ approximation. Why is this approximation justified?
 **Answer Hint.** The Hamiltonian has five terms: nuclear kinetic energy \\(\hat{T}\_n\\), electronic
 kinetic energy \\(\hat{T}\_e\\), electron–electron repulsion \\(\hat{V}\_{ee}\\), nuclear–nuclear repulsion
 \\(\hat{V}\_{nn}\\), and electron–nuclear attraction \\(\hat{V}\_{en}\\). Under Born–Oppenheimer, \\(\hat{T}\_n\\)
-is neglected and \\(\hat{V}\_{nn}\\) becomes a constant. Justification: nuclei are \\(\sim 10^3\\)–\\(10^5\\)
-times heavier than electrons, so they move on a far slower timescale. Electrons adiabatically
-follow the nuclear configuration, decoupling the two equations.
+is dropped and \\(\hat{V}\_{nn}\\) becomes a constant; \\(\hat V\_{en}\\) becomes a fixed external potential
+for the electrons. Justification: nuclei are \\(1836\\) (hydrogen) to about \\(4\times10^5\\) (uranium)
+times heavier than electrons, so they move much more slowly and the electrons follow them
+adiabatically. Vibrational quanta (\\(0.01\\)–\\(0.5\\) eV) are much smaller than electronic excitation
+energies (several eV), the ratio scaling as \\((m\_e/M)^{1/2}\\). The approximation fails where
+electronic states come close together, at avoided crossings and conical intersections.
 
 </div>
 
@@ -90,11 +93,45 @@ the nucleus from the other, reducing the effective nuclear charge it feels.
 E(\alpha\_{\rm opt}) = -\left(Z - \frac{5}{16}\right)^2 = -\left(\frac{27}{16}\right)^2 \approx -2.848 \text{ Ha} \approx -77.5 \text{ eV}.
 \\]
 
-*Comparison:* This is above the HF limit (\\(-77.9\\) eV) and experiment (\\(-79.0\\) eV), consistent
-with the variational principle — no approximation can go below the true ground state. The
-remaining \\(\sim 1.1\\) eV gap from experiment is **electron correlation**: the instantaneous
-\\(r\_{12}\\)-dependence of the wavefunction, absent in any single-product ansatz. This is precisely
-the correlation energy \\(E\_c\\) that DFT's \\(E\_{\rm xc}\\) must capture.
+*Comparison:* This is above the HF limit (\\(-77.87\\) eV) and the exact energy (\\(-79.01\\) eV), as the
+variational principle requires. Of the \\(1.52\\) eV gap, \\(0.38\\) eV comes from the restricted shape of
+the orbital (a single exponential) and disappears in the Hartree–Fock limit. The remaining
+\\(1.14\\) eV is **electron correlation**: the dependence of the wavefunction on \\(r\_{12}\\), which no
+product of orbitals can describe. It is part of what DFT's \\(E\_{\rm xc}\\) must capture.
+
+</div>
+
+**Q1.4 [M]** Show that the Hartree energy \\(E\_{\rm H}[\rho]\\) of the total density contains a spurious
+self-interaction of each electron, and that Hartree–Fock removes it exactly. Why, for the helium
+ground state, are the Hartree and Hartree–Fock equations identical? Why is the total energy not the
+sum of the orbital energies?
+
+<div class="remark">
+
+**Answer Hint.** With \\(\rho = \sum\_j|\phi\_j|^2\\), \\(E\_{\rm H}[\rho] = \tfrac12\sum\_{i,j}J\_{ij}\\), which includes
+\\(\tfrac12\sum\_i J\_{ii}\\), the repulsion of each electron with itself (nonzero even for hydrogen). In
+\\(E\_{\rm HF} = \sum\_i h\_{ii} + \tfrac12\sum\_{i,j}(J\_{ij} - K\_{ij})\\) the diagonal terms cancel because
+\\(K\_{ii} = J\_{ii}\\). For He 1s\\(^2\\), with \\(\hat J\\) and \\(\hat K\\) built from the 1s orbital, the Fock equation reads
+\\((\hat h\_0 + 2\hat J - \hat K)\phi\_{1s} = \epsilon\phi\_{1s}\\), and \\(\hat K\phi\_{1s} = \hat J\phi\_{1s}\\), so it becomes
+\\((\hat h\_0 + \hat J)\phi\_{1s} = \epsilon\phi\_{1s}\\): the orbital feels the potential of the other electron
+alone, which is the Hartree equation. Summing the orbital equations
+counts each pair interaction twice: \\(E = \sum\_i\epsilon\_i - \tfrac12\sum\_{i\neq j}J\_{ij}\\) (Hartree), or
+\\(E = 2\epsilon\_{1s} - J\_{1s1s}\\) for He.
+
+</div>
+
+**Q1.5 [S]** Thomas–Fermi theory gives \\(E = -0.7687\\,Z^{7/3}\\) Ha for a neutral atom. Compare with the
+Hartree–Fock energies of He (\\(-2.862\\) Ha) and Ne (\\(-128.55\\) Ha). Why is the error so large, and
+what qualitative failures accompany it? What does the Kohn–Sham scheme do differently?
+
+<div class="remark">
+
+**Answer Hint.** \\(-3.87\\) Ha for He (35% too low) and \\(-165.6\\) Ha for Ne (29%, about \\(1000\\) eV).
+The local uniform-gas kinetic energy is accurate only for slowly varying densities, while atoms
+have cusps, shells and exponential tails. Consequences: no shell structure, a density tail
+\\(\propto r^{-6}\\), and no chemical binding (Teller's theorem). Kohn–Sham computes the kinetic energy
+of non-interacting electrons exactly from orbitals and approximates only the much smaller
+exchange–correlation energy.
 
 </div>
 

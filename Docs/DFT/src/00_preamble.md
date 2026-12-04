@@ -84,7 +84,7 @@ best reviews.
 
 ## Units and Notation
 
-Formal derivations from Chapter 3 onward use **Hartree atomic units**,
+Equations use **Hartree atomic units**, introduced in Chapter 1:
 \\(\hbar = m\_e = e = 4\pi\varepsilon\_0 = 1\\), in which the kinetic-energy operator is
 \\(-\tfrac12\nabla^2\\) and the Coulomb interaction is \\(1/|\mathbf{r} - \mathbf{r}'|\\). Practical
 numbers, especially in Part II, are given in electronvolts and ångströms, as VASP reports them.
