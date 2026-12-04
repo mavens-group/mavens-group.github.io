@@ -23,7 +23,10 @@
 
 <script>
 window.MathJax = {
+  // Preload boldsymbol: autoloading it mid-typeset causes "Label multiply defined".
+  loader: { load: ['[tex]/boldsymbol'] },
   tex: {
+    packages: {'[+]': ['boldsymbol']},
     inlineMath:  [['\\(', '\\)']],
     displayMath: [['\\[', '\\]'], ['$$', '$$']],
     tags: 'ams',
@@ -33,12 +36,6 @@ window.MathJax = {
   options: {
     skipHtmlTags: ['script','noscript','style','textarea','pre','code'],
   },
-  startup: {
-    ready() {
-      MathJax.startup.defaultReady();
-      MathJax.startup.promise.then(() => MathJax.typesetPromise());
-    }
-  }
 };
 </script>
 

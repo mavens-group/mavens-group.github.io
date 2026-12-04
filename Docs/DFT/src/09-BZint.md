@@ -310,7 +310,7 @@ difference \\(\theta(x) - \frac{1}{2}\\,\mathrm{erfc}(x)\\) in this basis and tr
 
 <div>
 \begin{equation}
-    \tilde{\delta}_N(x) = \frac{e^{-x^2}}{\sqrt{\pi}} \sum_{n=0}^{N} A_n H_{2n}(x),
+    \tilde{\delta}_N(x) = e^{-x^2} \sum_{n=0}^{N} A_n H_{2n}(x),
     \label{eq:MP-delta}
 \end{equation}
 </div>
@@ -334,7 +334,7 @@ integration:
 
 <div>
 \begin{equation}
-    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) + \frac{1}{\sqrt{\pi}}\,x\,e^{-x^2},
+    \boxed{f_1(x) = \frac{1}{2}\,\mathrm{erfc}(x) - \frac{1}{2\sqrt{\pi}}\,x\,e^{-x^2},
     \qquad x = \frac{\epsilon_i - \epsilon_F}{\sigma}.}
     \label{eq:MP-N1}
 \end{equation}
