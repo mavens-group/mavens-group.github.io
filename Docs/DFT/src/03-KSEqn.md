@@ -192,14 +192,14 @@ actually runs.
 \\(\rho^\*(\mathbf{r})\\) such that
 
 \\[
-    \rho^\* = F[\rho^\*], \qquad F[\rho] \equiv \sum\_i |\phi\_i\[\rho\](\mathbf{r})|^2,
+    \rho^\* = \mathcal{M}[\rho^\*], \qquad \mathcal{M}[\rho] \equiv \sum\_i |\phi\_i\[\rho\](\mathbf{r})|^2,
 \\]
 
 where the right-hand side is constructed by (i) building \\(V\_{\rm eff}[\rho]\\), (ii) solving the
-KS equations for the orbitals, and (iii) summing the orbital densities. The map \\(F\\) is
+KS equations for the orbitals, and (iii) summing the orbital densities. The map \\(\mathcal{M}\\) is
 **non-linear** in \\(\rho\\) — \\(V\_{\rm H}\\) and \\(V\_{\rm xc}\\) are non-linear functionals of the
 density — so the fixed point cannot be found by direct linear algebra. Instead it is found by
-iteration: \\(\rho^{(n+1)} = F[\rho^{(n)}]\\), possibly with mixing to ensure convergence (Chapter
+iteration: \\(\rho^{(n+1)} = \mathcal{M}[\rho^{(n)}]\\), possibly with mixing to ensure convergence (Chapter
 10). The number of SCF iterations is typically 20–80 for a converged calculation.
 
 **The eigenvalue solver is a linear iterative method.** Inside step (ii) of each SCF iteration,
@@ -220,7 +220,7 @@ plots, but they solve different mathematical problems with different convergence
 
 | Feature | SCF (outer) | Eigenvalue solver (inner) |
 |---|---|---|
-| Mathematical problem | Non-linear fixed point \\(\rho = F[\rho]\\) | Linear eigenvalue \\(A\mathbf{x} = \lambda\mathbf{x}\\) |
+| Mathematical problem | Non-linear fixed point \\(\rho = \mathcal{M}[\rho]\\) | Linear eigenvalue \\(A\mathbf{x} = \lambda\mathbf{x}\\) |
 | Variable | Density \\(\rho(\mathbf{r})\\) | Orbital coefficients \\(\\{c\_{\mathbf{G},i}\\}\\) |
 | Convergence theory | Banach fixed-point + spectral analysis of Jacobian | Krylov subspace / Rayleigh–Ritz |
 | Acceleration | Pulay/Broyden mixing (Chapter 10) | Davidson/RMM-DIIS subspace expansion (Chapter 8) |
@@ -264,7 +264,7 @@ This procedure is shown schematically in Figure 3.1.
 <figcaption style="text-align:center; font-size:0.9em; color:#555;">
 
 **Figure 3.1.** The DFT SCF cycle. The **outer loop** (purple dashed border) implements
-density self-consistency: a non-linear fixed-point iteration \\(\rho = F[\rho]\\) accelerated
+density self-consistency: a non-linear fixed-point iteration \\(\rho = \mathcal{M}[\rho]\\) accelerated
 by mixing schemes. The **inner loop** (blue dashed border) implements the linear eigenvalue
 solver \\(\hat{h}\_{\rm KS}\phi = \epsilon\phi\\) at fixed effective potential, itself an
 iterative method (Davidson, RMM-DIIS) that builds the eigenspace through matrix-vector

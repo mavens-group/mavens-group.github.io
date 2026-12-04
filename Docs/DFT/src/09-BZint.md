@@ -657,11 +657,10 @@ dynamics.
 
 Combining the inner iterative eigensolver (Chapter 8) with Monkhorst–Pack \\(\mathbf{k}\\)-point
 sampling and Fermi-surface smearing (this chapter) completes one full evaluation of the Kohn–Sham
-map \\(\rho\_{\rm in} \mapsto \rho\_{\rm out} = F[\rho\_{\rm in}]\\) (here \\(F\\) denotes the map, not the
-free energy), with smoothly varying occupations and a variational free energy \\(E - \sigma S\\).
+map \\(\rho\_{\rm in} \mapsto \rho\_{\rm out} = \mathcal{M}[\rho\_{\rm in}]\\), with smoothly varying occupations and a variational free energy \\(E - \sigma S\\).
 
 With the map well defined at fixed nuclear coordinates, the remaining computational
-task is to drive the non-linear fixed-point equation \\(F[\rho^\*] = \rho^\*\\) to convergence
+task is to drive the non-linear fixed-point equation \\(\mathcal{M}[\rho^\*] = \rho^\*\\) to convergence
 without triggering long-wavelength charge-sloshing instabilities in metals. **Chapter 10** develops
 the density-mixing machinery—linear mixing, Kerker preconditioning, Pulay/DIIS, and Broyden
 updates—along with a unified SCF diagnostic toolkit and worked example tying together Chapters 8–10.

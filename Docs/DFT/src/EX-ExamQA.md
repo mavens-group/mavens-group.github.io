@@ -648,34 +648,76 @@ NiO, forms one of its edges.
 
 ### Chapter 8 — Eigenvalue Solvers
 
-**Q8.1 [S]** Why is the full diagonalisation of the KS Hamiltonian impractical for large
-systems? What is the computational scaling of full diagonalisation, and how do iterative methods
-improve on this?
+**Q8.1 [S]** Estimate the number of plane waves for a \\(100\\)-atom silicon cell
+(\\(20\\) Å\\(^3\\) per atom) at a cutoff of \\(400\\) eV. How much memory would the full Hamiltonian
+matrix need, and how much the occupied orbitals? Why do plane-wave codes never build the matrix?
 
 <div class="remark">
 
-**Answer Hint.** The KS Hamiltonian has dimension \\(N\_{\rm PW} \times N\_{\rm PW}\\), where
-\\(N\_{\rm PW}\\) grows with the system size and \\(E\_{\rm cut}\\). Full diagonalisation (e.g., LAPACK)
-scales as \\(\mathcal{O}(N\_{\rm PW}^3)\\), which becomes prohibitive for \\(N\_{\rm PW} \sim 10^5\\)–\\(10^6\\).
-Iterative methods (Davidson, RMM-DIIS) exploit the fact that only the \\(N\_{\rm occ} \ll N\_{\rm PW}\\)
-lowest eigenpairs are needed. They build a small Krylov/Rayleigh–Ritz subspace, diagonalise
-within it, and refine — achieving \\(\mathcal{O}(N\_{\rm PW} \times N\_{\rm occ})\\) per iteration.
+**Answer Hint.** \\(N\_{\rm PW} \approx \Omega k\_c^3/(6\pi^2)\\) with \\(k\_c = \sqrt{400/3.81}\\) Å\\(^{-1}\\)
+\\(= 10.2\\) Å\\(^{-1}\\), so about \\(18\\) plane waves per Å\\(^3\\) and \\(N\_{\rm PW} \approx 36\\,000\\) for
+\\(\Omega = 2000\\) Å\\(^3\\). The complex matrix needs \\(N\_{\rm PW}^2 \times 16\\) bytes \\(\approx 21\\) GB and
+\\(\sim N\_{\rm PW}^3 \approx 5\times10^{13}\\) operations to diagonalise, at every \\(\mathbf{k}\\)-point and SCF
+step. The \\(200\\) occupied bands need \\(200 \times 36\\,000 \times 16\\) bytes \\(\approx 115\\) MB. Iterative
+solvers need only \\(\hat h|\phi\rangle\\): kinetic energy diagonal in \\(\mathbf{G}\\), local potential
+diagonal in \\(\mathbf{r}\\), joined by FFTs at \\(\mathcal{O}(N\_{\rm PW}\log N\_{\rm PW})\\) per band; the rest is
+\\(\mathcal{O}(N\_{\rm bands}^2 N\_{\rm PW})\\) linear algebra. And while the potential is not yet
+self-consistent, exact eigenvectors would be wasted.
 
 </div>
 
-**Q8.2 [M]** Describe the Davidson diagonalisation algorithm. What is the subspace expansion
-step, and how does it avoid recomputing the full Hamiltonian?
+**Q8.2 [M]** Derive the Davidson correction vector from the first-order equation for the error of
+a Ritz vector. Why would solving that equation exactly be useless? Why must the residual be
+preconditioned in a plane-wave basis, and what happens to the cost without it as the cutoff is
+raised? Does Davidson converge quadratically?
 
 <div class="remark">
 
-**Answer Hint.** Starting from a trial subspace \\(\\{|\psi\_i\rangle\\}\\): (1) Compute the Rayleigh
-quotient \\(\epsilon\_i = \langle\psi\_i|\hat{H}|\psi\_i\rangle/\langle\psi\_i|\psi\_i\rangle\\) — only
-matrix-vector products \\(\hat{H}|\psi\_i\rangle\\) are needed, not matrix elements. In a plane-wave
-code this is done via FFT in \\(\mathcal{O}(N\_{\rm PW}\log N\_{\rm PW})\\). (2) Compute residuals
-\\(|r\_i\rangle = (\hat{H} - \epsilon\_i)|\psi\_i\rangle\\). (3) Apply a **preconditioner**
-\\(\hat{D}^{-1}\\) (diagonal in \\(\mathbf{G}\\)-space: \\(D\_{\mathbf{G}} = \lvert\mathbf{k}+\mathbf{G}\rvert^2/2 + \epsilon\_0\\)) to obtain search directions that are steepest-descent steps in kinetic-energy-weighted
-distance. (4) Orthogonalise and add to the subspace; diagonalise the small projected Hamiltonian;
-iterate. Convergence is quadratic near the solution.
+**Answer Hint.** For a Ritz pair \\((\theta, \tilde\phi)\\) with residual \\(r = (\hat h - \theta)\tilde\phi\\), the
+correction \\(\delta\\) satisfies \\((\hat h - \theta)\delta \approx -r\\). The exact solution is
+\\(\delta = -\tilde\phi\\), already in the subspace. Replacing \\(\hat h\\) by its (kinetic) diagonal gives
+\\(t(\mathbf{G}) = r(\mathbf{G})/(\tfrac12|\mathbf{k}+\mathbf{G}|^2 + \bar V - \theta)\\), regularised where the
+denominator is small; Jacobi–Davidson instead solves the equation orthogonal to \\(\tilde\phi\\).
+Error components at large \\(|\mathbf{G}|\\) appear in \\(r\\) multiplied by kinetic energies up to
+\\(E\_{\rm cut}\\), so an unpreconditioned residual is dominated by them, and the iteration count grows
+with the cutoff (in the silicon model of the chapter, from \\(66\\) to \\(231\\) applications of
+\\(\hat h\\) per band between \\(7\\) and \\(28\\) Ry, against a constant \\(24\\) with preconditioning).
+Convergence is linear, not quadratic: the residual falls by a roughly constant factor per
+iteration.
+
+</div>
+
+**Q8.3 [M]** In RMM-DIIS, derive the linear system for the coefficients \\(c\_k\\) that minimise
+\\(\\|\sum\_k c\_k r^{(k)}\\|^2\\) under \\(\sum\_k c\_k = 1\\). Why is the first step written
+\\(\phi^{(1)} = \phi^{(0)} - \lambda \hat K r^{(0)}\\) with \\(\lambda > 0\\)? Why does RMM-DIIS need an
+orthonormalisation and subspace rotation after its per-band iterations, and what does VASP do to
+protect it at the start of a calculation?
+
+<div class="remark">
+
+**Answer Hint.** With \\(B\_{jk} = \langle r^{(j)}|r^{(k)}\rangle\\), make
+\\(\mathbf{c}^\dagger\mathbf{B}\mathbf{c} - \mu(\sum\_k c\_k - 1)\\) stationary: \\(\mathbf{B}\mathbf{c} = (\mu/2)\mathbf{1}\\) and
+\\(\mathbf{1}^T\mathbf{c} = 1\\), a bordered system of dimension one more than the history. The residual is
+half the gradient of the Rayleigh quotient and \\(\hat K\\) is positive, so a descent step goes against
+\\(\hat K r\\). The residual norm vanishes at every eigenvector, so each band is drawn to the nearest
+one, and nothing in the per-band iteration keeps bands apart; without orthonormalisation, bands
+collapse onto the same state. VASP starts with non-self-consistent steps (`NELMDL`, \\(-12\\) for a
+random start with `ALGO = VeryFast`) or with Davidson (`ALGO = Fast`).
+
+</div>
+
+**Q8.4 [S]** A VASP run on \\(128\\) cores has \\(16\\) irreducible \\(\mathbf{k}\\)-points and \\(480\\) bands. With
+`KPAR = 4` and `NCORE = 8`, how many processes work on each \\(\mathbf{k}\\)-point, how many band groups
+are there, and how many bands does each hold? Which level of parallelism communicates least, and
+what limits it?
+
+<div class="remark">
+
+**Answer Hint.** \\(128/4 = 32\\) processes per \\(\mathbf{k}\\)-group, each handling \\(4\\) of the
+\\(\mathbf{k}\\)-points in turn; `NPAR` \\(= 32/8 = 4\\) band groups of \\(120\\) bands, each band's FFTs shared
+by \\(8\\) processes. \\(\mathbf{k}\\)-point parallelism communicates least, since \\(\mathbf{k}\\)-points interact only
+through the density, but it is limited by the number of irreducible \\(\mathbf{k}\\)-points and by memory,
+because every \\(\mathbf{k}\\)-group holds a full copy of the data.
 
 </div>
 
