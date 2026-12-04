@@ -11,14 +11,15 @@ smearing (Chapter 9) assign occupations across the Fermi surface to form the out
 density to produce the next iterate, and under what conditions this non-linear fixed-point
 iteration converges.
 
-Consider a concrete example. A spin-polarised calculation on a \\(4 \times 4 \times 4\\) supercell
-of bcc Fe (\\(128\\) atoms, \\(\sim 50\\,000\\) plane waves per \\(\mathbf{k}\\)-point) will not converge
-with naive density iteration. The total energy oscillates and can swing by several eV per
-iteration, because the Kohn–Sham map strongly over-responds to long-wavelength charge
-fluctuations, which then slosh back and forth with growing amplitude. The same system converges
-smoothly in \\(\sim 25\\) iterations once Kerker preconditioning and Pulay mixing are applied. The
-difference is not a matter of patience — it is a qualitative change from divergence to
-convergence, rooted in the dielectric response of the electron gas.
+Consider a concrete example: a spin-polarised calculation on a \\(4 \times 4 \times 4\\) supercell
+of conventional bcc Fe cells (\\(128\\) atoms, edge \\(11.5\\) Å). The estimate in the worked example
+at the end of this chapter shows that the longest-wavelength density error in this cell comes
+back from one Kohn–Sham cycle about \\(50\\) times larger and with the opposite sign. Feeding the
+output density straight back in therefore diverges, whatever the patience of the user. Kerker
+preconditioning removes this amplification and Pulay mixing then accelerates what is left; with
+both, such calculations usually converge in a few tens of iterations. The difference is
+qualitative, from divergence to convergence, and it comes from the dielectric response of the
+electron gas.
 
 We begin by recasting the SCF cycle as a fixed-point problem and deriving the convergence
 condition from the Jacobian of the KS map. The charge-sloshing instability in metals emerges
@@ -103,8 +104,8 @@ rather than damped by successive KS cycles.
 
 The physical content of the Jacobian becomes transparent in reciprocal space. Suppose the input
 density is perturbed by \\(\delta\rho\_{\rm in}(\mathbf{G})\\). This changes the Hartree potential by
-\\(\delta V = v\_c(G)\,\delta\rho\_{\rm in}\\), with \\(v\_c(G) = 4\pi e^2/G^2\\), and the Kohn–Sham
-electrons respond with \\(\delta\rho\_{\rm out} = \chi\_0(\mathbf{G})\,\delta V\\), where \\(\chi\_0 \lt 0\\)
+\\(\delta V = v\_c(G)\\,\delta\rho\_{\rm in}\\), with \\(v\_c(G) = 4\pi e^2/G^2\\), and the Kohn–Sham
+electrons respond with \\(\delta\rho\_{\rm out} = \chi\_0(\mathbf{G})\\,\delta V\\), where \\(\chi\_0 \lt 0\\)
 is the non-interacting density–density response function. (We neglect the smaller
 exchange-correlation contribution and treat the system as homogeneous.) The **Lindhard
 dielectric function** is
@@ -116,7 +117,7 @@ dielectric function** is
 \end{equation}
 </div>
 
-so that \\(\delta\rho\_{\rm out} = (1-\varepsilon)\,\delta\rho\_{\rm in}\\), and the Jacobian is
+so that \\(\delta\rho\_{\rm out} = (1-\varepsilon)\\,\delta\rho\_{\rm in}\\), and the Jacobian is
 
 <div>
 \begin{equation}
@@ -139,7 +140,8 @@ For a metal, the density of states at the Fermi level is finite, so
 \end{equation}
 </div>
 
-where \\(k\_{\rm TF} = \sqrt{4\pi e^2 N(\epsilon\_F)}\\) is the **Thomas–Fermi screening wavevector**.
+where \\(k\_{\rm TF} = \sqrt{4\pi e^2 N(\epsilon\_F)}\\) is the **Thomas–Fermi screening wavevector**, with
+\\(N(\epsilon\_F)\\) here the density of states per unit volume.
 Therefore
 
 <div>
@@ -158,6 +160,18 @@ overshoot. The larger the cell, the smaller the smallest \\(G\\), and the worse 
 An insulator has no states at the Fermi level: \\(\chi\_0 \propto G^2\\) at small \\(G\\), so
 \\(\varepsilon\\) tends to a finite constant. The instability does not grow with cell size, although
 naive iteration still fails if that constant exceeds 2, so some damping is needed.
+
+**Spin and exchange–correlation.** Restoring the exchange–correlation kernel
+\\(f\_{\rm xc} = \delta V\_{\rm xc}/\delta\rho\\) gives \\(J = \chi\_0\\,(v\_c + f\_{\rm xc})\\). For the total
+density \\(v\_c\\) dominates at small \\(G\\) and the picture above holds. For the magnetisation density
+there is no Coulomb term, and the exchange kernel is negative, so \\(J\\) is *positive*: in a
+system near the Stoner instability it approaches \\(+1\\). Such a mode is not over-corrected but
+corrected too little, and it is removed only slowly, by many small steps in the same direction.
+For a single mode with eigenvalue \\(\lambda\\), linear mixing (next section) removes the error in
+one step when \\(\alpha = 1/(1-\lambda)\\); for \\(\lambda = 3/4\\) this is \\(\alpha = 4\\), larger than one.
+Codes therefore mix the magnetisation with its own, larger parameter. VASP's defaults for
+spin-polarised runs, `AMIX = 0.4` and `AMIX_MAG = 1.6`, differ by exactly this factor of four,
+which the VASP wiki describes as an initial spin enhancement factor of 4.
 
 The key insight is that the convergence difficulty is *wavevector-dependent*: small-\\(G\\)
 components of the metallic density are strongly over-corrected, while large-\\(G\\) components
@@ -183,9 +197,9 @@ The simplest improvement over naive iteration is to mix the input and output den
 \end{equation}
 </div>
 
-where \\(\alpha \in (0, 1]\\) is the **mixing parameter** and \\(R^{(n)} = \rho\_{\rm out}^{(n)} -
-\rho\_{\rm in}^{(n)}\\) is the residual. Setting \\(\alpha = 1\\) recovers naive iteration; smaller
-\\(\alpha\\) damps the update.
+where \\(\alpha \gt 0\\) is the **mixing parameter** (for the charge density almost always
+\\(\alpha \le 1\\)) and \\(R^{(n)} = \rho\_{\rm out}^{(n)} - \rho\_{\rm in}^{(n)}\\) is the residual. Setting
+\\(\alpha = 1\\) recovers naive iteration; smaller \\(\alpha\\) damps the update.
 
 Linearising around the fixed point, the residual evolves as:
 
@@ -209,16 +223,23 @@ The effective iteration matrix is \\(M = 1 - \alpha(1 - J)\\), with eigenvalues
 
 where \\(\lambda\_{\rm min}\\) is the most negative eigenvalue of \\(J\\) and
 \\(\varepsilon\_{\rm max} = 1 - \lambda\_{\rm min}\\). A small enough \\(\alpha\\) therefore always converges
-in this model, but at a price. The best choice, \\(\alpha = 2/(\varepsilon\_{\rm min} + \varepsilon\_{\rm max})\\),
+in this model, but at a price. The slowest mode sets the rate, so the best \\(\alpha\\) minimises
+\\(\max|1 - \alpha\varepsilon|\\) over \\([\varepsilon\_{\rm min}, \varepsilon\_{\rm max}]\\). The two ends must
+then be equal and opposite, \\(1 - \alpha\varepsilon\_{\rm min} = -(1 - \alpha\varepsilon\_{\rm max})\\);
+any other \\(\alpha\\) makes one of them larger. This gives
+\\(\alpha = 2/(\varepsilon\_{\rm min} + \varepsilon\_{\rm max})\\), which
 shrinks the error per iteration by the factor \\((\kappa - 1)/(\kappa + 1)\\), where
 \\(\kappa = \varepsilon\_{\rm max}/\varepsilon\_{\rm min}\\), and \\(\varepsilon\_{\rm min} \approx 1\\) comes from the
 shortest wavelengths.
 
-**An estimate for aluminium** (\\(k\_{\rm TF} \approx 2\\) Å\\(^{-1}\\)). In the conventional cubic cell
+**An estimate for aluminium** (\\(k\_{\rm TF} \approx 2.05\\) Å\\(^{-1}\\), the free-electron value for
+\\(r\_s = 2.07\\) from \\(k\_{\rm TF}^2 = 4k\_F/\pi a\_0\\)). In the conventional cubic cell
 (\\(a = 4.05\\) Å) the smallest \\(G = 2\pi/a\\) gives \\(\varepsilon\_{\rm max} \approx 2.7\\): optimal linear
 mixing gains a factor \\(10^6\\) in under \\(20\\) iterations. In a cell \\(40\\) Å long,
 \\(\varepsilon\_{\rm max} \approx 170\\): stability requires \\(\alpha \lt 0.012\\), and the same reduction
-takes about \\(1200\\) iterations. Convergence is possible but *extremely slow*.
+takes about \\(1200\\) iterations. Convergence is possible but *extremely slow*. (These numbers use
+the Thomas–Fermi form \eqref{eq:eps-metal}; Figure 10.2 repeats the test with the full Lindhard
+function.)
 
 **Typical values:** \\(\alpha \sim 0.01\\)–\\(0.1\\) for metals and magnetic systems with plain linear
 mixing. Larger values (\\(0.3\\)–\\(0.7\\)) are common for insulators, but they rely on the history-based
@@ -262,9 +283,14 @@ wavelengths (\\(G \sim k\_0\\)), the suppression is partial — the precondition
 smoothly between complete damping and no damping.
 
 This is equivalent to multiplying the residual by an approximate inverse dielectric function.
-If \\(k\_0 = k\_{\rm TF}\\), the preconditioner matches the Thomas–Fermi screening exactly in the
-long-wavelength limit, making the preconditioned iteration matrix nearly independent of \\(G\\)
-and restoring uniform convergence across all wavevectors.
+With \\(k\_0 = k\_{\rm TF}\\) the inverse is exact for the Thomas–Fermi model: from
+\eqref{eq:eps-metal}, \\(\varepsilon(G) = (G^2 + k\_{\rm TF}^2)/G^2\\), so the factor
+\\(G^2/(G^2 + k\_{\rm TF}^2)\\) is precisely \\(1/\varepsilon(G)\\). Each mode of the preconditioned linear
+iteration is then multiplied by \\(1 - \alpha\\), the same at every wavevector, and in this model
+\\(\alpha = 1\\) would converge in a single step. The real dielectric function is not exactly
+Thomas–Fermi. For the Lindhard function of aluminium in a \\(40\\) Å cell, the product
+\\(K(G)\\,\varepsilon(G)\\), with \\(K(G) = G^2/(G^2 + k\_{\rm TF}^2)\\), lies between \\(0.86\\) and \\(1.00\\) for every \\(G\\) (computed with the model of
+Figure 10.2), so the spread of rates that made linear mixing need \\(1200\\) iterations is gone.
 
 Computationally, the Kerker preconditioner is very cheap: one forward FFT to go to reciprocal
 space, a pointwise multiplication by \\(G^2/(G^2 + k\_0^2)\\), and one inverse FFT to return to
@@ -282,8 +308,9 @@ real space. No additional KS cycles or matrix operations are required.
 **Limitation:** Kerker preconditioning is designed for metallic screening and can *slow down*
 convergence in insulators, where the long-wavelength response is already well-behaved. For
 insulators, the factor \\(G^2/(G^2 + k\_0^2)\\) unnecessarily suppresses the update at small \\(G\\),
-requiring more iterations to reach self-consistency. Most codes therefore apply Kerker
-preconditioning only when the system is metallic or when charge sloshing is detected.
+requiring more iterations to reach self-consistency. Codes therefore make it adjustable. Quantum
+ESPRESSO applies screening only on request; VASP applies it by default, and a very small `BMIX`
+turns it off.
 
 ### Pulay/DIIS Mixing
 
@@ -319,9 +346,13 @@ is approximately:
 \end{equation}
 </div>
 
-DIIS minimises \\(\\|\bar{R}\\|^2 = \sum\_{ij} c\_i c\_j \langle R^{(i)} | R^{(j)} \rangle\\) subject
-to the constraint \\(\sum\_i c\_i = 1\\). Introducing a Lagrange multiplier \\(\mu\\), the stationarity
-conditions give the \\((m+1) \times (m+1)\\) linear system:
+Labelling the stored residuals \\(R^{(1)}, \ldots, R^{(m)}\\) for brevity, DIIS minimises
+\\(\\|\bar{R}\\|^2 = \sum\_{ij} c\_i c\_j \langle R^{(i)} | R^{(j)} \rangle\\) subject
+to the constraint \\(\sum\_i c\_i = 1\\). With a Lagrange multiplier \\(\mu\\), the function to make
+stationary is \\(\mathcal{L} = \tfrac12\sum\_{ij} c\_i c\_j B\_{ij} - \mu\left(\sum\_i c\_i - 1\right)\\), with
+\\(B\_{ij}\\) defined in equation \eqref{eq:DIIS-matrix} below. Since \\(B\\) is symmetric,
+\\(\partial\mathcal{L}/\partial c\_i = \sum\_j B\_{ij}c\_j - \mu = 0\\). Together with the constraint this is the
+\\((m+1) \times (m+1)\\) linear system:
 
 <div>
 \begin{equation}
@@ -348,12 +379,15 @@ where the **DIIS matrix** is:
 \end{equation}
 </div>
 
-This is a small \\(m \times m\\) system (typically \\(m = 4\\)–\\(8\\)) and is trivially cheap to solve.
-The choice of subspace size \\(m\\) involves a trade-off: too few stored residuals (\\(m \lt 4\\)) and
-the extrapolation lacks sufficient information to capture the curvature of the SCF map; too
-many (\\(m \gt 10\\)–\\(12\\)) and the stored residuals become nearly linearly dependent, causing the
-DIIS matrix \\(B\_{ij}\\) to become ill-conditioned and the coefficients \\(c\_i\\) to develop large,
-oscillatory values. In practice, \\(m = 6\\)–\\(8\\) is a robust default for most systems.
+Multiplying the first \\(m\\) rows by \\(c\_i\\) and summing gives a useful check:
+\\(\\|\bar R\\|^2 = \sum\_{ij}c\_iB\_{ij}c\_j = \mu\sum\_i c\_i = \mu\\), so the multiplier is the predicted
+squared residual of the extrapolated density. This is a small system and trivially cheap to
+solve. The history length \\(m\\) is a trade-off. Too
+short a history carries too little information about \\(F\\). Too long a history keeps old
+residuals from far-off densities, where the linear model no longer holds, and residuals that are
+nearly linearly dependent, so that \\(B\_{ij}\\) becomes ill-conditioned and the coefficients \\(c\_i\\)
+grow large and erratic. Defaults differ widely between codes: Quantum ESPRESSO keeps \\(8\\) steps,
+while VASP stores up to \\(45\\) and resets the history at each ionic step.
 The optimal coefficients \\(\\{c\_i\\}\\) are then used to form the next input density:
 
 <div>
@@ -366,16 +400,19 @@ The optimal coefficients \\(\\{c\_i\\}\\) are then used to form the next input d
 where the mixing parameter \\(\alpha\\) is still present but its precise value is much less
 critical than in simple mixing — the DIIS extrapolation handles the difficult modes.
 
-**Physical interpretation:** DIIS effectively extrapolates from the sequence of residuals to
-estimate where the residual would vanish. If the residuals were evolving linearly, the DIIS
-solution would give the exact fixed point in \\(m\\) steps. In practice the map \\(F\\) is nonlinear,
-so the extrapolation is approximate, but it converges **superlinearly** near the solution —
-much faster than the geometric convergence of linear mixing.
+**Physical interpretation:** DIIS extrapolates from the sequence of residuals to estimate where
+the residual would vanish. For a linear map and unlimited history, Pulay mixing (known in
+numerical analysis as Anderson acceleration) is essentially equivalent to the GMRES method for
+linear systems (Walker and Ni, 2011). It then reaches the fixed point, in exact arithmetic, in
+no more steps than \\(J\\) has distinct eigenvalues, plus one. With a short history and a nonlinear
+map, convergence is in general only linear, but at a far better rate than linear mixing,
+because the history removes the slow modes that limit the single-step scheme.
 
-**Practical note:** Pulay mixing combined with Kerker preconditioning is the default in most
-modern plane-wave codes. The Kerker filter handles the wavevector-dependent convergence rates,
-while DIIS handles the multi-step extrapolation. Together, they typically converge metallic
-systems in \\(15\\)–\\(30\\) SCF iterations.
+**Practical note:** Broyden/Pulay mixing with a Kerker-shaped initial step is VASP's default
+(`IMIX = 4` with `AMIX` and `BMIX`). Quantum ESPRESSO's default is Broyden mixing without
+screening (`mixing_mode = 'plain'`); Thomas–Fermi screening must be requested. The Kerker filter
+equalises the wavevector-dependent rates, and the history removes what remains. Figure 10.2
+shows how the two combine.
 
 ### Broyden Mixing
 
@@ -387,17 +424,17 @@ The Newton step for the fixed-point equation \\(\rho - F[\rho] = 0\\) would be:
 
 <div>
 \begin{equation}
-    \rho^{(n+1)} = \rho^{(n)} + (1 - J)^{-1} R^{(n)} = \rho^{(n)} - G\, R^{(n)},
+    \rho^{(n+1)} = \rho^{(n)} + (1 - J)^{-1} R^{(n)} = \rho^{(n)} - \mathcal{G}\, R^{(n)},
     \label{eq:newton-step}
 \end{equation}
 </div>
 
-where \\(G = -(1 - J)^{-1}\\) is the inverse of the residual Jacobian
-\\(\partial R/\partial\rho = J - 1\\). Computing \\(G\\)
+where \\(\mathcal{G} = -(1 - J)^{-1}\\) is the inverse of the residual Jacobian
+\\(\partial R/\partial\rho = J - 1\\). Computing \\(\mathcal{G}\\)
 exactly would require the full Jacobian \\(J\\), which is an \\(N\_{\rm PW} \times N\_{\rm PW}\\) matrix
-— completely intractable. The Broyden method builds an *approximation* \\(G\_n\\) to \\(G\\) by
-requiring it to satisfy the **secant condition**: the approximate Jacobian must reproduce the
-last observed input–residual relationship exactly.
+— completely intractable. The Broyden method builds an *approximation* \\(\mathcal{G}\_n\\) to \\(\mathcal{G}\\) by
+requiring it to satisfy the **secant condition**: the approximate inverse Jacobian must
+reproduce the last observed input–residual relationship exactly.
 
 Define the changes between successive iterations:
 
@@ -409,116 +446,167 @@ Define the changes between successive iterations:
 \end{equation}
 </div>
 
-The secant condition requires \\(G\_n \Delta R^{(n)} = \Delta\rho^{(n)}\\). Among all matrices
-satisfying this condition, **Broyden's second method** chooses the one closest to \\(G\_{n-1}\\)
+The secant condition requires \\(\mathcal{G}\_n \Delta R^{(n)} = \Delta\rho^{(n)}\\). Among all matrices
+satisfying this condition, **Broyden's second method** chooses the one closest to \\(\mathcal{G}\_{n-1}\\)
 in the Frobenius norm, which gives a rank-1 update of the inverse Jacobian:
 
 <div>
 \begin{equation}
-    \boxed{G_n = G_{n-1} + \frac{(\Delta\rho^{(n)} - G_{n-1}\,\Delta R^{(n)})\,(\Delta R^{(n)})^T}{(\Delta R^{(n)})^T \Delta R^{(n)}}.}
+    \boxed{\mathcal{G}_n = \mathcal{G}_{n-1} + \frac{(\Delta\rho^{(n)} - \mathcal{G}_{n-1}\,\Delta R^{(n)})\,(\Delta R^{(n)})^T}{(\Delta R^{(n)})^T \Delta R^{(n)}}.}
     \label{eq:broyden-update}
 \end{equation}
 </div>
 
+The secant condition is easy to check. Acting on \\(\Delta R^{(n)}\\), the factor
+\\((\Delta R^{(n)})^T\Delta R^{(n)}\\) in the numerator cancels the denominator, so the correction term
+gives \\(\Delta\rho^{(n)} - \mathcal{G}\_{n-1}\Delta R^{(n)}\\) and
+\\(\mathcal{G}\_n\Delta R^{(n)} = \mathcal{G}\_{n-1}\Delta R^{(n)} + \Delta\rho^{(n)} - \mathcal{G}\_{n-1}\Delta R^{(n)} = \Delta\rho^{(n)}\\).
+On any vector orthogonal to \\(\Delta R^{(n)}\\) the update vanishes, so \\(\mathcal{G}\_n\\) agrees with
+\\(\mathcal{G}\_{n-1}\\) there; this is what "closest" means.
+
 This is a rank-1 correction to the previous approximate Jacobian inverse. Starting from an
-initial guess \\(G\_0 = -\alpha\\, \mathbf{1}\\) (equivalent to simple mixing), each iteration adds
-one rank-1 correction. After \\(n\\) iterations, \\(G\_n\\) has rank at most \\(n\\) plus the rank of \\(G\_0\\),
-and the update step is:
+initial guess \\(\mathcal{G}\_0 = -\alpha\\, \mathbf{1}\\) (equivalent to simple mixing), each iteration adds
+one rank-1 correction. After \\(n\\) iterations, \\(\mathcal{G}\_n - \mathcal{G}\_0\\) has rank at most \\(n\\), and the update
+step is:
 
 <div>
 \begin{equation}
-    \rho_{\rm in}^{(n+1)} = \rho_{\rm in}^{(n)} - G_n\, R^{(n)}.
+    \rho_{\rm in}^{(n+1)} = \rho_{\rm in}^{(n)} - \mathcal{G}_n\, R^{(n)}.
     \label{eq:broyden-step}
 \end{equation}
 </div>
 
-**Storage:** The rank-1 structure means that \\(G\_n\\) never needs to be stored as a full matrix.
-Instead, one stores the \\(n\\) vectors \\(\\{\Delta\rho^{(k)}, \Delta R^{(k)}\\}\\) and applies \\(G\_n\\)
+**Storage:** The rank-1 structure means that \\(\mathcal{G}\_n\\) never needs to be stored as a full matrix.
+Instead, one stores the \\(n\\) vectors \\(\\{\Delta\rho^{(k)}, \Delta R^{(k)}\\}\\) and applies \\(\mathcal{G}\_n\\)
 via a sequence of inner products and vector additions. For \\(m\\) stored iterations, this requires
 \\(\mathcal{O}(m \cdot N\_{\rm PW})\\) storage and \\(\mathcal{O}(m \cdot N\_{\rm PW})\\) operations per
 update — negligible compared to the KS diagonalisation.
 
 **Broyden's first method** (often called the "good" Broyden method in numerical analysis) instead
-makes the smallest change to the Jacobian \\(G\_{n-1}^{-1}\\) itself. Applying the Sherman–Morrison
+makes the smallest change to the Jacobian \\(\mathcal{G}\_{n-1}^{-1}\\) itself. Applying the Sherman–Morrison
 formula gives the corresponding update of the inverse:
 
 <div>
 \begin{equation}
-    G_n = G_{n-1} + \frac{(\Delta\rho^{(n)} - G_{n-1}\,\Delta R^{(n)})\,(\Delta\rho^{(n)})^T G_{n-1}}{(\Delta\rho^{(n)})^T G_{n-1}\,\Delta R^{(n)}}.
+    \mathcal{G}_n = \mathcal{G}_{n-1} + \frac{(\Delta\rho^{(n)} - \mathcal{G}_{n-1}\,\Delta R^{(n)})\,(\Delta\rho^{(n)})^T \mathcal{G}_{n-1}}{(\Delta\rho^{(n)})^T \mathcal{G}_{n-1}\,\Delta R^{(n)}}.
     \label{eq:broyden2}
 \end{equation}
 </div>
 
 Both satisfy the same secant condition and neither update preserves symmetry in general. Density
-mixing usually builds on the second method, because it works directly with the inverse
-Jacobian.
+mixing usually builds on the second method. When the secant condition is imposed for all stored
+steps at once, rather than only the last, the second method gives the same update as Pulay
+mixing (Eyert, 1996; Fang and Saad, 2009); VASP's `IMIX = 4` offers both forms.
 
-**Modified Broyden with metric:** In practice, the inner products in the Broyden update can be
-weighted by a metric \\(w(\mathbf{G})\\) in reciprocal space, chosen to downweight high-\\(G\\)
-components (which are noisy and less important for convergence). This modified Broyden method
-with Kerker-like weighting is used as the default mixing scheme in several major plane-wave
-codes.
+**Modified Broyden with metric:** The inner products in the update need not be the plain
+\\(\int R^{(i)} R^{(j)}\\,d\mathbf{r}\\). Johnson's modified Broyden method (1988) weights them, and in
+plane-wave codes the weight is usually a function \\(w(G)\\) that emphasises the long
+wavelengths, where sloshing lives, over the short ones. In VASP the metric is selected with
+`MIXPRE`.
 
-**Convergence:** Broyden mixing converges superlinearly, similar to DIIS. The two methods are
-closely related mathematically: both use a subspace of previous iterations to improve the
-update, and in certain limits they produce identical iterates. In practice, Pulay/DIIS is
-somewhat more robust for difficult cases (magnetic metals, near-degenerate ground states),
-while Broyden can be slightly faster when convergence is smooth.
+**Convergence:** With full history, Broyden's methods converge superlinearly near the solution, a
+standard result for quasi-Newton methods. With the limited history used in practice the
+guarantee is lost, and Broyden and Pulay mixing behave alike: linear convergence, but much faster
+than simple mixing. Which of the two is faster for a given system is an empirical question.
+
+### Comparing the Schemes on a Model Metal
+
+The schemes can be compared exactly on a linear model. Take the residual iteration
+\\(R \mapsto (J - 1)\\,e\\) with \\(J(G) = 1 - \varepsilon(G)\\) and the full Lindhard \\(\varepsilon(G)\\) of
+aluminium, in a cubic cell of edge \\(40\\) Å containing all \\(2162\\) distinct \\(|\mathbf{G}|\\) up to
+\\(8\\) Å\\(^{-1}\\). Then \\(\varepsilon\\) runs from \\(1.004\\) to \\(172\\). Starting from a random error, each scheme
+is iterated until the residual falls by \\(10^6\\).
+
+<figure>
+<img src="images/scf_mixing_model.svg" alt="Residual norm against SCF iteration for linear, Pulay, Kerker and Pulay plus Kerker mixing in a linearised Lindhard model of aluminium" style="width:100%; max-width:640px; height:auto; display:block; margin:1.5em auto;"/>
+<figcaption style="text-align:center; font-size:0.9em; color:#555;">
+
+**Figure 10.2.** Residual against iteration for a linearised Lindhard model of Al in a \\(40\\) Å
+cubic cell. Linear mixing at its optimal \\(\alpha = 2/(\varepsilon\_{\rm min} + \varepsilon\_{\rm max})\\) needs
+about \\(1150\\) iterations, as the estimate above predicts. Pulay mixing (\\(m = 8\\)) reaches the same
+point in about \\(85\\) iterations, Kerker preconditioning alone (\\(k\_0 = k\_{\rm TF}\\)) in \\(11\\), and the
+two together in \\(5\\). Plain iteration (\\(\alpha = 1\\)) diverges and is not shown. A linear model has
+no nonlinearity and no spin, so real calculations need more iterations than this; the ranking
+is what the figure shows. Computed with [`scf_mixing_model.py`](https://github.com/mavens-group/mavens-group.github.io/blob/main/Docs/DFT/scripts/scf_mixing_model.py).
+
+</figcaption>
+</figure>
+
+Two lessons follow. The history in Pulay mixing can rescue a badly conditioned problem, but slowly;
+Kerker preconditioning fixes the conditioning itself. The schemes are complementary, which is why
+codes combine them.
 
 ### Practical Guidance
 
-The choice of mixing scheme depends on the system type. The following table summarises the
-recommended settings:
+The choice of mixing scheme depends on the system type. The table gives starting points. They are
+rules of thumb consistent with the analysis above, not benchmarks, and the iteration counts
+are only orders of magnitude.
 
-| System type | Recommended scheme | Typical parameters | Typical SCF iterations |
+| System type | Scheme | Starting parameters | Order of SCF iterations |
 |---|---|---|---|
-| Simple insulator (Si, NaCl) | Pulay | \\(\alpha = 0.4\\)–\\(0.7\\); no Kerker needed | \\(10\\)–\\(15\\) |
-| Semiconductor with narrow gap | Pulay + mild Kerker | \\(\alpha = 0.2\\)–\\(0.4\\); \\(k\_0 \sim 1.0\\) Å\\(^{-1}\\) | \\(15\\)–\\(25\\) |
-| Simple metal (Al, Cu) | Pulay + Kerker | \\(\alpha = 0.05\\)–\\(0.2\\); \\(k\_0 \sim 1.5\\) Å\\(^{-1}\\) | \\(15\\)–\\(30\\) |
-| Magnetic metal (Fe, Ni) | Pulay + Kerker or Broyden | \\(\alpha = 0.01\\)–\\(0.1\\); \\(k\_0 \sim 1.5\\) Å\\(^{-1}\\) | \\(25\\)–\\(50\\) |
-| Antiferromagnetic insulator (NiO) | Pulay + Kerker | \\(\alpha = 0.01\\)–\\(0.05\\); tighten \\(k\_0\\) | \\(30\\)–\\(60\\) |
-| Slab / surface (metal) | Pulay + Kerker | \\(\alpha = 0.02\\)–\\(0.1\\); increase subspace | \\(30\\)–\\(60\\) |
-| Charged defect in large cell | Pulay + Kerker | \\(\alpha = 0.02\\)–\\(0.1\\); non-DIIS initial steps | \\(40\\)–\\(80\\) |
+| Simple insulator (Si, NaCl) | Pulay/Broyden | \\(\alpha = 0.4\\)–\\(0.7\\); no Kerker needed | \\(10\\)–\\(20\\) |
+| Semiconductor with narrow gap | Pulay + mild Kerker | \\(\alpha = 0.2\\)–\\(0.4\\); \\(k\_0 \lesssim 1\\) Å\\(^{-1}\\) | \\(15\\)–\\(30\\) |
+| Simple metal (Al, Cu) | Pulay + Kerker | \\(\alpha = 0.05\\)–\\(0.4\\); \\(k\_0 \sim 1\\)–\\(2\\) Å\\(^{-1}\\) | \\(15\\)–\\(30\\) |
+| Magnetic metal (Fe, Ni) | Pulay + Kerker; separate, larger magnetisation \\(\alpha\\) | \\(\alpha = 0.05\\)–\\(0.4\\) | \\(20\\)–\\(60\\) |
+| Antiferromagnetic insulator (NiO, often with \\(+U\\)) | Pulay, little or no Kerker (insulator); or direct minimisation | correct initial moments; \\(\alpha = 0.1\\)–\\(0.4\\) | \\(30\\)–\\(80\\) |
+| Slab / surface (metal) | Pulay + Kerker | small \\(\alpha\\); longer history; non-self-consistent start | \\(30\\)–\\(80\\) |
+| Charged defect in large cell | Pulay + Kerker | \\(\alpha = 0.02\\)–\\(0.2\\); non-self-consistent start | \\(30\\)–\\(80\\) |
+
+The "non-self-consistent start" keeps the initial Hamiltonian (from superposed atomic densities)
+fixed for the first few steps, so that the wavefunctions are reasonable before mixing begins.
 
 <details>
 <summary><b>Code Notes: VASP and Quantum ESPRESSO Mixing Parameters</b></summary>
 
 **VASP:**
 
-| Parameter | Controls | Recommended range |
+| Parameter | Controls | Default and range |
 |---|---|---|
-| `AMIX` | Linear mixing parameter \\(\alpha\\) for charge density | \\(0.02\\)–\\(0.8\\) (default \\(0.4\\)) |
-| `BMIX` | Kerker wavevector \\(k\_0\\) (in units of \\(2\pi/a\\)) | \\(0.1\\)–\\(3.0\\) (default \\(1.0\\)) |
-| `AMIX_MAG` | Mixing parameter for magnetisation density | Often \\(2\\)–\\(4 \times\\) `AMIX` |
-| `BMIX_MAG` | Kerker parameter for magnetisation | Often \\(\sim\\) `BMIX` |
-| `MAXMIX` | Number of previous steps stored for Pulay/Broyden | \\(20\\)–\\(60\\) (default \\(-45\\)) |
-| `IMIX` | Mixing scheme: \\(0\\) = no mixing, \\(1\\) = simple, \\(4\\) = Broyden | Default \\(4\\) |
-| `NELMDL` | Number of initial non-DIIS steps (simple mixing) | \\(-5\\) to \\(-12\\) (negative = auto) |
+| `IMIX` | Mixing scheme: \\(0\\) none, \\(1\\) Kerker, \\(2\\) Tchebycheff, \\(4\\) Broyden's second method / Pulay | Default \\(4\\) |
+| `AMIX` | Linear mixing parameter \\(\alpha\\) for the charge density | Default \\(0.4\\) (PAW); \\(0.8\\) for non-spin-polarised ultrasoft. Metals often need less, e.g. \\(0.02\\)–\\(0.1\\) |
+| `BMIX` | Cutoff wavevector \\(k\_0\\) in the Kerker factor \\(\alpha\\,G^2/(G^2 + k\_0^2)\\) | Default \\(1.0\\); the wiki does not state the units |
+| `AMIX_MAG` | Linear mixing parameter for the magnetisation density | Default \\(1.6\\) |
+| `BMIX_MAG` | Kerker cutoff for the magnetisation density | Default \\(1.0\\) |
+| `MAXMIX` | Maximum number of steps stored in the Broyden/Pulay mixer | Default \\(-45\\); about three times the electronic steps of the first ionic step |
+| `NELMDL` | Number of initial non-self-consistent steps (Hamiltonian kept fixed) | Default \\(-5\\); \\(-12\\) for a random start with RMM-DIIS; \\(0\\) when a `WAVECAR` is read |
 
-Negative `MAXMIX` indicates Broyden mixing with \\(|\\)MAXMIX\\(|\\) stored steps. Positive values
-select Pulay/DIIS. The sign convention is code-specific; consult the VASP manual for the
-version in use.
+The sign of `MAXMIX` does not select the method. A negative value resets the mixer after each
+ionic step (or when the electronic steps exceed \\(|\\)`MAXMIX`\\(|\\)); a positive value keeps the
+history across ionic steps, at a considerable cost in memory. Similarly, a negative `NELMDL`
+applies the non-self-consistent delay only at the first ionic step, a positive one after every
+ionic step. The choice between Broyden and Pulay within `IMIX = 4` is made by `WC`.
 
-**Note on `ALGO`:** The `ALGO` tag primarily controls the *diagonalisation* method
-(Chapter 8), but it also affects mixing behaviour indirectly. `ALGO = All` forces a full
-Davidson diagonalisation at every SCF step, which is more robust for difficult cases —
-particularly spin-polarised metals where the RMM-DIIS default (`ALGO = Fast`) can lose track
-of the correct eigenstate ordering, causing spin channels to oscillate. For systems that fail
-to converge with default settings, switching to `ALGO = All` for the first \\(10\\)–\\(20\\) SCF steps
-(via `NELMDL`) before reverting to `ALGO = Fast` is a common and effective strategy.
+The VASP wiki suggests, for slabs, magnetic systems and insulators that converge slowly, the
+set `AMIX = 0.2`, `BMIX = 0.0001`, `AMIX_MAG = 0.8`, `BMIX_MAG = 0.0001`. A tiny `BMIX` switches
+the Kerker damping off (the wiki warns that exactly \\(0\\) can crash some versions), leaving the
+Broyden/Pulay history to handle the long wavelengths. `BMIX` itself can be tuned: at each
+electronic step VASP writes the eigenvalues of the preconditioned dielectric matrix to `OUTCAR`
+(search for `eigenvalues of (default mixing * dielectric matrix)`). Mixing is optimal when their
+mean is \\(1\\) and their spread is smallest; the wiki says to decrease `BMIX` if the mean is larger
+than one and increase it if smaller. These eigenvalues correspond to the
+\\(\alpha K(G)\\,\varepsilon(G)\\) of the analysis above.
 
-**Quantum ESPRESSO:**
+**Note on `ALGO`:** `ALGO` selects the electronic minimiser (Chapter 8) and decides whether a
+density mixer is used at all. The default, `ALGO = Normal`, is blocked Davidson inside the
+self-consistency cycle with density mixing. `Fast` uses Davidson in the initial phase and
+then RMM-DIIS; `VeryFast` uses RMM-DIIS throughout. `ALGO = All` (synonym `Conjugate`) and
+`Damped` are *direct minimisers*: they update all orbitals together and compute the density
+from them, so the mixing tags above have no effect. The VASP wiki recommends `All` for
+magnetic systems, DFT\\(+U\\), meta-GGAs and hybrid functionals, and the mixing algorithms
+(`Normal`, `Fast`) for elongated cells, slabs and systems with vacuum.
 
-| Parameter | Controls | Recommended range |
+**Quantum ESPRESSO** (`&ELECTRONS` namelist; defaults as of version 7.5):
+
+| Parameter | Controls | Default and range |
 |---|---|---|
-| `mixing_beta` | Mixing parameter \\(\alpha\\) | \\(0.1\\)–\\(0.7\\) (default \\(0.7\\)) |
-| `mixing_mode` | `'plain'`, `'TF'` (Thomas–Fermi/Kerker), `'local-TF'` | `'local-TF'` for metals |
-| `mixing_ndim` | Number of previous iterations for Broyden/DIIS | \\(4\\)–\\(12\\) (default \\(8\\)) |
-| `electron_maxstep` | Maximum number of SCF iterations | \\(100\\)–\\(200\\) |
+| `mixing_beta` | Mixing parameter \\(\alpha\\) | Default \\(0.7\\); \\(0.1\\)–\\(0.3\\) for difficult metals |
+| `mixing_mode` | `'plain'` (Broyden), `'TF'` (with Thomas–Fermi screening), `'local-TF'` (with local-density-dependent screening) | Default `'plain'` |
+| `mixing_ndim` | Number of previous iterations used in mixing | Default \\(8\\); reduce to \\(4\\) if memory is tight |
+| `electron_maxstep` | Maximum number of SCF iterations | Default \\(100\\) |
 
-In QE, `mixing_mode = 'local-TF'` applies a local Thomas–Fermi preconditioning that is
-analogous to the Kerker preconditioner in reciprocal space. It is the recommended choice for
-metallic or small-gap systems.
+The QE documentation recommends `'TF'` for "highly homogeneous systems" (such as bulk metals)
+and `'local-TF'` for "highly inhomogeneous systems" (such as surfaces, slabs and interfaces). Both play the role of
+the Kerker preconditioner.
 
 </details>
 
@@ -529,41 +617,53 @@ metallic or small-gap systems.
 ### Reading the SCF Output
 
 A converging SCF calculation produces a characteristic pattern in its output: the total energy
-decreases monotonically (or nearly so) toward a limiting value, the energy change per iteration
+settles towards a limiting value, the energy change per iteration
 \\(\Delta E^{(n)} = E^{(n)} - E^{(n-1)}\\) decreases geometrically, and the density residual norm
 \\(\\|R^{(n)}\\|\\) decreases in parallel. Understanding what each output quantity means is essential
 for diagnosing problems.
 
-**Total energy.** The KS total energy \\(E^{(n)}\\) at iteration \\(n\\) is *not* variational with
-respect to the density — it is only variational at self-consistency. During the SCF cycle,
-\\(E^{(n)}\\) can increase between iterations (especially in the first few steps when the density
-is far from self-consistent). A sustained increase after \\(\sim 10\\) iterations is a sign of
-divergence.
+**Total energy.** Two energy expressions are in common use, and they behave differently away
+from self-consistency.
 
-**The Harris–Foulkes energy.** An alternative energy estimate that *is* variational at each
-step. It uses the input density \\(\rho\_{\rm in}^{(n)}\\) rather than the self-consistent density
-to evaluate the XC and Hartree contributions, giving an upper bound to the true ground-state
-energy. The difference between the Harris–Foulkes energy and the KS energy provides a measure
-of how far the current density is from self-consistency. When both agree to within the
-convergence threshold, the SCF cycle has converged.
+- The **Kohn–Sham functional** evaluated with the output orbitals,
+  \\(E\_{\rm KS}[\\{\phi\_i^{\rm out}\\}]\\) (kinetic, external, Hartree and XC terms all from
+  \\(\rho\_{\rm out}\\)), is an energy of a legitimate set of orthonormal orbitals. By the variational
+  principle it is never below the self-consistent KS energy (with smearing, the same holds for
+  the Mermin free energy of Chapter 9).
+- The **Harris–Foulkes functional** uses only the input density: the band energy
+  \\(\sum\_i f\_i\epsilon\_i\\) from the diagonalisation with \\(V\_{\rm eff}[\rho\_{\rm in}]\\), with
+  the double-counting terms evaluated at \\(\rho\_{\rm in}\\). It is *stationary* at the
+  self-consistent density, so its error is second order in \\(\rho\_{\rm in} - \rho^\*\\)
+  (Harris, 1985; Foulkes and Haydock, 1989), but it is not variational: nothing guarantees that
+  it stays above the converged value.
 
-**Energy change \\(\Delta E\\).** This is the primary convergence indicator. A converged calculation
-shows \\(|\Delta E|\\) decreasing by roughly one order of magnitude every \\(2\\)–\\(5\\) iterations
-(for Pulay/Broyden mixing). If \\(|\Delta E|\\) stalls at a plateau or oscillates, see
-"Common Failure Modes and Remedies" below.
+Both errors are second order in the density error, so both approach the converged energy
+quickly, and the gap between them is a useful measure of non-self-consistency. Which energy a
+code prints at each step, and whether it mixes the two, is code-specific. The printed
+\\(E^{(n)}\\) therefore need not decrease monotonically, particularly in the first steps; a
+sustained rise after the first \\(\sim 10\\) iterations is a sign of divergence.
 
-**Density residual.** Some codes report the norm of the density residual
-\\(\\|R^{(n)}\\| = \\|\rho\_{\rm out}^{(n)} - \rho\_{\rm in}^{(n)}\\|\\) or the RMS change in the
-charge density. This should decrease in tandem with \\(|\Delta E|\\). A large residual at
-apparent energy convergence indicates that the energy is accidentally stationary (a saddle
-point of the SCF map) rather than truly self-consistent — increase the maximum number of
-SCF iterations and tighten the convergence threshold.
+**Energy change \\(\Delta E\\).** This is the usual convergence criterion (VASP's `EDIFF`; QE's
+`conv_thr` is an *estimated* energy error). In a healthy Pulay/Broyden run \\(|\Delta E|\\) falls
+by about an order of magnitude every few iterations. If it stalls at a plateau or oscillates,
+see "Common Failure Modes and Remedies" below.
+
+**Density residual.** Codes also report the norm of the density residual
+\\(\\|R^{(n)}\\| = \\|\rho\_{\rm out}^{(n)} - \rho\_{\rm in}^{(n)}\\|\\) or the RMS change in the charge
+density. Because energy errors are second order in the density error and the residual is first
+order, \\(\Delta E\\) can already be tiny while \\(\\|R\\|\\) is still appreciable. The residual is the
+more honest measure of self-consistency, and it is what matters for forces (Failure 5 below).
 
 ### Convergence Thresholds
 
-The required SCF convergence depends on the property being computed:
+The required SCF convergence depends on the property being computed. The thresholds below are
+common rules of thumb for the total energy of a cell of a few tens of atoms (both `EDIFF` and
+`conv_thr` are per cell, not per atom). They are not derived limits. The reason they tighten
+down the table is the order argument above: the energy error is second order in the density
+error, but forces and stresses are first order, so they need a smaller density error and
+hence a much smaller \\(\Delta E\\).
 
-| Target property | Required energy convergence | Rationale |
+| Target property | Typical energy threshold | Rationale |
 |---|---|---|
 | Qualitative band structure | \\(10^{-4}\\) eV | Band positions change by \\(\leq 10\\) meV |
 | Total energy differences | \\(10^{-6}\\) eV | Formation energies accurate to \\(\sim 1\\) meV/atom |
@@ -577,8 +677,9 @@ not improve results because other sources of error dominate: finite \\(\mathbf{k
 finite \\(E\_{\rm cut}\\), pseudopotential transferability, and the XC functional approximation
 itself. A calculation converged to \\(10^{-10}\\) eV is not more accurate than one converged to
 \\(10^{-7}\\) eV if the \\(\mathbf{k}\\)-mesh introduces \\(1\\,\\)meV/atom errors. Additionally,
-round-off errors in double-precision arithmetic set a floor at \\(\sim 10^{-12}\\)–\\(10^{-14}\\) eV
-for typical system sizes.
+double-precision arithmetic (relative precision \\(\sim 10^{-16}\\)) sets a floor near \\(10^{-16}\\)
+times the total energy, about \\(10^{-12}\\) eV for a cell whose total energy is \\(10^4\\) eV; in
+practice noise from the FFT grids and iterative solvers usually appears before that.
 
 ### Common Failure Modes and Remedies
 
@@ -586,26 +687,27 @@ Here we catalogue the most important SCF and eigensolver failure modes with thei
 
 **Failure 1: Total energy oscillates without decreasing.**
 The density is sloshing between iterations — the mixing parameter \\(\alpha\\) is too large for
-the system's dielectric response (Section: Charge Sloshing in Metals above). Reduce \\(\alpha\\) by
+the system's dielectric response (see "Charge Sloshing: Why Metals Are Difficult" above). Reduce \\(\alpha\\) by
 a factor of \\(2\\)–\\(5\\). If Kerker preconditioning is not active, enable it. If the system is a
 metal or small-gap semiconductor, ensure that an appropriate smearing is used (Chapter 9) — sharp
 occupations exacerbate charge sloshing by making the density response discontinuous.
 
 **Failure 2: SCF converges slowly then stalls.**
-The DIIS/Broyden subspace is contaminated by poor early iterates. Increase the number of
-initial non-DIIS steps (simple mixing with small \\(\alpha\\)) to bring the density into the basin
-of convergence before the subspace extrapolation takes over. Alternatively, increase the
-subspace size to allow more history, or clear the subspace and restart the mixing.
+The DIIS/Broyden history is contaminated by poor early iterates. Start with a few steps that do
+not feed the history: a fixed initial Hamiltonian (VASP's `NELMDL`) or a few simple-mixing
+steps with small \\(\alpha\\), so that the wavefunctions and density are reasonable before the
+extrapolation takes over. Alternatively, lengthen the history, or clear it and restart the
+mixing from the current density.
 
 **Failure 3: Spin channels oscillate out of phase.**
 In spin-polarised calculations, the up and down densities can trade magnitude between
 iterations, producing an apparent antiferromagnetic oscillation that prevents convergence.
 This usually indicates either an incorrect initial magnetic configuration or a genuine
 competition between ferromagnetic and antiferromagnetic solutions. Fix the initial moments
-to match the expected ground state. Use a more robust diagonaliser (Davidson rather than
-RMM-DIIS, Chapter 8) for the first \\(\sim 10\\) SCF steps to prevent subspace collapse from
-coupling to the spin oscillation. If both FM and AFM solutions converge, compare their total
-energies to determine the ground state.
+to match the expected ground state. Mix the magnetisation with its own parameter (see "Spin and
+exchange–correlation" above). Use a more robust minimiser (Davidson rather than RMM-DIIS,
+Chapter 8, or direct minimisation such as VASP's `ALGO = All`). If both FM and AFM solutions
+converge, compare their total energies to determine the ground state.
 
 **Failure 4: Eigenvalue solver converges to wrong states.**
 RMM-DIIS (Chapter 8) has lost track of one or more bands due to subspace collapse. The symptom is a
@@ -615,92 +717,109 @@ problem persists, increase the number of bands to provide a larger buffer betwee
 unoccupied states.
 
 **Failure 5: Energy converged but forces are noisy.**
-The SCF threshold is too loose for the force accuracy required. Forces depend on the density
-through the Hellmann–Feynman theorem, and small density errors that do not affect
-the total energy can produce significant force errors. Tighten the energy convergence by one
-to two orders of magnitude. Also check that the smearing is appropriate — tetrahedron method
-forces contain discontinuities for metals (Chapter 9).
+The SCF threshold is too loose for the force accuracy required. The Hellmann–Feynman force is
+computed from the density, so its error is first order in the density error, whereas the
+energy error is second order: a density error that changes the energy by \\(10^{-6}\\) eV can still
+change the forces noticeably. Tighten the energy convergence by one to two orders of magnitude.
+Also check the occupation scheme: the tetrahedron method with Blöchl corrections is not
+variational, so its forces are not consistent with its energies (Chapter 9).
 
 ### Worked Example: SCF Convergence for bcc Fe
 
 To tie Part II's electronic chapters together, consider the SCF convergence of ferromagnetic bcc Fe
 — a system that exercises every piece of machinery developed across Chapters 8–10.
 
-**System:** bcc Fe, \\(a = 2.87\\,\\)Å, \\(1\\)-atom primitive cell, ferromagnetic with initial moment
-\\(5.0\\,\mu\_B\\), \\(E\_{\rm cut} = 500\\,\\)eV, \\(12 \times 12 \times 12\\) \\(\mathbf{k}\\)-mesh.
+The example sets up the calculation, estimates how severe charge sloshing is, and then runs
+the charge channel through the linearised model of Figure 10.2 to compare the mixing schemes.
+These are model iteration counts, not the output of a DFT run.
 
-**Smearing (Chapter 9):** Methfessel–Paxton \\(N = 1\\) with \\(\sigma = 0.2\\,\\)eV — this is a
-metal, so the tetrahedron method would give discontinuous forces, and Gaussian smearing would
-require the \\(\sigma \to 0\\) extrapolation.
+**System:** bcc Fe, \\(a = 2.87\\,\\)Å, ferromagnetic, initial moment larger than the expected one
+(for example \\(3\\,\mu\_B\\)), \\(E\_{\rm cut} = 500\\,\\)eV, \\(12 \times 12 \times 12\\) \\(\mathbf{k}\\)-mesh. The
+measured moment is about \\(2.2\\,\mu\_B\\) per atom, and spin-polarised GGA gives a value close
+to it.
 
-**Mixing (Chapter 10):** Pulay/DIIS with Kerker preconditioning (\\(\alpha = 0.05\\),
-\\(k\_0 \sim 1.5\\,\\)Å\\(^{-1}\\)) — a small \\(\alpha\\) because Fe is a magnetic metal with both
-charge-sloshing and spin-oscillation risks.
+**Step 1: how bad is charge sloshing?** Use the Thomas–Fermi estimate
+\\(k\_{\rm TF}^2 = 4\pi e^2 N(\epsilon\_F)/\Omega\\), with \\(N(\epsilon\_F)\\) the density of states per atom
+(both spins) and \\(\Omega = a^3/2 = 11.8\\) Å\\(^3\\) the volume per atom. Take
+\\(N(\epsilon\_F) \approx 1\\) state/eV/atom as an *illustrative* value for the order of magnitude.
+With \\(e^2 = 14.40\\) eV Å this gives \\(k\_{\rm TF} \approx 3.9\\) Å\\(^{-1}\\). Then, from
+\eqref{eq:eps-metal} and \eqref{eq:alpha-bound}:
 
-**Diagonalisation (Chapter 8):** Davidson for the first \\(5\\) steps to establish a clean
-eigenspace, then RMM-DIIS for speed.
+| Cell | Smallest \\(G\\) (Å\\(^{-1}\\)) | \\(\varepsilon\_{\rm max} = 1 + k\_{\rm TF}^2/G^2\\) | Stable linear \\(\alpha \lt 2/\varepsilon\_{\rm max}\\) |
+|---|---|---|---|
+| 1-atom primitive cell | \\(2\pi\sqrt{2}/a = 3.10\\) | \\(2.6\\) | \\(0.77\\) |
+| \\(4\times4\times4\\) conventional supercell (128 atoms) | \\(2\pi/4a = 0.55\\) | \\(52\\) | \\(0.038\\) |
 
-**Expected convergence behaviour:**
+(The shortest reciprocal-lattice vector of bcc is that of an fcc lattice, of length
+\\(2\pi\sqrt{2}/a\\).) In the primitive cell charge sloshing is mild: plain iteration would just
+fail (\\(\varepsilon\_{\rm max} \gt 2\\)) but any \\(\alpha \lt 0.77\\) is stable. In the supercell it is the
+dominant problem, and this is the factor of \\(50\\) quoted in the introduction.
 
-Iterations \\(1\\)–\\(5\\): The total energy drops rapidly (by \\(\sim 1\\) eV) as the initial atomic
-superposition density relaxes toward the crystalline density. The magnetic moment adjusts from
-\\(5.0\\,\mu\_B\\) toward the converged value of \\(\sim 2.2\\,\mu\_B\\). Davidson diagonalisation ensures
-the correct band ordering is established.
+To see what this means for the iteration count, the same Thomas–Fermi \\(\varepsilon(G)\\) can be
+iterated over every reciprocal-lattice vector of each cell up to \\(8\\) Å\\(^{-1}\\), as was done for
+aluminium in Figure 10.2. The Kerker cutoff is set to \\(k\_0 = 2\\) Å\\(^{-1}\\), deliberately not
+\\(k\_{\rm TF}\\): in this model \\(k\_0 = k\_{\rm TF}\\) would make \\(K\varepsilon = 1\\) exactly, which no real
+metal allows. Iterations needed to reduce the residual by \\(10^6\\):
 
-Iterations \\(5\\)–\\(15\\): The energy change decreases geometrically, roughly one order of magnitude
-every \\(3\\)–\\(4\\) iterations. The DIIS extrapolation begins to accelerate convergence. The switch
-to RMM-DIIS at iteration \\(5\\) speeds up each step by \\(\sim 40\\%\\).
+| Scheme | 1-atom cell | 128-atom cell |
+|---|---|---|
+| Linear, optimal \\(\alpha\\) (\\(0.52\\) and \\(0.038\\)) | \\(13\\) | \\(266\\) |
+| Pulay, \\(m = 8\\), \\(\alpha = 0.8\\,\alpha\_{\rm opt}\\) | \\(7\\) | \\(39\\) |
+| Kerker, \\(\alpha = 0.4\\) | \\(21\\) | \\(21\\) |
+| Pulay + Kerker, \\(\alpha = 0.4\\) | \\(7\\) | \\(11\\) |
 
-Iterations \\(15\\)–\\(25\\): Final convergence to \\(10^{-7}\\) eV. The magnetic moment is stable at
-\\(2.17\\)–\\(2.22\\,\mu\_B\\) (depending on the functional). The entropy correction
-\\(TS \approx 0.3\\,\\)meV/atom confirms that \\(\sigma = 0.2\\,\\)eV is acceptable.
+Linear mixing slows by a factor of \\(20\\) as the cell grows, close to the ratio of the two
+\\(\kappa\\) values. Kerker preconditioning makes the count independent of cell size, and Pulay
+removes most of what is left. In the primitive cell Kerker alone is slower than optimal linear
+mixing, because \\(\alpha = 0.4\\) is not tuned, but with Pulay it does no harm. (The primitive cell
+has only six distinct \\(|G|\\) below the cutoff, so Pulay there has very few modes to remove; the
+counts are computed by the same script as Figure 10.2.)
 
-**What would go wrong with poor settings:**
-With simple mixing (\\(\alpha = 0.3\\), no Kerker), the same system would oscillate for \\(\gt 200\\)
-iterations without converging — the charge-sloshing modes at small \\(\mathbf{G}\\) are
-over-corrected at every step. With Gaussian smearing (rather than MP \\(N=1\\)), the total energy
-would converge but the \\(\sigma \to 0\\) extrapolation would introduce an additional \\(\sim 5\\,\\)meV
-error. With RMM-DIIS from the start (no initial Davidson), there is a risk of subspace collapse
-in the \\(d\\)-bands, which are nearly five-fold degenerate and prone to mixing.
+**Step 2: the magnetisation.** In the primitive cell the slow mode is the magnetisation, not the
+charge. Its Jacobian eigenvalue is positive (see "Spin and exchange–correlation"), so it needs
+a *larger* mixing parameter than the charge, not a smaller one. VASP's spin-polarised defaults
+(`AMIX = 0.4`, `AMIX_MAG = 1.6`, `BMIX = BMIX_MAG = 1.0`) already reflect this and are the right
+starting point. QE's `pw.x` has no separate magnetisation mixing parameter, only
+`mixing_beta` (default \\(0.7\\)), which is often reduced to \\(0.2\\)–\\(0.3\\) for magnetic metals.
+
+**Step 3: smearing (Chapter 9).** Methfessel–Paxton \\(N = 1\\) with \\(\sigma \approx 0.1\\)–\\(0.2\\) eV.
+Smooth occupations keep the density response continuous (see Failure 1 above). Check afterwards
+that the entropy term \\(\sigma S\\) (VASP prints \\(-\sigma S\\) as `EENTRO`) is below about \\(1\\) meV/atom.
+
+**Step 4: the minimiser (Chapter 8).** The default (`ALGO = Normal` in VASP, `'david'` in QE) is
+robust. If spin channels oscillate, the VASP wiki recommends direct minimisation
+(`ALGO = All`) for magnetic systems; it bypasses the density mixer altogether.
+
+**What to watch.** \\(\Delta E\\) and the residual should fall together, by roughly an order of
+magnitude every few iterations, and the moment should settle near \\(2.2\\,\mu\_B\\). A moment that
+collapses towards zero or swaps sign between steps points to the magnetisation channel
+(Failure 3), not to charge sloshing. An oscillating \\(\Delta E\\) in the supercell, but not in the
+primitive cell, points to charge sloshing (Failure 1), exactly as the table predicts.
 
 <details>
-<summary><b>Code Notes: VASP and Quantum ESPRESSO Parameters — Full Reference</b></summary>
+<summary><b>Code Notes: Other VASP and Quantum ESPRESSO SCF Parameters</b></summary>
 
-**VASP — Complete SCF parameter list:**
+**VASP — other SCF parameters** (the mixing tags are in the Code Notes under Practical Guidance):
 
 | Parameter | Controls | Recommended | Notes |
 |---|---|---|---|
-| `ALGO` | Diagonalisation | `Fast` (default) | `All` for difficult systems (Chapter 8) |
+| `ALGO` | Electronic minimiser | `Normal` (default) | `Fast` for large cells; `All` for magnetic, \\(+U\\), hybrids (no mixer) |
 | `NELM` | Max SCF iterations | \\(60\\)–\\(200\\) | Increase for slabs, defects |
 | `NELMIN` | Min SCF iterations | \\(2\\)–\\(6\\) | Prevents premature exit |
-| `NELMDL` | Initial non-DIIS steps | \\(-5\\) to \\(-12\\) | Negative = auto |
 | `EDIFF` | Energy convergence (eV) | \\(10^{-6}\\)–\\(10^{-8}\\) | Match to target property |
-| `ISMEAR` | Smearing method | \\(1\\) (MP) for metals; \\(-5\\) (tet) for DOS | See Chapter 9 |
-| `SIGMA` | Smearing width (eV) | \\(0.1\\)–\\(0.2\\) | Check `EENTRO` \\(\lt 1\\) meV/atom |
-| `AMIX` | Charge mixing \\(\alpha\\) | \\(0.02\\)–\\(0.4\\) | Small for metals |
-| `BMIX` | Kerker \\(k\_0\\) | \\(0.5\\)–\\(3.0\\) | Enable for metals |
-| `AMIX_MAG` | Spin mixing \\(\alpha\\) | \\(2\\)–\\(4 \times\\) `AMIX` | Often larger than charge mixing |
-| `BMIX_MAG` | Kerker for spin | \\(\sim\\) `BMIX` | |
-| `MAXMIX` | Mixing history size | \\(20\\)–\\(60\\) | Increase for slabs |
-| `IMIX` | Mixing scheme | \\(4\\) (Broyden, default) | |
+| `ISMEAR`, `SIGMA` | Occupations and smearing | MP \\(N = 1\\), \\(0.1\\)–\\(0.2\\) eV for metals | Full table in Chapter 9 |
 | `NBANDS` | Number of bands | Auto + padding | Increase for metals |
-| `LREAL` | Real-space projection | `.FALSE.` for small cells | `.TRUE.` for \\(\gt 20\\) atoms |
+| `LREAL` | Real-space projection | `.FALSE.` (default) | `Auto` for more than about \\(30\\) atoms |
 
-**Quantum ESPRESSO — Complete SCF parameter list:**
+**Quantum ESPRESSO — other SCF parameters** (mixing variables as above):
 
 | Parameter | Controls | Recommended | Notes |
 |---|---|---|---|
-| `diagonalization` | Algorithm | `'david'` (default) | `'cg'` for robustness (Chapter 8) |
-| `electron_maxstep` | Max SCF iterations | \\(100\\)–\\(200\\) | |
-| `conv_thr` | Energy convergence (Ry) | \\(10^{-8}\\)–\\(10^{-10}\\) | Note: Ry units |
-| `occupations` | Occupation scheme | `'smearing'` or `'tetrahedra_opt'` | See Chapter 9 |
-| `smearing` | Smearing function | `'methfessel-paxton'` for metals | |
-| `degauss` | Smearing width (Ry) | \\(0.005\\)–\\(0.02\\) | \\(1\\,\\)Ry \\(= 13.6\\,\\)eV |
-| `mixing_beta` | Mixing parameter | \\(0.1\\)–\\(0.7\\) | Small for metals |
-| `mixing_mode` | Preconditioning | `'local-TF'` for metals | |
-| `mixing_ndim` | Mixing history | \\(4\\)–\\(12\\) | |
-| `nbnd` | Number of bands | Auto | Increase for metals |
-| `diago_david_ndim` | Davidson subspace | \\(2\\)–\\(8\\) | |
+| `diagonalization` | Algorithm | `'david'` (default) | `'cg'`: much slower, less memory (Chapter 8) |
+| `conv_thr` | Estimated energy error (Ry, per cell) | default \\(10^{-6}\\); \\(10^{-8}\\)–\\(10^{-10}\\) for forces | Extensive, like the total energy |
+| `occupations`, `smearing`, `degauss` | Occupations and smearing | `'smearing'`, `'methfessel-paxton'` or `'cold'`, \\(0.005\\)–\\(0.02\\) Ry for metals | Full table in Chapter 9 |
+| `nbnd` | Number of bands | Auto (metals: 20% more) | |
+| `diago_david_ndim` | Davidson workspace | default \\(2\\) | \\(4\\) if memory allows |
 
 </details>
 
@@ -724,6 +843,17 @@ in the \\(d\\)-bands, which are nearly five-fold degenerate and prone to mixing.
 - **Vanderbilt–Louie scheme:** D. Vanderbilt and S. G. Louie, *Total energies of diamond (111)
   surface reconstructions by a linear combination of bulk bands*, Phys. Rev. B **30**, 6118
   (1984). Early application of Broyden-type mixing to plane-wave DFT.
+
+- **Pulay, Anderson and Broyden compared:** V. Eyert, *A comparative study on methods for
+  convergence acceleration of iterative vector sequences*, J. Comput. Phys. **124**, 271
+  (1996); H. Fang and Y. Saad, *Two classes of multisecant methods for nonlinear acceleration*,
+  Numer. Linear Algebra Appl. **16**, 197 (2009); H. F. Walker and P. Ni, *Anderson acceleration
+  for fixed-point iterations*, SIAM J. Numer. Anal. **49**, 1715 (2011), which shows the
+  equivalence with GMRES for linear problems.
+
+- **Harris–Foulkes functional:** J. Harris, Phys. Rev. B **31**, 1770 (1985); W. M. C. Foulkes
+  and R. Haydock, *Tight-binding models and density-functional theory*, Phys. Rev. B **39**,
+  12520 (1989).
 
 - **VASP implementation details:** G. Kresse and J. Furthmüller, *Efficient iterative schemes
   for ab initio total-energy calculations using a plane-wave basis set*, Phys. Rev. B **54**,

@@ -6,28 +6,19 @@
   <text x="350" y="28" text-anchor="middle" font-size="16" font-weight="bold" fill="#2c2c2c">Brillouin Zone Integration: Monkhorst–Pack Mesh</text>
 
   <!-- ============================================================
-       LEFT PANEL: 2D BZ with MP mesh and irreducible wedge
-       Centre at (185, 270), BZ hexagonal side ~130
+       LEFT PANEL: square 2D Brillouin zone, Gamma at the centre,
+       6x6 Monkhorst-Pack mesh (even N: shifted off Gamma),
+       irreducible wedge Gamma-X-M (1/8 of the zone, point group 4mm)
   ============================================================ -->
 
   <text x="185" y="60" text-anchor="middle" font-size="13" font-weight="bold" fill="#2c3e50">(a) 2D Brillouin Zone</text>
-  <text x="185" y="76" text-anchor="middle" font-size="11" fill="#666">6×6 Monkhorst–Pack mesh</text>
+  <text x="185" y="76" text-anchor="middle" font-size="11" fill="#666">6×6 Monkhorst–Pack mesh, square lattice</text>
 
-  <!-- Hexagonal BZ (approximate square for simplicity: square BZ) -->
-  <!-- Use a square BZ for clarity: from (65,90) to (305,370) -->
   <rect x="65" y="90" width="240" height="240" rx="3" fill="#e8eef4" stroke="#4a7fa5" stroke-width="2"/>
 
-  <!-- Irreducible wedge (triangle in top-left quarter for square BZ) -->
-  <polygon points="65,90 185,90 185,210 65,210" fill="#6a9e7a" fill-opacity="0.22"/>
-  <text x="125" y="157" text-anchor="middle" font-size="11" fill="#3a6a4a" font-style="italic">Irreducible</text>
-  <text x="125" y="172" text-anchor="middle" font-size="11" fill="#3a6a4a" font-style="italic">wedge</text>
+  <!-- Irreducible wedge: triangle Gamma (185,210) - X (305,210) - M (305,90) -->
+  <polygon points="185,210 305,210 305,90" fill="#6a9e7a" fill-opacity="0.25" stroke="#3a7a4a" stroke-width="1.2"/>
 
-  <!-- 6×6 MP grid points: x from 65+20=85 step 40, y from 90+20=110 step 40 -->
-  <!-- x positions: 85,125,165,205,245,285 -->
-  <!-- y positions: 110,150,190,230,270,310,350 → 110..350 -->
-  <!-- but BZ ends at y=330 so y: 110,150,190,230,270,310 (6 rows) -->
-
-  <!-- Draw grid lines faint -->
   <g stroke="#b0c0d0" stroke-width="0.8" stroke-dasharray="3,3">
     <line x1="65" y1="110" x2="305" y2="110"/>
     <line x1="65" y1="150" x2="305" y2="150"/>
@@ -35,7 +26,7 @@
     <line x1="65" y1="230" x2="305" y2="230"/>
     <line x1="65" y1="270" x2="305" y2="270"/>
     <line x1="65" y1="310" x2="305" y2="310"/>
-    <line x1="85"  y1="90" x2="85"  y2="330"/>
+    <line x1="85" y1="90" x2="85" y2="330"/>
     <line x1="125" y1="90" x2="125" y2="330"/>
     <line x1="165" y1="90" x2="165" y2="330"/>
     <line x1="205" y1="90" x2="205" y2="330"/>
@@ -43,72 +34,70 @@
     <line x1="285" y1="90" x2="285" y2="330"/>
   </g>
 
-  <!-- k-points: all 36 points, colour by wedge membership -->
-  <!-- Irreducible (in wedge x≤185, y≤210): filled circles -->
-  <!-- Reducible: open circles -->
-  <g fill="#4a7fa5" stroke="#4a7fa5">
-    <!-- Row y=110 (all in wedge if x≤185 or outside) -->
-    <circle cx="85"  cy="110" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="125" cy="110" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="165" cy="110" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="205" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="245" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="285" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <!-- Row y=150 -->
-    <circle cx="85"  cy="150" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="125" cy="150" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="165" cy="150" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="205" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="245" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="285" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <!-- Row y=190 (boundary) -->
-    <circle cx="85"  cy="190" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="125" cy="190" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="165" cy="190" r="4" fill="#6a9e7a" stroke="#3a7a4a"/>
-    <circle cx="205" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="245" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="285" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <!-- Rows y=230,270,310 fully outside wedge -->
-    <circle cx="85"  cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+  <g>
+    <circle cx="85" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="85" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="85" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="85" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="85" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="85" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="125" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="125" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="125" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="125" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="165" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="205" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="245" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="285" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="85"  cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="125" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="165" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="205" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="245" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="285" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
-    <circle cx="85"  cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="125" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="165" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="165" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="165" cy="190" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="165" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="165" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="165" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="205" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="205" cy="150" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="205" cy="190" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="211" y="184" font-size="9.5" fill="#2f5f3c">4</text>
+    <circle cx="205" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="205" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="205" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="245" cy="110" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="245" cy="150" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="251" y="144" font-size="9.5" fill="#2f5f3c">4</text>
+    <circle cx="245" cy="190" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="251" y="184" font-size="9.5" fill="#2f5f3c">8</text>
+    <circle cx="245" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="245" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="245" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="285" cy="110" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="291" y="104" font-size="9.5" fill="#2f5f3c">4</text>
+    <circle cx="285" cy="150" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="291" y="144" font-size="9.5" fill="#2f5f3c">8</text>
+    <circle cx="285" cy="190" r="4.5" fill="#6a9e7a" stroke="#3a7a4a"/>
+    <text x="291" y="184" font-size="9.5" fill="#2f5f3c">8</text>
+    <circle cx="285" cy="230" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
+    <circle cx="285" cy="270" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
     <circle cx="285" cy="310" r="4" fill="#4a7fa5" stroke="#2a5f85"/>
   </g>
 
   <!-- High-symmetry points -->
-  <circle cx="65"  cy="90"  r="5" fill="#c0392b"/>
-  <text x="58" y="86" font-size="12" fill="#c0392b" font-weight="bold">Γ</text>
-  <circle cx="305" cy="90"  r="5" fill="#c0392b"/>
-  <text x="308" y="86" font-size="12" fill="#c0392b" font-weight="bold">X</text>
-  <circle cx="305" cy="330" r="5" fill="#c0392b"/>
-  <text x="308" y="336" font-size="12" fill="#c0392b" font-weight="bold">M</text>
-  <circle cx="65"  cy="330" r="5" fill="#c0392b"/>
-  <text x="52" y="336" font-size="12" fill="#c0392b" font-weight="bold">X</text>
+  <circle cx="185" cy="210" r="5" fill="#c0392b"/>
+  <text x="172" y="226" font-size="12" fill="#c0392b" font-weight="bold">Γ</text>
+  <circle cx="305" cy="210" r="5" fill="#c0392b"/>
+  <text x="311" y="214" font-size="12" fill="#c0392b" font-weight="bold">X</text>
+  <circle cx="305" cy="90" r="5" fill="#c0392b"/>
+  <text x="311" y="94" font-size="12" fill="#c0392b" font-weight="bold">M</text>
 
-  <!-- BZ label -->
-  <text x="185" y="356" text-anchor="middle" font-size="11.5" fill="#4a7fa5">First Brillouin Zone (BZ)</text>
+  <text x="245" y="253" text-anchor="middle" font-size="10.5" fill="#3a6a4a" font-style="italic">wedge ΓXM = 1/8 of BZ</text>
+
+  <text x="185" y="350" text-anchor="middle" font-size="11.5" fill="#4a7fa5">First Brillouin zone (Γ at centre)</text>
 
   <!-- Legend for BZ panel -->
-  <circle cx="75" cy="378" r="5" fill="#6a9e7a" stroke="#3a7a4a"/>
-  <text x="85" y="382" font-size="11.5" fill="#3a7a4a">Irreducible k-points (×weight)</text>
-  <circle cx="75" cy="396" r="5" fill="#4a7fa5" stroke="#2a5f85"/>
-  <text x="85" y="400" font-size="11.5" fill="#2a5f85">Reducible k-points</text>
-  <circle cx="75" cy="414" r="5" fill="#c0392b"/>
-  <text x="85" y="418" font-size="11.5" fill="#c0392b">High-symmetry points</text>
+  <circle cx="75" cy="374" r="5" fill="#6a9e7a" stroke="#3a7a4a"/>
+  <text x="85" y="378" font-size="11.5" fill="#3a7a4a">Irreducible k-points (number = images)</text>
+  <circle cx="75" cy="392" r="5" fill="#4a7fa5" stroke="#2a5f85"/>
+  <text x="85" y="396" font-size="11.5" fill="#2a5f85">Symmetry-equivalent k-points</text>
+  <circle cx="75" cy="410" r="5" fill="#c0392b"/>
+  <text x="85" y="414" font-size="11.5" fill="#c0392b">High-symmetry points</text>
 
   <!-- ============================================================
        RIGHT PANEL: smearing schematic
@@ -182,7 +171,7 @@
        Bottom text: convergence note
   ============================================================ -->
   <rect x="370" y="462" width="285" height="46" rx="4" fill="#f0f0ec" stroke="#ccc"/>
-  <text x="512" y="479" text-anchor="middle" font-size="11.5" fill="#444">Convergence: E(σ→0) extrapolated as</text>
+  <text x="512" y="479" text-anchor="middle" font-size="11.5" fill="#444">Gaussian smearing: E(σ→0) estimated as</text>
   <text x="512" y="497" text-anchor="middle" font-size="11.5" fill="#444">E₀ ≈ (E + F)/2 = E − σS/2</text>
 
   <!-- ============================================================
@@ -190,6 +179,6 @@
   ============================================================ -->
   <rect x="65" y="435" width="240" height="46" rx="4" fill="#f0f0ec" stroke="#ccc"/>
   <text x="185" y="452" text-anchor="middle" font-size="11.5" fill="#444">MP formula: k_i = (2i−N−1)/(2N)</text>
-  <text x="185" y="470" text-anchor="middle" font-size="11.5" fill="#444">Shifted grid avoids Γ; N_irr ≪ N_total</text>
+  <text x="185" y="470" text-anchor="middle" font-size="11.5" fill="#444">36 points → 6 irreducible, weights 4/36 or 8/36</text>
 
 </svg>

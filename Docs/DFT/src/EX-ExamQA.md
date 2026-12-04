@@ -671,11 +671,15 @@ BZ integral for the electron density and explain the origin of the numerical dif
 \langle A \rangle = \frac{\Omega}{(2\pi)^3}\sum\_n \int\_{\rm BZ} A\_{n\mathbf{k}}\\, f\_{n\mathbf{k}}\\, d\mathbf{k},
 \\]
 
-where \\(f\_{n\mathbf{k}} = \theta(\mu - \epsilon\_{n\mathbf{k}})\\) is the Fermi–Dirac occupation at
-\\(T=0\\). The Heaviside function is discontinuous at the Fermi surface. On a discrete \\(k\\)-mesh,
-the Fermi surface may pass between grid points, causing the integral to oscillate wildly with
-mesh density. This is why insulators converge far faster than metals: there is no Fermi surface
-discontinuity.
+where \\(\Omega\\) is the cell volume and \\(f\_{n\mathbf{k}} = \theta(\mu - \epsilon\_{n\mathbf{k}})\\) is
+the occupation at \\(T=0\\). For an insulator every band is either full or empty, the integrand is a
+smooth periodic function of \\(\mathbf{k}\\), and a uniform mesh converges exponentially. In a metal
+the Heaviside function is discontinuous at the Fermi surface. On a discrete \\(k\\)-mesh, whether a
+state just below or just above \\(\mu\\) is sampled depends on where the mesh points fall, so the
+sum changes erratically and in sign from one mesh to the next, converging only as a power of the
+mesh density. The same all-or-nothing occupation makes the energy, and hence forces and SCF
+convergence, jump when a band crosses \\(\mu\\). Smearing or the tetrahedron method is the
+remedy.
 
 </div>
 
@@ -686,18 +690,26 @@ method. For which systems and properties is each recommended?
 
 **Answer Hint.**
 
-- **Gaussian:** Replaces \\(\theta(\mu-\epsilon)\\) by a Gaussian broadened step. Simple but
-  introduces a \\(\sigma\\)-dependent error in the free energy; the \\(\sigma \to 0\\) extrapolation
-  can be unreliable. Use: only for quick tests.
+- **Gaussian:** Replaces \\(\theta(\mu-\epsilon)\\) by \\(\tfrac12\mathrm{erfc}[(\epsilon-\mu)/\sigma]\\).
+  The energy \\(E\\) and the free energy \\(F = E - \sigma S\\) (with the Gaussian entropy
+  \\(s = e^{-x^2}/(2\sqrt\pi)\\)) err by \\(\pm a\sigma^2\\), so \\((E+F)/2\\) is correct to \\(\mathcal{O}(\sigma^4)\\).
+  Occupations stay in \\([0,1]\\). Use: **insulators and semiconductors**, and systems of unknown
+  character, with small \\(\sigma\\) (\\(0.03\\)–\\(0.1\\) eV). Forces follow \\(F\\), so converge them in \\(\sigma\\).
 
-- **Methfessel–Paxton (MP):** Expands the step function in a Hermite polynomial series; the
-  \\(N=1\\) variant gives a broadened occupation with negative oscillations that cancel the smearing
-  error to higher order. The \\(\sigma\to 0\\) energy extrapolation is \\(E(\sigma) = E\_0 + \mathcal{O}(\sigma^{2N+2})\\). Use: **structural relaxations and total energies of metals** with moderate \\(\sigma \sim 0.1\\)–\\(0.2\\) eV.
+- **Methfessel–Paxton (MP):** Expands the \\(\delta\\)-function in Hermite functions. At order \\(N\\) the
+  error in \\(E\\) and \\(F\\) is \\(\mathcal{O}(\sigma^{2N+2})\\), so \\(N = 1\\) already gives \\(\mathcal{O}(\sigma^4)\\)
+  without extrapolation. The price is occupations slightly outside \\([0,1]\\) (between \\(-0.036\\) and
+  \\(1.036\\) for \\(N = 1\\)), harmless in a metal but wrong for insulators. Use: **structural
+  relaxations and total energies of metals**, with \\(\sigma \sim 0.1\\)–\\(0.2\\) eV and the entropy term
+  below about \\(1\\) meV/atom.
 
-- **Tetrahedron method** (`ISMEAR = -5` in VASP): Linear interpolation of band energies between
-  \\(k\\)-points within each tetrahedron. Exact integration in the limit of a fine mesh; no \\(\sigma\\)
-  parameter. Use: **DOS, optical spectra, and properties requiring high accuracy in the Fermi
-  surface topology**. Do *not* use for structural relaxations (forces are not analytic).
+- **Tetrahedron method** (VASP `ISMEAR = -4` linear, `-5` with Blöchl corrections; QE
+  `'tetrahedra'`, or `'tetrahedra_opt'` for Kawamura's optimised version): linear interpolation of
+  the band energies inside tetrahedra of a \\(\Gamma\\)-centred mesh, integrated analytically; no
+  \\(\sigma\\). The linear version has a systematic \\(\mathcal{O}(N^{-2})\\) error, which the Blöchl
+  correction removes. Use: **DOS, optical spectra and accurate single-point energies**. Do *not*
+  use it to relax metals: the corrected energy is not variational with respect to the
+  occupations, so forces and stresses can be wrong by up to 5–10% (VASP wiki).
 
 </div>
 
@@ -710,13 +722,16 @@ of the instability and state which mixing scheme was designed to suppress it.
 
 <div class="remark">
 
-**Answer Hint.** In metals, a small perturbation of the density at long wavelength (small
-\\(\mathbf{G}\\)) produces a large response (diverging dielectric screening as \\(G \to 0\\)). Simple
-linear mixing \\(\rho^{\rm in}\_{n+1} = \rho^{\rm in}\_n + \alpha(\rho^{\rm out}\_n - \rho^{\rm in}\_n)\\)
-amplifies these long-wavelength modes: the correction at small \\(G\\) is too large, causing the
-density to oscillate between iterations. **Kerker preconditioning** suppresses this by
-multiplying the residual by \\(G^2/(G^2 + k\_0^2)\\), damping corrections at \\(G \lt k\_0\\), where
-\\(k\_0\\) is the Thomas–Fermi screening wavevector.
+**Answer Hint.** A long-wavelength density error \\(\delta\rho(\mathbf{G})\\) creates a Hartree
+potential \\(4\pi e^2\delta\rho/G^2\\), and the mobile electrons of a metal respond to it with
+\\(\chi\_0 \to -N(\epsilon\_F)\\). The Jacobian of the Kohn–Sham map is
+\\(J(G) = 1 - \varepsilon(G) \approx -k\_{\rm TF}^2/G^2\\): the output error is larger than the input
+error and of opposite sign, so plain iteration diverges, and linear mixing
+\\(\rho^{\rm in}\_{n+1} = \rho^{\rm in}\_n + \alpha(\rho^{\rm out}\_n - \rho^{\rm in}\_n)\\) is stable only for
+\\(\alpha \lt 2/\varepsilon\_{\rm max}\\), which shrinks as the cell grows. **Kerker preconditioning**
+multiplies the residual by \\(G^2/(G^2 + k\_0^2)\\) with \\(k\_0\\) close to \\(k\_{\rm TF}\\); for
+\\(k\_0 = k\_{\rm TF}\\) this is exactly \\(1/\varepsilon(G)\\) of the Thomas–Fermi model, so every mode
+converges at the same rate.
 
 </div>
 
@@ -727,16 +742,19 @@ it use information from previous iterations?
 
 **Answer Hint.** DIIS (Direct Inversion in the Iterative Subspace) stores the last \\(m\\) input
 densities \\(\\{\rho\_n^{\rm in}\\}\\) and residuals \\(\\{R\_n = \rho\_n^{\rm out} - \rho\_n^{\rm in}\\}\\).
-The next input is a linear combination
+It finds coefficients \\(c\_i\\) that minimise \\(\\|\sum\_i c\_i R\_i\\|^2\\) subject to
+\\(\sum\_i c\_i = 1\\) (so the combined density keeps \\(N\\) electrons). With a Lagrange multiplier
+this is the small bordered linear system built from \\(B\_{ij} = \langle R\_i | R\_j \rangle\\). The next
+input is
 
 \\[
-\rho^{\rm in}\_{n+1} = \sum\_{i=1}^m \alpha\_i \rho\_i^{\rm in}
+\rho^{\rm in}\_{n+1} = \sum\_{i=1}^m c\_i \left(\rho\_i^{\rm in} + \alpha R\_i\right).
 \\]
 
-where the coefficients \\(\\{\alpha\_i\\}\\) minimise \\(\\|\sum\_i \alpha\_i R\_i\\|^2\\) subject to
-\\(\sum\_i \alpha\_i = 1\\). This is solved by a small linear system. The method is quasi-Newton: it
-builds a model of the Jacobian of the residual from the stored history, achieving superlinear
-convergence near the fixed point, compared to linear convergence for simple mixing.
+The history acts as a model of the inverse Jacobian of the residual (Pulay mixing is
+equivalent to a multisecant form of Broyden's second method). For a linear map with full history
+it is equivalent to GMRES. In practice, with a short history, convergence is linear but far faster
+than simple mixing, because the slow modes are removed.
 
 </div>
 
@@ -746,12 +764,19 @@ each.
 
 <div class="remark">
 
-**Answer Hint.** (1) **Reduce `AMIX`** (e.g. to 0.02–0.1): smaller mixing step damps the
-sloshing, at the cost of slower convergence per iteration. (2) **Set `BMIX = 1.0`–`3.0`**:
-enables Kerker preconditioning, directly targeting the long-wavelength instability in the metal.
-(3) **Increase `MAXMIX`** (e.g. to 40–60): gives Broyden/DIIS a larger history to build a
-better Jacobian model, which is important for slabs that have many degrees of freedom in the
-charge distribution. Optionally: switch to `ALGO = All` to use subspace rotation.
+**Answer Hint.** Kerker preconditioning is already on by default (`IMIX = 4`, `BMIX = 1.0`),
+so the first job is to tune it, not switch it on. (1) **Reduce `AMIX`** (e.g. to 0.02–0.1): the
+stability bound \\(\alpha \lt 2/\varepsilon\_{\rm max}\\) tightens as the long slab dimension lowers the
+smallest \\(G\\). (2) **Tune `BMIX`** from the eigenvalues of the preconditioned dielectric matrix
+written to `OUTCAR`: their mean should be close to 1 (decrease `BMIX` if it is above 1, increase
+it if below). The VASP wiki also suggests `AMIX = 0.2`, `BMIX = 0.0001`, `AMIX_MAG = 0.8`,
+`BMIX_MAG = 0.0001` for slowly converging slabs. (3) **Increase `MAXMIX`** (about three times the
+number of electronic steps the first ionic step needs, e.g. 40–60), so that Broyden/Pulay
+has a longer history from which to model the inverse Jacobian. Keep the non-self-consistent
+start (`NELMDL` negative, e.g. \\(-12\\)), which the wiki calls necessary for surfaces, and check
+that the smearing is adequate. `ALGO = All` is *not* the first choice here: it bypasses the mixer,
+and the wiki recommends the mixing algorithms (`Normal`, `Fast`) for slabs and systems with
+vacuum.
 
 </div>
 
