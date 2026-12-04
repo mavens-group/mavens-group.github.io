@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-836a2892.js";
+            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -669,15 +669,20 @@ potential — they are solved self-consistently together within the same SCF loo
 <hr>
 <h3 id="chapter-7--dftu"><a class="header" href="#chapter-7--dftu">Chapter 7 — DFT+U</a></h3>
 <p><strong>Q7.1 [M]</strong> Explain the self-interaction error in the context of strongly correlated systems.
-Why does standard GGA predict NiO to be a metal rather than a Mott insulator?</p>
+Why does a non-magnetic GGA calculation predict NiO to be a metal, and why does even an
+antiferromagnetic GGA calculation give a gap far below the measured \(4.3\) eV?</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> In NiO, the Ni \(3d\) states are narrow and strongly localised. Standard GGA
-treats the on-site Coulomb repulsion \(U\) among \(d\) electrons at the mean-field level,
-which underestimates the Mott gap. Because the self-interaction error in GGA artificially
-delocalises the \(d\) electrons, the predicted density of states shows \(d\) bands straddling the
-Fermi level — i.e., metallic behaviour — even though experiment shows a gap of \(\sim 4\) eV.
-The DFT+U correction adds an explicit penalty for fractional occupation of the \(d\) subspace,
-driving the occupations toward integer values and opening the gap.</p>
+<p><strong>Answer Hint.</strong> Ni\(^{2+}\) is \(3d^8\): in octahedral coordination the \(t_{2g}\) orbitals are full
+and the two \(e_g\) orbitals hold two electrons. Without spin polarisation the \(e_g\) band is half
+full, so band theory gives a metal. Antiferromagnetic order splits the majority and minority
+\(e_g\) states and opens a gap, but GGA makes it small (0.7 eV in the calculation of Chapter 7)
+and the moment too small (1.30 \(\mu_B\)). The self-interaction error raises the energy of the
+occupied localised \(d\) states and makes the energy convex in their occupation, so GGA favours
+fractional, hybridised \(d\) occupations instead of the integer ones of a Mott insulator; and it has
+no derivative discontinuity, so its gap is a Kohn–Sham gap. DFT+U penalises fractional
+occupation of the \(d\) shell, shifting filled \(d\) states down and empty ones up by about
+\(U_{\rm eff}/2\), which opens the gap (about 3.1 eV at \(U_{\rm eff} = 5\) eV). The paramagnetic
+insulating state above \(523\) K is beyond DFT+U, which needs the magnetic order to open the gap.</p>
 </div>
 
 <p><strong>Q7.2 [S]</strong> Write the Dudarev DFT+U energy correction and explain the role of the occupation
@@ -685,26 +690,41 @@ matrix \(\mathbf{n}^{I\sigma}\). What does the term \(\mathrm{Tr}[\mathbf{n}(1-\
 <div class="remark">
 <p><strong>Answer Hint.</strong></p>
 <p>\[
-E_U^{\rm Dur} = \frac{U_{\rm eff}}{2}\sum_{I,\sigma}\mathrm{Tr}\!\left[\mathbf{n}^{I\sigma}(\mathbf{1}-\mathbf{n}^{I\sigma})\right],
+E_U^{\rm Dud} = \frac{U_{\rm eff}}{2}\sum_{I,\sigma}\mathrm{Tr}\!\left[\mathbf{n}^{I\sigma}(\mathbf{1}-\mathbf{n}^{I\sigma})\right],
 \]</p>
-<p>where \((n^{I\sigma})_{mm'} = \sum_i f_i \langle\phi_i|\tilde{p}_m^I\rangle\langle\tilde{p}_{m'}^I|\phi_i\rangle\) is the
-occupation of the correlated \(d\) (or \(f\)) subspace on atom \(I\). The trace
-\(\mathrm{Tr}[\mathbf{n}(1-\mathbf{n})]\) is zero when all eigenvalues of \(\mathbf{n}\) are 0 or 1
-(integer occupations) and positive otherwise — so the correction penalises fractional occupations,
-driving localisation. Only one parameter \(U_{\rm eff} = U - J\) is needed, making this
-formulation simpler than the Liechtenstein approach.</p>
+<p>where \(n^{I\sigma}_{mm'} = \sum_{\mathbf{k}\nu} w_{\mathbf{k}} f_{\mathbf{k}\nu\sigma}\langle\chi_m^I|\phi_{\mathbf{k}\nu\sigma}\rangle\langle\phi_{\mathbf{k}\nu\sigma}|\chi_{m'}^I\rangle\)
+is the occupation matrix of the correlated \(d\) (or \(f\)) shell on atom \(I\), defined through a
+chosen set of localised orbitals \(\chi_m^I\). In terms of its eigenvalues \(f_\alpha\) the trace is
+\(\sum_\alpha f_\alpha(1 - f_\alpha)\): zero when every natural orbital is full or empty and positive
+otherwise, so the correction penalises fractional occupations and drives localisation. Only
+\(U_{\rm eff} = U - J\) enters. The form follows from the Liechtenstein functional with FLL double
+counting if the interaction is taken to be the same for every pair of orbitals; it is
+rotationally invariant.</p>
 </div>
 
 <p><strong>Q7.3 [S]</strong> What is the double-counting correction in DFT+U, and why is it necessary? Name the
 two most common schemes.</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> The standard GGA already partially includes Coulomb interactions among the
-correlated electrons through \(E_{\rm H}\) and \(E_{\rm xc}\). Adding \(E_U\) directly would count
-these interactions twice. The double-counting correction \(E_{\rm dc}\) is subtracted to avoid this.
-Two common schemes: (1) <strong>Fully localised limit (FLL)</strong>, appropriate for strongly correlated
-insulators; (2) <strong>Around mean-field (AMF)</strong>, appropriate for weakly correlated metals.
-Unfortunately, the exact form of \(E_{\rm dc}\) is not known; this ambiguity is a fundamental
-limitation of DFT+U.</p>
+<p><strong>Answer Hint.</strong> The semi-local functional already contains the interaction among the
+correlated electrons, in an averaged form, through \(E_{\rm H}\) and \(E_{\rm xc}\). Adding \(E_U\)
+directly would count that average twice, so a double-counting term \(E_{\rm dc}\) is subtracted.
+Two common schemes: (1) the <strong>fully localised limit (FLL)</strong>, which subtracts the mean-field
+energy of a shell with integer occupations and suits Mott and charge-transfer insulators;
+(2) <strong>around mean-field (AMF)</strong>, which subtracts the energy of a shell with uniform average
+occupations and suits more itinerant systems. The exact form of \(E_{\rm dc}\) is unknown; this
+ambiguity is a basic limitation of DFT+U, and DFT+DMFT inherits it.</p>
+</div>
+
+<p><strong>Q7.4 [S]</strong> Starting from the Dudarev energy, derive the potential that acts on the correlated
+orbitals. By how much does it shift a fully occupied and an empty natural orbital, and what
+gap does it open between them?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> Differentiate \(\frac{U_{\rm eff}}{2}\mathrm{Tr}[\mathbf{n} - \mathbf{n}\mathbf{n}]\) with
+respect to \(n_{m’m}\): \(V_{mm’} = U_{\rm eff}\left(\tfrac12\delta_{mm’} - n_{mm’}\right)\). In the basis of
+natural orbitals this is diagonal, \(V_\alpha = U_{\rm eff}(\tfrac12 - f_\alpha)\): \(-U_{\rm eff}/2\) for
+\(f_\alpha = 1\) and \(+U_{\rm eff}/2\) for \(f_\alpha = 0\). Occupied and empty states of the shell are
+pushed apart by \(U_{\rm eff}\). The full gap grows by less when another band, such as O \(2p\) in
+NiO, forms one of its edges.</p>
 </div>
 
 <hr>
@@ -745,11 +765,15 @@ BZ integral for the electron density and explain the origin of the numerical dif
 <p>\[
 \langle A \rangle = \frac{\Omega}{(2\pi)^3}\sum_n \int_{\rm BZ} A_{n\mathbf{k}}\, f_{n\mathbf{k}}\, d\mathbf{k},
 \]</p>
-<p>where \(f_{n\mathbf{k}} = \theta(\mu - \epsilon_{n\mathbf{k}})\) is the Fermi–Dirac occupation at
-\(T=0\). The Heaviside function is discontinuous at the Fermi surface. On a discrete \(k\)-mesh,
-the Fermi surface may pass between grid points, causing the integral to oscillate wildly with
-mesh density. This is why insulators converge far faster than metals: there is no Fermi surface
-discontinuity.</p>
+<p>where \(\Omega\) is the cell volume and \(f_{n\mathbf{k}} = \theta(\mu - \epsilon_{n\mathbf{k}})\) is
+the occupation at \(T=0\). For an insulator every band is either full or empty, the integrand is a
+smooth periodic function of \(\mathbf{k}\), and a uniform mesh converges exponentially. In a metal
+the Heaviside function is discontinuous at the Fermi surface. On a discrete \(k\)-mesh, whether a
+state just below or just above \(\mu\) is sampled depends on where the mesh points fall, so the
+sum changes erratically and in sign from one mesh to the next, converging only as a power of the
+mesh density. The same all-or-nothing occupation makes the energy, and hence forces and SCF
+convergence, jump when a band crosses \(\mu\). Smearing or the tetrahedron method is the
+remedy.</p>
 </div>
 
 <p><strong>Q9.2 [M]</strong> Compare Gaussian smearing, Methfessel–Paxton smearing, and the linear tetrahedron
@@ -758,20 +782,28 @@ method. For which systems and properties is each recommended?</p>
 <p><strong>Answer Hint.</strong></p>
 <ul>
 <li>
-<p><strong>Gaussian:</strong> Replaces \(\theta(\mu-\epsilon)\) by a Gaussian broadened step. Simple but
-introduces a \(\sigma\)-dependent error in the free energy; the \(\sigma \to 0\) extrapolation
-can be unreliable. Use: only for quick tests.</p>
+<p><strong>Gaussian:</strong> Replaces \(\theta(\mu-\epsilon)\) by \(\tfrac12\mathrm{erfc}[(\epsilon-\mu)/\sigma]\).
+The energy \(E\) and the free energy \(F = E - \sigma S\) (with the Gaussian entropy
+\(s = e^{-x^2}/(2\sqrt\pi)\)) err by \(\pm a\sigma^2\), so \((E+F)/2\) is correct to \(\mathcal{O}(\sigma^4)\).
+Occupations stay in \([0,1]\). Use: <strong>insulators and semiconductors</strong>, and systems of unknown
+character, with small \(\sigma\) (\(0.03\)–\(0.1\) eV). Forces follow \(F\), so converge them in \(\sigma\).</p>
 </li>
 <li>
-<p><strong>Methfessel–Paxton (MP):</strong> Expands the step function in a Hermite polynomial series; the
-\(N=1\) variant gives a broadened occupation with negative oscillations that cancel the smearing
-error to higher order. The \(\sigma\to 0\) energy extrapolation is \(E(\sigma) = E_0 + \mathcal{O}(\sigma^{2N+2})\). Use: <strong>structural relaxations and total energies of metals</strong> with moderate \(\sigma \sim 0.1\)–\(0.2\) eV.</p>
+<p><strong>Methfessel–Paxton (MP):</strong> Expands the \(\delta\)-function in Hermite functions. At order \(N\) the
+error in \(E\) and \(F\) is \(\mathcal{O}(\sigma^{2N+2})\), so \(N = 1\) already gives \(\mathcal{O}(\sigma^4)\)
+without extrapolation. The price is occupations slightly outside \([0,1]\) (between \(-0.036\) and
+\(1.036\) for \(N = 1\)), harmless in a metal but wrong for insulators. Use: <strong>structural
+relaxations and total energies of metals</strong>, with \(\sigma \sim 0.1\)–\(0.2\) eV and the entropy term
+below about \(1\) meV/atom.</p>
 </li>
 <li>
-<p><strong>Tetrahedron method</strong> (<code>ISMEAR = -5</code> in VASP): Linear interpolation of band energies between
-\(k\)-points within each tetrahedron. Exact integration in the limit of a fine mesh; no \(\sigma\)
-parameter. Use: <strong>DOS, optical spectra, and properties requiring high accuracy in the Fermi
-surface topology</strong>. Do <em>not</em> use for structural relaxations (forces are not analytic).</p>
+<p><strong>Tetrahedron method</strong> (VASP <code>ISMEAR = -4</code> linear, <code>-5</code> with Blöchl corrections; QE
+<code>'tetrahedra'</code>, or <code>'tetrahedra_opt'</code> for Kawamura’s optimised version): linear interpolation of
+the band energies inside tetrahedra of a \(\Gamma\)-centred mesh, integrated analytically; no
+\(\sigma\). The linear version has a systematic \(\mathcal{O}(N^{-2})\) error, which the Blöchl
+correction removes. Use: <strong>DOS, optical spectra and accurate single-point energies</strong>. Do <em>not</em>
+use it to relax metals: the corrected energy is not variational with respect to the
+occupations, so forces and stresses can be wrong by up to 5–10% (VASP wiki).</p>
 </li>
 </ul>
 </div>
@@ -781,13 +813,16 @@ surface topology</strong>. Do <em>not</em> use for structural relaxations (force
 <p><strong>Q10.1 [S]</strong> What is charge sloshing in a metallic DFT calculation? Identify the physical origin
 of the instability and state which mixing scheme was designed to suppress it.</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> In metals, a small perturbation of the density at long wavelength (small
-\(\mathbf{G}\)) produces a large response (diverging dielectric screening as \(G \to 0\)). Simple
-linear mixing \(\rho^{\rm in}_{n+1} = \rho^{\rm in}_n + \alpha(\rho^{\rm out}_n - \rho^{\rm in}_n)\)
-amplifies these long-wavelength modes: the correction at small \(G\) is too large, causing the
-density to oscillate between iterations. <strong>Kerker preconditioning</strong> suppresses this by
-multiplying the residual by \(G^2/(G^2 + k_0^2)\), damping corrections at \(G \lt k_0\), where
-\(k_0\) is the Thomas–Fermi screening wavevector.</p>
+<p><strong>Answer Hint.</strong> A long-wavelength density error \(\delta\rho(\mathbf{G})\) creates a Hartree
+potential \(4\pi e^2\delta\rho/G^2\), and the mobile electrons of a metal respond to it with
+\(\chi_0 \to -N(\epsilon_F)\). The Jacobian of the Kohn–Sham map is
+\(J(G) = 1 - \varepsilon(G) \approx -k_{\rm TF}^2/G^2\): the output error is larger than the input
+error and of opposite sign, so plain iteration diverges, and linear mixing
+\(\rho^{\rm in}_{n+1} = \rho^{\rm in}_n + \alpha(\rho^{\rm out}_n - \rho^{\rm in}_n)\) is stable only for
+\(\alpha \lt 2/\varepsilon_{\rm max}\), which shrinks as the cell grows. <strong>Kerker preconditioning</strong>
+multiplies the residual by \(G^2/(G^2 + k_0^2)\) with \(k_0\) close to \(k_{\rm TF}\); for
+\(k_0 = k_{\rm TF}\) this is exactly \(1/\varepsilon(G)\) of the Thomas–Fermi model, so every mode
+converges at the same rate.</p>
 </div>
 
 <p><strong>Q10.2 [M]</strong> Describe the Pulay (DIIS) mixing scheme. What quantity is minimised, and how does
@@ -795,26 +830,36 @@ it use information from previous iterations?</p>
 <div class="remark">
 <p><strong>Answer Hint.</strong> DIIS (Direct Inversion in the Iterative Subspace) stores the last \(m\) input
 densities \(\{\rho_n^{\rm in}\}\) and residuals \(\{R_n = \rho_n^{\rm out} - \rho_n^{\rm in}\}\).
-The next input is a linear combination</p>
+It finds coefficients \(c_i\) that minimise \(\|\sum_i c_i R_i\|^2\) subject to
+\(\sum_i c_i = 1\) (so the combined density keeps \(N\) electrons). With a Lagrange multiplier
+this is the small bordered linear system built from \(B_{ij} = \langle R_i | R_j \rangle\). The next
+input is</p>
 <p>\[
-\rho^{\rm in}_{n+1} = \sum_{i=1}^m \alpha_i \rho_i^{\rm in}
+\rho^{\rm in}_{n+1} = \sum_{i=1}^m c_i \left(\rho_i^{\rm in} + \alpha R_i\right).
 \]</p>
-<p>where the coefficients \(\{\alpha_i\}\) minimise \(\|\sum_i \alpha_i R_i\|^2\) subject to
-\(\sum_i \alpha_i = 1\). This is solved by a small linear system. The method is quasi-Newton: it
-builds a model of the Jacobian of the residual from the stored history, achieving superlinear
-convergence near the fixed point, compared to linear convergence for simple mixing.</p>
+<p>The history acts as a model of the inverse Jacobian of the residual (Pulay mixing is
+equivalent to a multisecant form of Broyden’s second method). For a linear map with full history
+it is equivalent to GMRES. In practice, with a short history, convergence is linear but far faster
+than simple mixing, because the slow modes are removed.</p>
 </div>
 
 <p><strong>Q10.3 [S]</strong> A VASP calculation for a metallic slab fails to converge after 200 iterations with
 <code>AMIX = 0.4</code>. Suggest three modifications to the INCAR and explain the physical reasoning for
 each.</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> (1) <strong>Reduce <code>AMIX</code></strong> (e.g. to 0.02–0.1): smaller mixing step damps the
-sloshing, at the cost of slower convergence per iteration. (2) <strong>Set <code>BMIX = 1.0</code>–<code>3.0</code></strong>:
-enables Kerker preconditioning, directly targeting the long-wavelength instability in the metal.
-(3) <strong>Increase <code>MAXMIX</code></strong> (e.g. to 40–60): gives Broyden/DIIS a larger history to build a
-better Jacobian model, which is important for slabs that have many degrees of freedom in the
-charge distribution. Optionally: switch to <code>ALGO = All</code> to use subspace rotation.</p>
+<p><strong>Answer Hint.</strong> Kerker preconditioning is already on by default (<code>IMIX = 4</code>, <code>BMIX = 1.0</code>),
+so the first job is to tune it, not switch it on. (1) <strong>Reduce <code>AMIX</code></strong> (e.g. to 0.02–0.1): the
+stability bound \(\alpha \lt 2/\varepsilon_{\rm max}\) tightens as the long slab dimension lowers the
+smallest \(G\). (2) <strong>Tune <code>BMIX</code></strong> from the eigenvalues of the preconditioned dielectric matrix
+written to <code>OUTCAR</code>: their mean should be close to 1 (decrease <code>BMIX</code> if it is above 1, increase
+it if below). The VASP wiki also suggests <code>AMIX = 0.2</code>, <code>BMIX = 0.0001</code>, <code>AMIX_MAG = 0.8</code>,
+<code>BMIX_MAG = 0.0001</code> for slowly converging slabs. (3) <strong>Increase <code>MAXMIX</code></strong> (about three times the
+number of electronic steps the first ionic step needs, e.g. 40–60), so that Broyden/Pulay
+has a longer history from which to model the inverse Jacobian. Keep the non-self-consistent
+start (<code>NELMDL</code> negative, e.g. \(-12\)), which the wiki calls necessary for surfaces, and check
+that the smearing is adequate. <code>ALGO = All</code> is <em>not</em> the first choice here: it bypasses the mixer,
+and the wiki recommends the mixing algorithms (<code>Normal</code>, <code>Fast</code>) for slabs and systems with
+vacuum.</p>
 </div>
 
 <hr>

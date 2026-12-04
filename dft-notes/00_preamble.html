@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-836a2892.js";
+            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -220,43 +220,140 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="preamble"><a class="header" href="#preamble">Preamble</a></h1>
-<p>Density Functional Theory (DFT) is one of the most powerful theoretical frameworks for studying the <strong>electronic structure of atoms, molecules, and solids</strong>. It is widely used in condensed matter physics, quantum chemistry, and materials science to predict structural, electronic, magnetic, and optical properties of materials.</p>
-<h2 id="course-curriculum"><a class="header" href="#course-curriculum">Course Curriculum</a></h2>
-<p>This course bridges the gap between rigorous quantum mechanical theory and state-of-the-art computational materials science, moving from fundamental equations to real-world software applications.</p>
-<h3 id="part-i-theoretical-foundations-of-dft"><a class="header" href="#part-i-theoretical-foundations-of-dft">Part I: Theoretical Foundations of DFT</a></h3>
-<p>Starting from the <strong>quantum many-body problem</strong>, we detail the exact mathematical proofs behind the <strong>Hohenberg–Kohn theorems</strong> and the derivation of the effective single-particle <strong>Kohn–Sham equations</strong>. With the exact theory established, you will systematically unpack the approximations required for real-world materials. This includes navigating the hierarchy of <strong>exchange-correlation functionals</strong> (from LDA to hybrids), constructing exact <strong>basis sets and pseudopotentials</strong> (such as PAW methods), and treating magnetic ordering via <strong>Spin-Polarised DFT</strong>. Finally, we address the self-interaction error in strongly correlated \(d\) and \(f\) electron systems using the <strong>DFT+U (Hubbard)</strong> method.</p>
-<h3 id="part-ii-numerical-implementations--practical-dft"><a class="header" href="#part-ii-numerical-implementations--practical-dft">Part II: Numerical Implementations &amp; Practical DFT</a></h3>
-<p>Theoretical knowledge is only half the battle. The second half of the course opens the black box of industry-standard DFT codes like <strong>VASP</strong> and <strong>Quantum ESPRESSO</strong>, ordered from the innermost computational loop outward. You will begin with <strong>iterative eigenvalue solvers</strong> (Davidson, RMM-DIIS, and conjugate gradient) used to diagonalise the Kohn–Sham Hamiltonian at large plane-wave cutoffs, advance to rigorous <strong>Brillouin Zone Integration</strong> detailing \(k\)-point sampling and the smearing methods (Methfessel-Paxton, tetrahedron) required to stabilise metallic Fermi surfaces, master <strong>Self-Consistent Field (SCF) Convergence</strong>—diagnosing charge sloshing in metals and applying Kerker, Pulay/DIIS, and Broyden density mixing schemes—and conclude with <strong>Structural Optimisation and Ab Initio Molecular Dynamics</strong>—deriving Hellmann–Feynman forces, Pulay corrections, the Cauchy stress tensor, constrained and variable-cell optimisation algorithms, and finite-temperature Verlet, Nosé–Hoover, and Langevin dynamics (together with why plane-wave PAW codes dominate these workflows over muffin-tin and Green’s-function methods).</p>
-<p>By the end of this course, you will possess the practical expertise to run, troubleshoot, and analyze high-accuracy simulations for contemporary materials science research.</p>
-<hr>
-<h2 id="meet-your-instructor"><a class="header" href="#meet-your-instructor">Meet your instructor</a></h2>
-<p><strong>Dr. Rudra Banerjee</strong> — Department of Physics and Nanotechnology, SRM Institute of Science and Technology (SRMIST).<br>Research focus: computational condensed matter physics, magnetic alloys, and electronic structure theory (<a href="https://mavens-group.github.io/">The MAVENs Group</a>).</p>
+<p>A cubic centimetre of silicon contains about \(7\times10^{23}\) electrons, and every one of them
+repels every other. Quantum mechanics says that everything about the crystal — its lattice
+constant, its band gap, how it bends and how it melts — follows from a single many-electron
+wavefunction \(\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)\). That wavefunction cannot even be
+written down. Sampling each coordinate at only ten points, a <em>single</em> silicon atom, with
+\(14\) electrons and so \(42\) coordinates, would need \(10^{42}\) numbers. Yet a laptop can
+compute the lattice constant of silicon to about a percent in a few minutes.</p>
+<p>The trick is that the wavefunction holds far more information than any measurable quantity
+needs. Hohenberg and Kohn (1964) proved that the ground state is fixed by the electron density
+\(\rho(\mathbf{r})\), a function of three coordinates whatever the number of electrons, and Kohn
+and Sham (1965) turned that proof into equations a computer can solve: \(N\) one-electron
+equations in an effective potential. Walter Kohn shared the 1998 Nobel Prize in Chemistry for
+this work. There is a price. One term in the energy, the <em>exchange–correlation</em> energy, is
+unknown and must be approximated, and turning the Kohn–Sham equations into numbers for a real
+solid takes a good deal of numerical machinery. These notes are about both: where the theory is
+exact, where it is approximate, and how the codes actually reach an answer.</p>
+<figure>
+<img src="images/roadmap.svg" alt="Roadmap of the notes: Part I goes from the many-electron wavefunction to the density, the Kohn-Sham equations and the approximations they need; Part II is the self-consistency loop of eigensolver, k-point sampling and density mixing" style="width:100%; max-width:700px; height:auto; display:block; margin:1.5em auto;" />
+<figcaption style="text-align:center; font-size:0.9em; color:#555;">
+<p><strong>Figure 0.1.</strong> How the chapters fit together. Part I reduces the many-electron problem to the
+Kohn–Sham equations and lists what must be approximated or chosen to use them. Part II follows
+one self-consistent calculation: each pass of the loop solves for the orbitals, builds the new
+density from them, and mixes it with the old one, until the two agree.</p>
+</figcaption>
+</figure>
+<h2 id="what-the-notes-cover"><a class="header" href="#what-the-notes-cover">What the Notes Cover</a></h2>
+<p><strong>Part I: Foundations</strong> — the theory, from the many-body problem to the approximations every
+calculation makes.</p>
+<ol>
+<li><a href="./01-introduction.html">Introduction</a>: the many-electron Hamiltonian, the Born–Oppenheimer
+approximation, the variational principle, Hartree and Hartree–Fock theory, and
+Thomas–Fermi theory, the first density functional.</li>
+<li><a href="./02-HKTheorem.html">Hohenberg–Kohn Theorems</a>: why the density determines the ground
+state, the variational principle for the density, and the Levy–Lieb constrained search.</li>
+<li><a href="./03-KSEqn.html">Kohn–Sham Equations</a>: the non-interacting reference system, the
+derivation of the equations, the self-consistent field cycle, and what the Kohn–Sham
+eigenvalues do and do not mean.</li>
+<li><a href="./04-XCFunctionals.html">Exchange–Correlation</a>: the exchange–correlation hole, the LDA,
+GGAs, meta-GGAs, hybrids and double hybrids, van der Waals corrections, and how to choose.</li>
+<li><a href="./05-BasisSets.html">Basis Sets</a>: plane waves and the energy cutoff, localised orbitals,
+and the treatment of core electrons: all-electron methods, norm-conserving and ultrasoft
+pseudopotentials, and the PAW method.</li>
+<li><a href="./06-SpinDFT.html">Spin-Dependent DFT</a>: spin densities, the Stoner criterion, magnetic
+order and exchange constants, non-collinear magnetism, spin–orbit coupling and magnetic
+anisotropy.</li>
+<li><a href="./07-DFTU.html">DFT+U</a>: why semi-local functionals fail for localised \(d\) and \(f\)
+electrons, the Hubbard correction, double counting, how \(U\) is determined, and the step
+to DFT+DMFT.</li>
+</ol>
+<p><strong>Part II: Implementation</strong> — how a plane-wave code such as VASP or Quantum ESPRESSO solves the
+Kohn–Sham equations, from the innermost loop outward.</p>
+<ol start="8">
+<li><a href="./08-Eigen.html">Eigenvalue Solvers</a>: why the Hamiltonian is never diagonalised directly,
+and how Davidson, RMM-DIIS and conjugate-gradient methods find the lowest bands.</li>
+<li><a href="./09-BZint.html">Brillouin Zone Integration</a>: \(\mathbf{k}\)-point meshes and symmetry,
+and the smearing and tetrahedron methods that make metals converge.</li>
+<li><a href="./10-SCF.html">SCF</a>: why the self-consistency cycle diverges in metals (charge sloshing),
+and how Kerker preconditioning and Pulay and Broyden mixing cure it.</li>
+</ol>
+<p>Chapters on forces, structural optimisation and <em>ab initio</em> molecular dynamics are in
+preparation.</p>
+<p><strong>Part III: Problems</strong> — <a href="./EX-ExamQA.html">exercises</a> for every chapter, with answer hints.</p>
+<h2 id="how-to-read-the-notes"><a class="header" href="#how-to-read-the-notes">How to Read the Notes</a></h2>
+<p>The chapters are written to be read in order, but Part II depends mainly on Chapters 3 and 5:
+a reader who wants the numerical methods first can read those two and go straight to Chapter 8.</p>
+<p>Each chapter derives its main results step by step and checks them on worked examples. Several
+figures are computed rather than drawn; their captions say how, and the scripts are linked.
+Two kinds of box can be opened when needed. <strong>Code Notes</strong> give the corresponding input tags of
+VASP and Quantum ESPRESSO, with their defaults; tags and defaults change between versions, so
+check the manual of the version you use. <strong>Further Reading</strong> lists the original papers and the
+best reviews.</p>
+<h2 id="units-and-notation"><a class="header" href="#units-and-notation">Units and Notation</a></h2>
+<p>Formal derivations from Chapter 3 onward use <strong>Hartree atomic units</strong>,
+\(\hbar = m_e = e = 4\pi\varepsilon_0 = 1\), in which the kinetic-energy operator is
+\(-\tfrac12\nabla^2\) and the Coulomb interaction is \(1/|\mathbf{r} - \mathbf{r}’|\). Practical
+numbers, especially in Part II, are given in electronvolts and ångströms, as VASP reports them.
+Quantum ESPRESSO works in Rydberg units. Useful conversions:</p>
+<div>
+\begin{equation*}
+1\ \mathrm{Ha} = 2\ \mathrm{Ry} = 27.2114\ \mathrm{eV}, \qquad
+1\ \mathrm{bohr} = 0.529177\ \text{Å}, \qquad
+1\ \mathrm{eV}/k_B = 11\,605\ \mathrm{K}.
+\end{equation*}
+</div>
+
+<p>The symbols used throughout:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Symbol</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>\(N\)</td><td>number of electrons</td></tr>
+<tr><td>\(\Psi\)</td><td>many-electron wavefunction</td></tr>
+<tr><td>\(\rho(\mathbf{r})\)</td><td>electron density</td></tr>
+<tr><td>\(\phi_i\), \(\epsilon_i\), \(f_i\)</td><td>Kohn–Sham orbital, eigenvalue and occupation</td></tr>
+<tr><td>\(\hat h_{\rm KS}\)</td><td>Kohn–Sham Hamiltonian</td></tr>
+<tr><td>\(V_{\rm ext}\), \(V_{\rm H}\), \(V_{\rm xc}\), \(V_{\rm eff}\)</td><td>external, Hartree, exchange–correlation and total effective potential</td></tr>
+<tr><td>\(E_{\rm xc}[\rho]\)</td><td>exchange–correlation energy functional</td></tr>
+<tr><td>\(\epsilon_F\)</td><td>Fermi energy</td></tr>
+<tr><td>\(\Omega\)</td><td>volume of the unit cell</td></tr>
+<tr><td>\(\mathbf{k}\), \(\mathbf{G}\)</td><td>Bloch wavevector and reciprocal-lattice vector</td></tr>
+<tr><td>\(\sigma\)</td><td>spin index (Chapter 6); smearing width (Chapter 9)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Square brackets denote functionals, as in \(E[\rho]\): a number that depends on a whole
+function.</p>
 <h2 id="prerequisites"><a class="header" href="#prerequisites">Prerequisites</a></h2>
-<p>Participants should be familiar with:</p>
+<p>The notes assume:</p>
 <ul>
-<li>Basic <strong>Quantum Mechanics</strong></li>
-<li><strong>Thermodynamics and Statistical Mechanics</strong></li>
-<li><strong>Solid State Physics</strong></li>
-<li>Elementary <strong>linear algebra and differential equations</strong></li>
+<li>quantum mechanics at the level of a first graduate course: the hydrogen atom, spin, identical
+particles and the variational principle;</li>
+<li>solid state physics: Bloch’s theorem, reciprocal space and band structure;</li>
+<li>thermodynamics and statistical mechanics, for the Fermi–Dirac distribution and free energies;</li>
+<li>linear algebra, including eigenvalue problems, and elementary differential equations.</li>
 </ul>
-<h2 id="course-objectives"><a class="header" href="#course-objectives">Course Objectives</a></h2>
-<p>By the end of this course, participants will:</p>
+<h2 id="who-the-notes-are-for"><a class="header" href="#who-the-notes-are-for">Who the Notes Are For</a></h2>
+<p>The notes are written for graduate students in physics, chemistry and materials science, and for
+researchers who run DFT calculations and want to understand what the codes are doing. After
+working through them, a reader should be able to:</p>
 <ul>
-<li>Understand the theoretical foundations of <strong>Density Functional Theory</strong></li>
-<li>Learn the derivation and significance of the <strong>Hohenberg–Kohn theorems</strong></li>
-<li>Understand the <strong>Kohn–Sham formalism</strong> and its practical implementation</li>
-<li>Become familiar with common <strong>exchange–correlation functionals</strong></li>
-<li>Learn how to perform, converge, and analyse <strong>DFT calculations</strong> (SCF, geometry/cell optimisation, and AIMD)</li>
-<li>Explore extensions for magnetism and strong correlation via <strong>Spin-Polarised DFT and DFT+U</strong></li>
+<li>explain why the density determines the ground state, and what the Kohn–Sham equations do and
+do not promise;</li>
+<li>choose an exchange–correlation functional, a basis and pseudopotentials, and judge the
+errors each brings;</li>
+<li>set up spin-polarised, non-collinear and DFT+\(U\) calculations and interpret them;</li>
+<li>converge the cutoff, \(\mathbf{k}\)-mesh and smearing of a calculation, and diagnose and repair
+a self-consistency cycle that will not converge.</li>
 </ul>
-<h2 id="target-audience"><a class="header" href="#target-audience">Target Audience</a></h2>
-<p>This course is designed for:</p>
-<ul>
-<li>Graduate students in <strong>Physics, Chemistry, and Materials Science</strong></li>
-<li>Researchers entering the field of <strong>computational materials science</strong></li>
-<li>Students interested in <strong>electronic structure theory</strong></li>
-</ul>
-<!-- {{< cta cta_text="Begin the course" cta_link="01-foundations/02-basics/" >}} -->
+<h2 id="about-the-author"><a class="header" href="#about-the-author">About the Author</a></h2>
+<p><strong>Dr. Rudra Banerjee</strong>, Department of Physics and Nanotechnology, SRM Institute of Science and
+Technology (SRMIST). Research: computational condensed matter physics, magnetic alloys and
+electronic structure theory (<a href="https://mavens-group.github.io/">The MAVENs Group</a>).</p>
 
                     </main>
 

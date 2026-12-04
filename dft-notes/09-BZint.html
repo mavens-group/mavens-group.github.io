@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-836a2892.js";
+            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -220,48 +220,41 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="brillouin-zone-integration"><a class="header" href="#brillouin-zone-integration">Brillouin Zone Integration</a></h1>
-<p>Chapter 8 developed the innermost loop of a plane-wave DFT calculation: solving the Kohn–Sham
-eigenvalue equation at each \(\mathbf{k}\)-point for a fixed effective potential
-\(V_{\rm eff}(\mathbf{r})\) to obtain the band energies \(\epsilon_{i\mathbf{k}}\) and
-orbitals \(\phi_{i\mathbf{k}}(\mathbf{r})\). Before the outer electronic cycle can update the
-density toward self-consistency (Chapter 10), two pieces of numerical machinery must operate within
-each SCF step to assemble the output density \(\rho_{\rm out}(\mathbf{r})\) and total energy:
-discretising the BZ integral onto a finite \(\mathbf{k}\)-point mesh (Section: Monkhorst–Pack
-Sampling), and regularising the occupation function near the Fermi level for metals (Section:
-Smearing). Together with Chapter 8, these determine the smoothness of the effective energy
-landscape seen by the self-consistent field cycle in Chapter 10.</p>
+<p>An insulator such as silicon is usually converged with a \(6\times6\times6\) mesh of
+\(\mathbf{k}\)-points. A metal is not, and the trouble is not just slowness. As the mesh is
+refined the energy of a metal jumps up and down, and with sharp occupations the model metal of
+Figure 9.2 still errs by up to \(0.6\) meV per cell at \(20\)–\(30\) points per direction. Forces
+on atoms jump in the same way. Nothing in the Kohn–Sham equations has changed. What differs is
+the occupation of the bands: in an insulator every band is full or empty, so the quantity summed
+over \(\mathbf{k}\) is smooth, while a metal has a Fermi surface across which the occupation drops
+from \(1\) to \(0\), and a sum over a finite mesh cannot place that step precisely.</p>
+<p>This chapter treats the problem and its two cures: <em>smearing</em> the step over an energy width
+\(\sigma\), and the <em>tetrahedron method</em>, which interpolates the bands between mesh points and
+integrates the step exactly. Both work inside every SCF step. Chapter 8 supplied the band
+energies \(\epsilon_{i\mathbf{k}}\) and orbitals at each \(\mathbf{k}\)-point for a fixed potential;
+the \(\mathbf{k}\)-mesh and the occupations chosen here turn them into the output density
+\(\rho_{\rm out}(\mathbf{r})\) and the total energy, and their smoothness decides how well the
+self-consistency cycle of Chapter 10 behaves.</p>
 <h2 id="monkhorstpack-k-point-sampling"><a class="header" href="#monkhorstpack-k-point-sampling">Monkhorst–Pack \(k\)-Point Sampling</a></h2>
-<figure>
-<img src="images/mp_mesh.svg" alt="Monkhorst-Pack k-point mesh in the Brillouin zone and smearing of the Fermi level" style="max-width:700px; display:block; margin:1.5em auto;" />
-<figcaption style="text-align:center; font-size:0.9em; color:#555;">
-<p><strong>Figure 9.1.</strong> <em>(a)</em> A 6×6 Monkhorst–Pack mesh in a 2D square Brillouin zone. Green points
-are the irreducible k-points (related by symmetry to the full set); blue points are the
-symmetry-equivalent reducible set. The irreducible wedge (shaded green) reduces the
-computational cost by the order of the point group. <em>(b)</em> Occupation function \(f(\epsilon)\)
-and density of states \(D(\epsilon)\) near the Fermi level for a metal. The step function
-(grey dashed) requires infinite k-point density; Fermi–Dirac (terracotta) and
-Methfessel–Paxton (plum) smearings regularise the integral at the cost of a finite broadening
-\(\sigma\), which must be corrected or extrapolated to zero.</p>
-</figcaption>
-</figure>
-In a periodic solid, all physical observables require integration over the first Brillouin zone.
-The electron density, total energy, and density of states are all BZ integrals of the form:
+<p>In a periodic solid, all physical observables require integration over the first Brillouin zone.
+The electron density, total energy, and density of states are all BZ integrals of the form:</p>
 <div>
 \begin{equation}
-    \langle A \rangle = \frac{\Omega_{\rm BZ}}{(2\pi)^3}\int_{\rm BZ} A(\mathbf{k})\,d\mathbf{k}
+    \langle A \rangle = \frac{1}{\Omega_{\rm BZ}}\int_{\rm BZ} A(\mathbf{k})\,d\mathbf{k}
+    = \frac{\Omega}{(2\pi)^3}\int_{\rm BZ} A(\mathbf{k})\,d\mathbf{k}
     \approx \sum_{\mathbf{k} \in \mathcal{S}} w_{\mathbf{k}}\,A(\mathbf{k}),
     \label{eq:BZ-integral}
 \end{equation}
 </div>
 
-<p>where the continuous integral is replaced by a weighted sum over a discrete set
+<p>where \(\Omega\) is the volume of the unit cell, \(\Omega_{\rm BZ} = (2\pi)^3/\Omega\) that of the
+Brillouin zone, and the continuous average is replaced by a weighted sum over a discrete set
 \(\mathcal{S}\) of \(\mathbf{k}\)-points with weights \(w_{\mathbf{k}}\) summing to unity.
 The central question is: how to choose \(\mathcal{S}\) so that the sum converges to the
 integral as rapidly as possible?</p>
 <h3 id="the-monkhorstpack-grid"><a class="header" href="#the-monkhorstpack-grid">The Monkhorst–Pack Grid</a></h3>
 <p>The <strong>Monkhorst–Pack (MP) scheme</strong> (Monkhorst and Pack, 1976) places a uniform grid of
-\(N_1 \times N_2 \times N_3\) \(\mathbf{k}\)-points in the BZ, centred so as to avoid the
-\(\Gamma\) point (which is often a high-symmetry point requiring special treatment):</p>
+\(N_1 \times N_2 \times N_3\) \(\mathbf{k}\)-points in the BZ, placed symmetrically about \(\Gamma\):</p>
 <div>
 \begin{equation}
     \mathbf{k}_{n_1 n_2 n_3} = \sum_{i=1}^{3} \frac{2n_i - N_i - 1}{2N_i}\,\mathbf{b}_i,
@@ -271,20 +264,43 @@ integral as rapidly as possible?</p>
 </div>
 
 <p>where \(\mathbf{b}_i\) are the primitive reciprocal lattice vectors. For an odd \(N_i\), the grid
-includes \(\Gamma\); for even \(N_i\), it is shifted by half a grid spacing and avoids \(\Gamma\).
-The total number of \(\mathbf{k}\)-points in the full BZ is \(N_{\rm tot} = N_1 N_2 N_3\).</p>
-<p><strong>Reducing by symmetry.</strong> The crystal point group \(G\) maps each \(\mathbf{k}\) to a set of
-symmetry-equivalent points. Only the <strong>irreducible \(\mathbf{k}\)-points</strong> — one representative
-from each equivalence class — need to be computed explicitly; the rest contribute through their
-multiplicity weights \(w_{\mathbf{k}} = |\text{orbit}(\mathbf{k})|/N_{\rm tot}\). For a cubic
-crystal with \(N \times N \times N\) MP grid, the full BZ has \(N^3\) points but the irreducible
-wedge contains only \(\sim N^3/48\) (for Oh symmetry). A \(12 \times 12 \times 12\) mesh has
-1728 points total but only \(\sim 72\) irreducible \(\mathbf{k}\)-points for bcc Fe — a factor-of-24
-saving.</p>
+includes \(\Gamma\); for even \(N_i\), it is offset from \(\Gamma\) by half a grid spacing. A
+<strong>\(\Gamma\)-centred</strong> grid, \(\mathbf{k} = \sum_i (n_i/N_i)\,\mathbf{b}_i\), always contains
+\(\Gamma\); for odd \(N_i\) the two are identical. The total number of \(\mathbf{k}\)-points in the
+full BZ is \(N_{\rm tot} = N_1 N_2 N_3\).</p>
+<p><strong>Reducing by symmetry.</strong> The crystal point group maps each \(\mathbf{k}\) to a set of
+symmetry-equivalent points (its <em>orbit</em>). Only the <strong>irreducible \(\mathbf{k}\)-points</strong> — one
+representative from each orbit — need to be computed explicitly; each carries the weight
+\(w_{\mathbf{k}} = |\text{orbit}(\mathbf{k})|/N_{\rm tot}\). A cubic crystal has 48 point
+operations, but points on mirror planes and rotation axes have fewer than 48 images, so the
+saving is smaller than 48. For bcc Fe, a \(12 \times 12 \times 12\) mesh has \(1728\) points,
+of which \(72\) are irreducible when the mesh is \(\Gamma\)-centred and \(68\) when it is the shifted MP
+mesh: a saving of about 24.</p>
+<p>The shift can also <em>break</em> symmetry. For fcc the offset of an even MP mesh along the
+\(\mathbf{b}_i\) is not invariant under all cubic operations: a shifted \(12^3\) mesh for fcc keeps
+\(182\) irreducible points, against \(72\) for the \(\Gamma\)-centred one. (Such counts are easy to
+reproduce: apply the 48 operations to every mesh point and count the distinct orbits.) The same problem is why \(\Gamma\)-centred meshes are
+recommended for hexagonal lattices.</p>
+<figure>
+<img src="images/mp_mesh.svg" alt="Monkhorst-Pack k-point mesh in the Brillouin zone and smearing of the Fermi level" style="max-width:700px; display:block; margin:1.5em auto;" />
+<figcaption style="text-align:center; font-size:0.9em; color:#555;">
+<p><strong>Figure 9.1.</strong> <em>(a)</em> A 6×6 Monkhorst–Pack mesh in the square Brillouin zone of a square
+lattice, with \(\Gamma\) at the centre. For even \(N\) the mesh avoids \(\Gamma\). The point group
+(order 8) maps every point into the irreducible wedge \(\Gamma XM\) (shaded), which holds 6 of the
+36 points. The number beside each is how many mesh points it represents: 4 on the diagonal
+\(\Gamma M\), which is a mirror line, and 8 elsewhere. The weights are therefore \(4/36\) and
+\(8/36\), and the saving is a factor of 6, less than the order of the group. <em>(b)</em> Occupation function \(f(\epsilon)\)
+and density of states \(D(\epsilon)\) near the Fermi level for a metal. The step function
+(grey dashed) requires infinite k-point density; Fermi–Dirac (terracotta) and
+Methfessel–Paxton (plum) smearings regularise the integral at the cost of a finite broadening
+\(\sigma\), which must be corrected or extrapolated to zero.</p>
+</figcaption>
+</figure>
 <p><strong>Convergence rate.</strong> For a smooth, periodic integrand (insulators, gapped systems), the
-trapezoidal rule on a uniform grid converges <strong>exponentially</strong> with \(N\). For metals with a
-Fermi surface discontinuity, convergence degrades to \(\mathcal{O}(1/N^2)\) at best and is
-oscillatory — this is the problem that smearing methods resolve.</p>
+trapezoidal rule on a uniform grid converges <strong>exponentially</strong> with \(N\). For metals the
+occupied region ends abruptly at the Fermi surface. Convergence then becomes irregular, with
+errors that change sign from one mesh to the next and decrease only as a power of \(N\)
+(Figure 9.2) — this is the problem that smearing and tetrahedron methods resolve.</p>
 <h3 id="convergence-testing"><a class="header" href="#convergence-testing">Convergence Testing</a></h3>
 <p>The \(\mathbf{k}\)-point convergence of a calculation must always be tested explicitly. The
 standard protocol:</p>
@@ -297,25 +313,29 @@ is exponential and the curve drops quickly; for metals, it is a slower power law
 threshold (typically \(1\)–\(5\) meV/atom for structural properties; \(&lt;1\) meV/atom for
 energy differences and phase stability).</li>
 </ol>
-<p>Typical converged meshes by system type:</p>
+<p>Typical starting meshes by system type are listed below. They are rules of thumb, to be
+confirmed by the convergence test. The irreducible counts for the bulk rows are for
+\(\Gamma\)-centred meshes in cubic (\(O_h\)) crystals, computed as described above. The VASP wiki
+gives a coarser guide: about \(100\) \(\mathbf{k}\)-points per atom in the full zone for insulators
+and about \(1000\) for metals, for an error below \(10\) meV.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>System type</th><th>Typical mesh</th><th>k-points (irreducible)</th></tr>
+<tr><th>System type</th><th>Typical mesh</th><th>Irreducible k-points</th></tr>
 </thead>
 <tbody>
-<tr><td>Insulator / semiconductor (primitive cell)</td><td>\(6\times6\times6\)</td><td>\(\sim 16\)–\(32\)</td></tr>
-<tr><td>Simple metal (primitive cell)</td><td>\(12\times12\times12\)</td><td>\(\sim 72\)–\(120\)</td></tr>
-<tr><td>Transition metal (bcc/fcc primitive)</td><td>\(16\times16\times16\)</td><td>\(\sim 120\)–\(200\)</td></tr>
-<tr><td>Magnetic supercell (\(\sim 50\) atoms)</td><td>\(4\times4\times4\)</td><td>\(\sim 8\)–\(20\)</td></tr>
-<tr><td>Surface slab</td><td>\(12\times12\times1\)</td><td>\(\sim 40\)–\(80\)</td></tr>
-<tr><td>Molecular (large box)</td><td>\(\Gamma\)-only</td><td>\(1\)</td></tr>
+<tr><td>Insulator / semiconductor (fcc primitive cell, e.g. Si)</td><td>\(6\times6\times6\)</td><td>\(16\)</td></tr>
+<tr><td>Simple metal (fcc primitive cell, e.g. Al, Cu)</td><td>\(12\times12\times12\)</td><td>\(72\)</td></tr>
+<tr><td>Transition metal (bcc or fcc primitive cell)</td><td>\(16\times16\times16\)</td><td>\(145\)</td></tr>
+<tr><td>Magnetic supercell (\(\sim 50\) atoms)</td><td>\(4\times4\times4\)</td><td>depends on symmetry</td></tr>
+<tr><td>Surface slab</td><td>\(12\times12\times1\)</td><td>depends on symmetry</td></tr>
+<tr><td>Molecule (large box)</td><td>\(\Gamma\)-only</td><td>\(1\)</td></tr>
 </tbody>
 </table>
 </div>
-<p>For supercells, the BZ folds: a \(2\times2\times2\) supercell of a primitive-cell calculation
-with an \(N\times N\times N\) mesh is equivalent in k-point density to an
-\((N/2)\times(N/2)\times(N/2)\) mesh of the primitive cell. Always compare meshes at the same
+<p>For supercells, the BZ folds. A \(2\times2\times2\) supercell has a Brillouin zone half as long in
+each direction, so an \(N\times N\times N\) mesh in the supercell has the same k-point density as a
+\(2N\times2N\times2N\) mesh in the primitive cell. Always compare meshes at the same
 <strong>k-point density</strong> (points per unit length in reciprocal space), not the same grid indices.</p>
 <details>
 <summary><b>Code Notes: k-point setup in VASP and Quantum ESPRESSO</b></summary>
@@ -326,23 +346,27 @@ Monkhorst-Pack
  12 12 12
   0  0  0
 </code></pre>
-<p>The last line is the shift (0 0 0 = grid includes Γ; 1 1 1 = shifted half a step, avoids Γ
-for even-numbered grids). For hexagonal systems, use <code>Gamma</code>-centred grids (replace
-<code>Monkhorst-Pack</code> with <code>Gamma</code>) to preserve the 3-fold symmetry.</p>
-<p><strong>Quantum ESPRESSO</strong> — set in the <code>&amp;K_POINTS</code> card of <code>pw.x</code>:</p>
+<p>In <code>Monkhorst-Pack</code> mode VASP generates equation \eqref{eq:MP-grid}: an even subdivision does
+<em>not</em> contain \(\Gamma\). Replace <code>Monkhorst-Pack</code> by <code>Gamma</code> for a \(\Gamma\)-centred mesh. The last
+line is an optional extra shift in units of the grid spacing (usually <code>0 0 0</code>). The VASP wiki
+recommends \(\Gamma\)-centred meshes for hexagonal lattices, because the MP offset of an even
+mesh breaks the threefold symmetry, and for the tetrahedron method. Alternatively, the
+<code>KSPACING</code> tag in the <code>INCAR</code> sets the mesh from a target spacing, with no <code>KPOINTS</code> file.</p>
+<p><strong>Quantum ESPRESSO</strong> — set in the <code>K_POINTS</code> card of <code>pw.x</code>:</p>
 <pre><code>K_POINTS automatic
 12 12 12  0 0 0
 </code></pre>
-<p>The three integers are \(N_1 N_2 N_3\); the last three are shifts (0 = no shift, 1 = shift by
-\(1/(2N_i)\)). Use <code>K_POINTS gamma</code> for \(\Gamma\)-only calculations (molecules, large
-supercells).</p>
+<p>The three integers are \(N_1 N_2 N_3\); the last three are offsets (0 = none, so the mesh
+contains \(\Gamma\); 1 = offset by half a grid step, \(1/(2N_i)\)). Note the opposite default to
+VASP’s <code>Monkhorst-Pack</code> mode. Use <code>K_POINTS gamma</code> for \(\Gamma\)-only calculations (molecules,
+large supercells).</p>
 </details>
 <h2 id="smearing-and-partial-occupancies"><a class="header" href="#smearing-and-partial-occupancies">Smearing and Partial Occupancies</a></h2>
 <h3 id="the-problem-with-sharp-occupation"><a class="header" href="#the-problem-with-sharp-occupation">The Problem with Sharp Occupation</a></h3>
 <p>The KS total energy involves a sum over occupied states weighted by occupation numbers \(f_i\).
 For an insulator at zero temperature, every state below the gap has \(f_i = 1\) and every state
-above has \(f_i = 0\). The Brillouin zone (BZ) integral for any smooth quantity — the total
-energy, charge density, or density of states — converges exponentially with the density of the
+above has \(f_i = 0\). The Brillouin zone (BZ) integral of any smooth quantity — the band energy or the charge
+density — converges exponentially with the density of the
 \(\mathbf{k}\)-point mesh, because the integrand is an analytic function of \(\mathbf{k}\)
 throughout the BZ. A \(6 \times 6 \times 6\) Monkhorst–Pack grid is often sufficient for a
 well-converged insulator calculation.</p>
@@ -356,17 +380,17 @@ function at the Fermi energy:</p>
 </div>
 
 <p>which is discontinuous at the <strong>Fermi surface</strong> — the set of \(\mathbf{k}\)-points where
-\(\epsilon_i(\mathbf{k}) = \epsilon_F\). The BZ integral of a function with a discontinuity
-converges only as \(\mathcal{O}(1/N_k)\) with the number of \(\mathbf{k}\)-points \(N_k\), and
-the approach to convergence is oscillatory (the <strong>Gibbs phenomenon</strong>). In practice, this means
-that a metallic calculation with sharp occupations requires an extremely dense \(\mathbf{k}\)-mesh
-— often \(20 \times 20 \times 20\) or finer — to achieve meV-level convergence, making the
-calculation prohibitively expensive.</p>
-<p>The physical origin is clear: the Fermi surface is a measure-zero set in the BZ, but the energy
-integral samples it through a finite \(\mathbf{k}\)-mesh. States that are just above or just
-below \(\epsilon_F\) make discontinuous contributions to the energy as the mesh is refined —
-a state that is occupied on one mesh may become unoccupied on a slightly denser mesh, causing
-the total energy to jump.</p>
+\(\epsilon_i(\mathbf{k}) = \epsilon_F\). A sum over a uniform mesh no longer converges
+exponentially. The error depends on where the mesh points happen to fall relative to the Fermi
+surface, so it changes erratically, and in sign, from one mesh to the next, decreasing only on
+average. For the model band of Figure 9.2 (bandwidth \(12\) eV), sharp occupations still err by
+\(0.03\)–\(0.6\) meV per cell at \(N = 20\)–\(30\), a mesh far denser than an insulator needs.
+Real transition metals, with several bands crossing \(\epsilon_F\), behave no better.</p>
+<p>The origin is the sampling itself. States just above or just below \(\epsilon_F\) contribute
+all or nothing: a state that is occupied on one mesh may be replaced by an unoccupied one on a
+slightly denser mesh, so the total energy jumps. The same jumps occur at fixed mesh when atoms
+move and a band crosses \(\epsilon_F\), which makes forces discontinuous and spoils SCF
+convergence (Chapter 10).</p>
 <p>All smearing methods address this by replacing the discontinuous step function with a smooth
 approximation, effectively broadening the Fermi surface over an energy window of width \(\sigma\).
 This converts the BZ integrand from a discontinuous to a smooth (or even analytic) function,
@@ -398,16 +422,28 @@ varying density of states near \(\epsilon_F\), the error scales as:</p>
 
 <p>where \(E_0\) is the true zero-temperature energy. To obtain \(E_0\), one must either use a very
 small \(\sigma\) (which reintroduces the convergence problem) or extrapolate.</p>
-<p><strong>The free energy and the \(\sigma \to 0\) extrapolation.</strong> The smeared system can be interpreted
-as a fictitious finite-temperature ensemble with an electronic entropy:</p>
+<p><strong>The free energy and the \(\sigma \to 0\) extrapolation.</strong> Each smearing function defines a
+<em>generalised entropy</em> \(s(x)\), chosen so that the free energy below is variational: it is stationary with
+respect to the occupations (at fixed electron number) exactly at the smeared occupations. With
+\(x = (\epsilon_i - \epsilon_F)/\sigma\) and \(\tilde\delta(x) = -df/dx\) the smeared
+\(\delta\)-function, the condition follows in two lines. Regard each \(s_i\) as a function of its
+occupation \(f_i\) and make \(\sum_i w_i f_i\epsilon_i - \sigma\sum_i w_i s_i - \epsilon_F(\sum_i w_i f_i - N)\)
+stationary in \(f_i\) (the band energy changes by \(\epsilon_i\) per unit of \(f_i\), by Janak’s theorem
+for the full Kohn–Sham energy). This gives \(\epsilon_i - \epsilon_F - \sigma\,ds/df = 0\), so
+\(ds/df = x\). By the chain rule \(ds/dx = (ds/df)(df/dx)\), which gives
+\(ds/dx = -x\,\tilde\delta(x)\). With \(s \to 0\) far from the Fermi level,</p>
 <div>
 \begin{equation}
-    S = -k_B \sum_{i,\mathbf{k}} w_\mathbf{k}\left[f_i \ln f_i + (1 - f_i)\ln(1 - f_i)\right],
+    s(x) = \int_x^\infty t\,\tilde\delta(t)\,dt, \qquad
+    S = \sum_{i,\mathbf{k}} w_\mathbf{k}\, s\!\left(\frac{\epsilon_{i\mathbf{k}} - \epsilon_F}{\sigma}\right),
     \label{eq:entropy}
 \end{equation}
 </div>
 
-<p>where \(w_\mathbf{k}\) is the \(\mathbf{k}\)-point weight. The corresponding <strong>free energy</strong> is:</p>
+<p>where \(w_\mathbf{k}\) is the \(\mathbf{k}\)-point weight and \(S\) is dimensionless. For Gaussian
+smearing \(s(x) = e^{-x^2}/(2\sqrt{\pi})\). It is <strong>not</strong> the Fermi–Dirac expression
+\(-[f\ln f + (1-f)\ln(1-f)]\), which belongs to Fermi–Dirac occupations only. The corresponding
+<strong>free energy</strong> is:</p>
 <div>
 \begin{equation}
     F[\sigma] = E[\sigma] - \sigma\, S.
@@ -415,8 +451,8 @@ as a fictitious finite-temperature ensemble with an electronic entropy:</p>
 \end{equation}
 </div>
 
-<p>For a system with a parabolic density of states near \(\epsilon_F\) (a good approximation for
-simple metals), the total energy and free energy bracket the true \(E_0\):</p>
+<p>For a density of states that varies smoothly near \(\epsilon_F\), the total energy and the free
+energy bracket the true \(E_0\):</p>
 <div>
 \begin{equation}
     E[\sigma] = E_0 + a\sigma^2 + \mathcal{O}(\sigma^4), \qquad
@@ -425,7 +461,10 @@ simple metals), the total energy and free energy bracket the true \(E_0\):</p>
 \end{equation}
 </div>
 
-<p>with the <em>same</em> coefficient \(a\) but opposite signs. Averaging eliminates the \(\sigma^2\) error:</p>
+<p>with the <em>same</em> coefficient \(a\) but opposite signs. For a constant density of states \(D\) the
+calculation is short: \(E - E_0 = D\sigma^2\int x\,[f(x) - \theta(-x)]\,dx = D\sigma^2/4\) and
+\(\sigma S = D\sigma^2\int s\,dx = D\sigma^2/2\), so \(F - E_0 = -D\sigma^2/4\), giving \(a = D(\epsilon_F)/4\).
+Averaging eliminates the \(\sigma^2\) error:</p>
 <div>
 \begin{equation}
     \boxed{E_0 \approx \frac{1}{2}\left(E[\sigma] + F[\sigma]\right) + \mathcal{O}(\sigma^4).}
@@ -433,10 +472,17 @@ simple metals), the total energy and free energy bracket the true \(E_0\):</p>
 \end{equation}
 </div>
 
-<p>This is the <strong>\(\sigma \to 0\) extrapolation</strong>. Most plane-wave codes report this corrected
-energy alongside the raw total energy and the free energy; it is the value that should be used
-for comparing total energies, computing energy differences, and extracting formation energies —
-<em>not</em> the raw \(E[\sigma]\) or \(F[\sigma]\) individually.</p>
+<p>This is the <strong>\(\sigma \to 0\) extrapolation</strong>. A numerical check with the free-electron density of
+states \(D(\epsilon) = \sqrt{\epsilon}\), filled to \(\epsilon_F = 1\) (so \(E_0 = 2/5\)), at
+\(\sigma = 0.08\) gives errors of \(+1.6\times10^{-3}\) for \(E\), \(-1.6\times10^{-3}\) for \(F\) and
+\(-6\times10^{-7}\) for their average; fitting several \(\sigma\) confirms the powers \(\sigma^2\),
+\(\sigma^2\) and \(\sigma^4\).
+Evaluating \(S\) with the Fermi–Dirac formula instead leaves an \(\mathcal{O}(\sigma^2)\) error in
+the average (\(-2.5\times10^{-3}\) in the same test), a common mistake.</p>
+<p>VASP prints this estimate as <code>energy(sigma-&gt;0)</code>, and it is the value to compare between
+Gaussian-smeared calculations. The forces, however, are derivatives of \(F\), not of the
+extrapolated energy; the VASP wiki notes this and advises converging forces and stresses with
+respect to \(\sigma\) as well.</p>
 <p><strong>Limitation:</strong> the extrapolation assumes a smoothly varying density of states. For systems with
 sharp features near \(\epsilon_F\) (van Hove singularities, narrow \(d\)-bands), the quadratic
 approximation breaks down and larger errors can persist even after extrapolation.</p>
@@ -452,35 +498,35 @@ approximation breaks down and larger errors can persist even after extrapolation
 <p>where \(T\) is interpreted as the electronic temperature and \(\sigma = k_BT\) plays the same role
 as the Gaussian smearing width. The advantage is physical transparency: Fermi–Dirac smearing
 corresponds to the <em>exact</em> equilibrium occupation at temperature \(T\). The variational quantity
-is the <strong>Mermin free energy</strong>:</p>
+is the <strong>Mermin free energy</strong> (Mermin, 1965):</p>
 <div>
 \begin{equation}
-    \Omega = E - TS,
+    F = E - TS,
     \label{eq:mermin}
 \end{equation}
 </div>
 
-<p>where \(S\) is the exact Fermi–Dirac entropy. For genuine finite-temperature calculations — ab
+<p>where \(S/k_B = -\sum w_\mathbf{k}[f\ln f + (1-f)\ln(1-f)]\) is the Fermi–Dirac entropy, the special
+case of equation \eqref{eq:entropy} for these occupations. For genuine finite-temperature calculations — ab
 initio molecular dynamics above \(\sim 1000\,\)K, warm dense matter, or the electronic
 contribution to free energies — Fermi–Dirac smearing is the physically correct choice.</p>
 <p>For ground-state calculations at \(T = 0\), Fermi–Dirac smearing has a disadvantage: the
 occupation function has exponential tails extending to \(\pm\infty\), meaning that states far
 from \(\epsilon_F\) acquire small but non-zero fractional occupations. This is physically correct
-at finite \(T\) but introduces an \(\mathcal{O}(\sigma^2)\) error at \(T = 0\) that is larger than
-the corresponding error from Methfessel–Paxton smearing at the same \(\sigma\). The \(\sigma \to 0\)
-extrapolation of equation \eqref{eq:sigma-extrapolation} can still be applied, but with lower
-accuracy than Methfessel–Paxton for ground-state energy differences.</p>
+at finite \(T\) but gives a large \(\mathcal{O}(\sigma^2)\) error at \(T = 0\). The constant-DOS
+calculation above gives \(E - E_0 = (\pi^2/6)\,D\sigma^2\), against \(D\sigma^2/4\) for Gaussian smearing:
+about \(6.6\) times larger at the same \(\sigma\) (the free-electron test gives the same ratio). The
+\(\sigma \to 0\) average of equation \eqref{eq:sigma-extrapolation} still cancels the \(\sigma^2\) term,
+but Methfessel–Paxton smearing is more accurate for ground-state energy differences.</p>
 <h3 id="methfesselpaxton-smearing"><a class="header" href="#methfesselpaxton-smearing">Methfessel–Paxton Smearing</a></h3>
 <p>The Gaussian and Fermi–Dirac methods both introduce an \(\mathcal{O}(\sigma^2)\) error in the
 total energy. <strong>Methfessel–Paxton (MP) smearing</strong> (Methfessel and Paxton, 1989) systematically
 reduces this error by expanding the \(\delta\)-function approximation in a complete set of
 Hermite polynomials, achieving \(\mathcal{O}(\sigma^{2N+2})\) accuracy at order \(N\).</p>
-<p>The construction starts from the identity: the step function \(\theta(x)\) can be written as
-\(\frac{1}{2}\,\mathrm{erfc}(x)\) plus a correction expressible as a series in Hermite
-polynomials \(H_n(x)\). The key mathematical result is that the Hermite polynomials, weighted by
-the Gaussian \(e^{-x^2}\), form a complete orthogonal set on \((-\infty, \infty)\). Expanding the
-difference \(\theta(x) - \frac{1}{2}\,\mathrm{erfc}(x)\) in this basis and truncating at order
-\(N\) gives the MP approximation to the \(\delta\)-function:</p>
+<p>The construction expands the \(\delta\)-function itself in Hermite functions. The Hermite
+polynomials \(H_n(x)\), weighted by the Gaussian \(e^{-x^2}\), form a complete orthogonal set on
+\((-\infty, \infty)\), and only the even ones contribute for the even function \(\delta(x)\).
+Truncating the expansion at order \(N\) gives the MP approximation to the \(\delta\)-function:</p>
 <div>
 \begin{equation}
     \tilde{\delta}_N(x) = e^{-x^2} \sum_{n=0}^{N} A_n H_{2n}(x),
@@ -510,13 +556,17 @@ integration:</p>
 \end{equation}
 </div>
 
-<p>Note that \(f_1(x)\) is <em>not</em> monotonic and can take values slightly outside \([0,1]\): for
-\(x \approx -1\), the occupation exceeds \(1\) slightly, and for \(x \approx 1\), it dips below \(0\).
-This is not a pathology — the occupation numbers in MP smearing are <em>not</em> probabilities but
-mathematical weights designed to minimise the BZ integration error. The total electron count
-\(\sum_i f_i = N\) is still exactly conserved.</p>
-<p>The crucial property is that the energy error now scales as \(\mathcal{O}(\sigma^4)\) rather than
-\(\mathcal{O}(\sigma^2)\):</p>
+<p>Note that \(f_1(x)\) is <em>not</em> monotonic and takes values outside \([0,1]\): \(f_1(-1) = 1.025\) and
+\(f_1(1) = -0.025\), and the extremes are \(1.036\) and \(-0.036\). This is not a pathology for a
+metal — the occupation numbers in MP smearing are <em>not</em> probabilities but mathematical weights
+designed to minimise the BZ integration error. The Fermi level is still fixed so that the
+total electron count \(\sum_i f_i = N\) is exact. In an insulator, however, these
+unphysical occupations can give wrong results (the VASP wiki warns that phonon frequencies can
+be off by more than 20%), so MP smearing is for metals only.</p>
+<p>The generalised entropy of equation \eqref{eq:entropy} for order \(N\) is
+\(s_N(x) = \tfrac{1}{2}A_N H_{2N}(x)\,e^{-x^2}\). The crucial property is that the energy error now
+scales as \(\mathcal{O}(\sigma^4)\) rather than \(\mathcal{O}(\sigma^2)\). In the constant-DOS
+calculation both \(\int x\,[f_1 - \theta(-x)]\,dx\) and \(\int s_1\,dx\) vanish:</p>
 <div>
 \begin{equation}
     E_{N=1}[\sigma] = E_0 + \mathcal{O}(\sigma^4).
@@ -524,19 +574,16 @@ mathematical weights designed to minimise the BZ integration error. The total el
 \end{equation}
 </div>
 
-<p>This means that for \(N \geq 1\), the raw energy \(E[\sigma]\) is already a good approximation to
-\(E_0\) without the \(\sigma \to 0\) extrapolation. In practice, the extrapolated energy is still
-computed and should still be used, but the correction it applies is much smaller than for
-Gaussian smearing at the same \(\sigma\).</p>
-<p><strong>The \(N = 2\) case</strong> adds the next Hermite correction, achieving
-\(\mathcal{O}(\sigma^6)\) accuracy. For most applications, \(N = 1\) is sufficient; \(N = 2\)
-provides a useful cross-check but rarely changes results by more than \(\sim 0.1\,\)meV/atom at
-typical smearing widths.</p>
-<p><strong>Why not \(N \gt 2\)?</strong> Higher-order MP approximations produce occupation functions with
-increasingly large oscillations outside \([0,1]\), which can cause numerical instabilities in
-the SCF cycle (large negative occupations can make the charge density locally negative). The
-practical consensus is that \(N = 1\) or \(N = 2\) gives the optimal balance between accuracy and
-numerical stability.</p>
+<p>The same holds for the free energy \(F\), so for \(N \geq 1\) the raw \(E\), the free energy
+\(F\) and their average all agree with \(E_0\) to \(\mathcal{O}(\sigma^4)\). In the free-electron test at
+\(\sigma = 0.08\) the errors are \(1.0\times10^{-6}\) (\(E\)) and \(-3\times10^{-7}\) (\(F\)), against
+\(1.6\times10^{-3}\) for Gaussian smearing. No extrapolation is needed once the entropy term
+\(\sigma S\) is small.</p>
+<p><strong>The \(N = 2\) case</strong> adds the next Hermite correction, and the error becomes
+\(\mathcal{O}(\sigma^6)\) (confirmed by the same test). For most applications \(N = 1\) is sufficient.</p>
+<p><strong>Why not \(N \gt 2\)?</strong> Each order adds oscillations to \(f_N\) and widens the range outside
+\([0,1]\) (\(N = 2\) already reaches \(1.052\) and \(-0.052\)), so negative occupations become larger.
+In practice \(N = 1\), occasionally \(N = 2\), is used.</p>
 <h3 id="the-tetrahedron-method"><a class="header" href="#the-tetrahedron-method">The Tetrahedron Method</a></h3>
 <p>All smearing methods introduce a fictitious broadening that must be controlled or corrected.
 The <strong>tetrahedron method</strong> (Jepsen and Andersen, 1971; Blöchl, Jepsen, and Andersen, 1994)
@@ -544,8 +591,8 @@ takes a fundamentally different approach: it performs the BZ integral <em>exactl
 linear interpolation of the band energies \(\epsilon_i(\mathbf{k})\), without introducing any
 broadening parameter.</p>
 <p><strong>Decomposition.</strong> The BZ is partitioned into a regular \(\mathbf{k}\)-mesh. Each parallelepiped
-of the mesh is subdivided into six congruent tetrahedra (the natural simplicial decomposition
-of a 3D cell). Within each tetrahedron \(T\) with vertices \(\mathbf{k}_1,\ldots,\mathbf{k}_4\)
+of the mesh is subdivided into six tetrahedra of equal volume that share one of its main
+diagonals (Blöchl et al. choose the shortest). Within each tetrahedron \(T\) with vertices \(\mathbf{k}_1,\ldots,\mathbf{k}_4\)
 and band energies \(\epsilon_n = \epsilon_i(\mathbf{k}_n)\) (sorted so \(\epsilon_1 \leq \epsilon_2 \leq \epsilon_3 \leq \epsilon_4\)), the band energy is <strong>linearly interpolated</strong>:</p>
 <p>\[
 \tilde\epsilon_i(\mathbf{k}) = \sum_{n=1}^{4} \alpha_n(\mathbf{k})\,\epsilon_n,
@@ -557,29 +604,40 @@ over the linear interpolant inside \(T\) is then a purely geometric problem: the
 \(\tilde\epsilon = \epsilon_F\) is a plane that cuts \(T\) into two polyhedra.</p>
 <p><strong>Analytic weights.</strong> Carrying out the integral analytically gives the <strong>tetrahedron weights</strong>
 \(w_n(\epsilon_F)\), which depend on where \(\epsilon_F\) sits relative to the four vertex
-energies \(\epsilon_n\). The standard results (Blöchl 1994; for the volume integral
-\(\int_T \theta(\epsilon_F - \tilde\epsilon)/V_T\)) are:</p>
+energies \(\epsilon_n\). The filled fraction of the tetrahedron,
+\(\int_T \theta(\epsilon_F - \tilde\epsilon)\,d\mathbf{k}/V_T\), is the building block (Blöchl et al., 1994). With
+the shorthand \(\epsilon_{nm} = \epsilon_n - \epsilon_m\):</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Regime</th><th>Filled fraction of \(T\)</th></tr>
+<tr><th>Regime</th><th>Occupied part of \(T\)</th><th>Filled fraction</th></tr>
 </thead>
 <tbody>
-<tr><td>\(\epsilon_F &lt; \epsilon_1\)</td><td>\(0\) (tetrahedron empty)</td></tr>
-<tr><td>\(\epsilon_1 \leq \epsilon_F &lt; \epsilon_2\)</td><td>\(\dfrac{(\epsilon_F - \epsilon_1)^3}{(\epsilon_2-\epsilon_1)(\epsilon_3-\epsilon_1)(\epsilon_4-\epsilon_1)}\)</td></tr>
-<tr><td>\(\epsilon_2 \leq \epsilon_F &lt; \epsilon_3\)</td><td>piecewise cubic in \(\epsilon_F\) (one truncated corner)</td></tr>
-<tr><td>\(\epsilon_3 \leq \epsilon_F &lt; \epsilon_4\)</td><td>\(1 - \dfrac{(\epsilon_4 - \epsilon_F)^3}{(\epsilon_4-\epsilon_1)(\epsilon_4-\epsilon_2)(\epsilon_4-\epsilon_3)}\)</td></tr>
-<tr><td>\(\epsilon_F \geq \epsilon_4\)</td><td>\(1\) (tetrahedron full)</td></tr>
+<tr><td>\(\epsilon_F &lt; \epsilon_1\)</td><td>none</td><td>\(0\)</td></tr>
+<tr><td>\(\epsilon_1 \leq \epsilon_F &lt; \epsilon_2\)</td><td>small tetrahedron at vertex 1</td><td>\(\dfrac{(\epsilon_F - \epsilon_1)^3}{\epsilon_{21}\epsilon_{31}\epsilon_{41}}\)</td></tr>
+<tr><td>\(\epsilon_2 \leq \epsilon_F &lt; \epsilon_3\)</td><td>wedge: the plane separates vertices 1, 2 from 3, 4</td><td>\(\dfrac{1}{\epsilon_{31}\epsilon_{41}}\left[\epsilon_{21}^2 + 3\epsilon_{21}x + 3x^2 - \dfrac{\epsilon_{31}+\epsilon_{42}}{\epsilon_{32}\epsilon_{42}}\,x^3\right]\), \(x = \epsilon_F - \epsilon_2\)</td></tr>
+<tr><td>\(\epsilon_3 \leq \epsilon_F &lt; \epsilon_4\)</td><td>all but a small tetrahedron at vertex 4</td><td>\(1 - \dfrac{(\epsilon_4 - \epsilon_F)^3}{\epsilon_{41}\epsilon_{42}\epsilon_{43}}\)</td></tr>
+<tr><td>\(\epsilon_F \geq \epsilon_4\)</td><td>all</td><td>\(1\)</td></tr>
 </tbody>
 </table>
 </div>
-<p>The vertex weights \(w_n\) (the fraction of the integration measure attributable to vertex \(n\))
-follow by differentiation: \(w_n = \partial[\text{filled fraction}]/\partial\epsilon_n\). The total
-electron count is then \(N_{\rm el} = \sum_{i,T}\sum_n w_n^{i,T}(\epsilon_F)\), and the Fermi
-energy \(\epsilon_F\) is determined by the implicit equation \(N_{\rm el}(\epsilon_F) = N\).
-Solving for \(\epsilon_F\) is done by bisection over a sorted list of all vertex energies; the
-resulting integration is <strong>exact</strong> for any function that is piecewise linear on the tetrahedral
-mesh.</p>
+<p>To integrate any quantity \(A_{i}(\mathbf{k})\) over the occupied states, \(A\) is interpolated
+linearly as well, \(\tilde A = \sum_n \alpha_n A_n\). The integral over \(T\) then becomes
+\(\sum_n w_n A_n\), with the <strong>integration weights</strong></p>
+<div>
+\begin{equation}
+    w_n = \frac{1}{\Omega_{\rm BZ}}\int_T \alpha_n(\mathbf{k})\,\theta\big(\epsilon_F - \tilde\epsilon(\mathbf{k})\big)\,d\mathbf{k},
+    \label{eq:tet-weights}
+\end{equation}
+</div>
+
+<p>where \(\Omega_{\rm BZ}\) is the volume of the Brillouin zone, as in equation \eqref{eq:BZ-integral}. The weights are closed-form piecewise
+polynomials in \(\epsilon_F\), listed in the appendix of Blöchl, Jepsen and Andersen (1994); their
+sum over \(n\) is the filled fraction in the table, times \(V_T/\Omega_{\rm BZ}\). (They are <em>not</em> the
+derivatives \(\partial[\text{filled fraction}]/\partial\epsilon_n\), which are negative.) The total electron count is
+\(N_{\rm el} = \sum_{i,T}\sum_n w_n^{i,T}(\epsilon_F)\), and \(\epsilon_F\) is found from
+\(N_{\rm el}(\epsilon_F) = N\) by bisection. The integration is <strong>exact</strong> for bands and integrands
+that are linear inside each tetrahedron.</p>
 <p><strong>The Blöchl correction.</strong> The linear interpolant misses the curvature of \(\epsilon_i(\mathbf{k})\)
 within each tetrahedron. The dominant correction is the second-derivative contribution that
 arises from the Taylor expansion of the true band energy around the tetrahedron centroid.
@@ -587,65 +645,89 @@ Blöchl, Jepsen, and Andersen (1994) showed that adding the correction</p>
 <p>\[
 \Delta w_n = \frac{1}{40}\sum_T D_T(\epsilon_F)\!\sum_{m=1}^4 (\epsilon_m - \epsilon_n),
 \]</p>
-<p>where \(D_T(\epsilon_F)\) is the density of states from tetrahedron \(T\) at \(\epsilon_F\),
-restores fourth-order accuracy: the integration error scales as \(\mathcal{O}(N_k^{-4})\) rather
-than the \(\mathcal{O}(N_k^{-2})\) of the uncorrected linear interpolation. The correction is
-the second-derivative analogue of Simpson’s rule for the BZ integral — it costs essentially
-nothing extra (the DOS at \(\epsilon_F\) is already computed) and reduces the \(\mathbf{k}\)-mesh
-density needed for a target accuracy by a factor of 2–3 in each direction. This corrected
-tetrahedron method is the gold standard for BZ integration accuracy and is selected in VASP by
-<code>ISMEAR = -5</code> (<code>tetrahedra_opt</code> in QE).</p>
-<p><strong>Advantages:</strong> No smearing parameter to choose or converge. No entropy correction needed. Exact
-for any quantity that depends linearly on \(\epsilon_i(\mathbf{k})\) within each tetrahedron;
-fourth-order accurate with the Blöchl correction. Produces smooth, non-oscillatory convergence
-with \(\mathbf{k}\)-mesh density.</p>
-<p><strong>Limitations:</strong> The tetrahedron method requires the BZ integral to be performed over a regular
-mesh — it cannot be used with symmetry-reduced or randomly shifted \(\mathbf{k}\)-sets without
-additional care. More importantly, the analytic integration assumes a fixed band structure: the
-Fermi energy and the tetrahedron weights are computed <em>after</em> the eigenvalues are known, so
-there is no smooth dependence of the total energy on atomic positions. This means the forces
-computed from a tetrahedron-method calculation contain small but non-zero discontinuities when
-an eigenvalue crosses \(\epsilon_F\) as atoms move, making the tetrahedron method <strong>unsuitable
-for geometry optimisation or molecular dynamics</strong> of metallic systems. For these tasks, MP
-smearing (\(N = 1\)) is preferred.</p>
+<p>where the sum runs over the tetrahedra \(T\) that share vertex \(n\) and \(D_T(\epsilon_F)\) is the
+density of states from tetrahedron \(T\) at \(\epsilon_F\), removes most of this error. The
+corrections sum to zero over the four vertices, so the electron count is unchanged, and they
+cost almost nothing, because \(D_T(\epsilon_F)\) is already known.</p>
+<p>How much it helps is shown in Figure 9.2. The linear method has a <em>systematic</em> error that falls
+as \(N^{-2}\) with the number \(N\) of points per direction, that is as \(N_k^{-2/3}\) in the total
+number of points (fitted slope \(-1.99\)). It is the largest error in the figure, because a
+linear interpolant always misses the band curvature in the same direction. The Blöchl
+correction removes this term. What remains is irregular, like that of the other methods, and
+between \(30\) and \(10^4\) times smaller than the linear result for \(N \ge 12\), but it does not follow a clean higher power
+of \(N\). In VASP the corrected method is <code>ISMEAR = -5</code> (the linear method is <code>-4</code>). In Quantum
+ESPRESSO, Blöchl’s method is <code>occupations = 'tetrahedra'</code>. The <em>optimised</em> tetrahedron method of
+Kawamura et al. (2014), <code>'tetrahedra_opt'</code>, is a different correction, which QE recommends
+over the linear method and which also works for phonon calculations.</p>
+<figure>
+<img src="images/bz_convergence.svg" alt="Error in the band energy against k-points per direction for sharp occupations, linear and Bloechl tetrahedra, Gaussian and Methfessel-Paxton smearing, for a 3D tight-binding band" style="width:100%; max-width:640px; height:auto; display:block; margin:1.5em auto;" />
+<figcaption style="text-align:center; font-size:0.9em; color:#555;">
+<p><strong>Figure 9.2.</strong> Error in the band energy of one simple-cubic tight-binding band
+(\(t = 1\) eV, bandwidth \(12\) eV, 30% filled) on \(\Gamma\)-centred \(N\times N\times N\) meshes. The
+linear tetrahedron method converges smoothly as \(N^{-2}\). Sharp occupations and Blöchl-corrected
+tetrahedra converge irregularly, with the error changing sign from mesh to mesh. With
+\(\sigma = 0.4\) eV, the smeared energies converge within \(N \approx 16\)–\(24\), each to its own
+\(\sigma\)-dependent error: \(5.7\) meV for the raw Gaussian \(E\), \(0.07\) meV for Methfessel–Paxton
+\(N = 1\), and \(0.01\) meV for the Gaussian \((E+F)/2\). The reference energy is reliable to about
+\(10^{-7}\) eV. Computed with <a href="https://github.com/mavens-group/mavens-group.github.io/blob/main/Docs/DFT/scripts/bz_convergence.py"><code>bz_convergence.py</code></a>.</p>
+</figcaption>
+</figure>
+<p><strong>Advantages:</strong> No smearing parameter to choose or converge, and no entropy correction. Exact
+for bands and integrands that are linear within each tetrahedron, and with the Blöchl
+correction the most accurate total energies of the methods in Figure 9.2 at a given mesh.</p>
+<p><strong>Limitations:</strong> The method needs a complete regular mesh from which tetrahedra can be built:
+VASP asks for a \(\Gamma\)-centred mesh and at least four \(\mathbf{k}\)-points. Symmetry is still used:
+only irreducible \(\mathbf{k}\)-points are computed and the tetrahedra are reduced by symmetry, as
+part of Blöchl’s scheme. More importantly, the Blöchl-corrected energy is <strong>not variational with
+respect to the occupations</strong>, so the Hellmann–Feynman forces and the stress are not the
+derivatives of the energy that is computed. The VASP wiki puts the resulting errors in metals
+at up to 5–10%. In insulators all occupations are \(0\) or \(1\) and the forces are correct, as
+long as the gap stays open. For geometry optimisation and molecular dynamics of metals, MP
+smearing (\(N = 1\)) is therefore preferred.</p>
 <p>The tetrahedron method is, however, the optimal choice for:
 fixed-geometry total energy calculations, density of states (DOS) and projected DOS, optical
 properties and spectral functions, and any post-processing quantity requiring accurate spectral
 weight near the Fermi level.</p>
 <h3 id="practical-guidance"><a class="header" href="#practical-guidance">Practical Guidance</a></h3>
 <p>The choice of smearing method and width depends on both the system type and the type of
-calculation:</p>
+calculation. The first five rows follow the VASP wiki’s recommendations; the last two are common
+practice.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Calculation type</th><th>System</th><th>Recommended method</th><th>\(\sigma\)</th></tr>
 </thead>
 <tbody>
-<tr><td>Geometry optimisation</td><td>Metal</td><td>MP \(N=1\)</td><td>\(0.1\)–\(0.2\) eV</td></tr>
-<tr><td>Geometry optimisation</td><td>Insulator</td><td>Gaussian or tetrahedron</td><td>\(0.05\)–\(0.1\) eV (or none)</td></tr>
-<tr><td>Single-point energy</td><td>Metal</td><td>Tetrahedron (Blöchl)</td><td>—</td></tr>
-<tr><td>Single-point energy</td><td>Insulator</td><td>Tetrahedron (Blöchl)</td><td>—</td></tr>
+<tr><td>Geometry optimisation</td><td>Metal</td><td>MP \(N=1\)</td><td>\(\sim 0.2\) eV (VASP default), \(\sigma S \lt 1\) meV/atom</td></tr>
+<tr><td>Geometry optimisation</td><td>Insulator</td><td>Gaussian</td><td>\(0.03\)–\(0.1\) eV</td></tr>
+<tr><td>Accurate single-point energy</td><td>Metal</td><td>Tetrahedron (Blöchl)</td><td>—</td></tr>
+<tr><td>Single-point energy</td><td>Insulator</td><td>Tetrahedron (Blöchl) or Gaussian</td><td>— or \(0.03\)–\(0.1\) eV</td></tr>
 <tr><td>DOS / optical properties</td><td>Any</td><td>Tetrahedron (Blöchl)</td><td>—</td></tr>
-<tr><td>AIMD (\(T \gt 1000\,\)K)</td><td>Metal</td><td>Fermi–Dirac</td><td>\(k_BT\)</td></tr>
-<tr><td>Phonons (DFPT)</td><td>Metal</td><td>MP \(N=1\)</td><td>\(0.1\)–\(0.2\) eV</td></tr>
+<tr><td>AIMD at high electronic temperature</td><td>Metal</td><td>Fermi–Dirac</td><td>\(k_BT\)</td></tr>
+<tr><td>Phonons (DFPT)</td><td>Metal</td><td>MP \(N=1\) or cold smearing</td><td>\(0.1\)–\(0.3\) eV</td></tr>
 </tbody>
 </table>
 </div>
 <p><strong>Choosing \(\sigma\):</strong> The smearing width must be large enough to smooth the Fermi surface
 sufficiently for the given \(\mathbf{k}\)-mesh, but small enough that the smearing error is
-acceptable. A useful diagnostic: if the entropy term \(TS\) exceeds \(\sim 1\,\)meV/atom, the
+acceptable. A useful diagnostic: if the entropy term \(\sigma S\) exceeds \(\sim 1\,\)meV/atom, the
 smearing is too large and either \(\sigma\) should be reduced or the \(\mathbf{k}\)-mesh should be
 made denser.</p>
 <p><strong>The interdependence of \(\sigma\) and \(\mathbf{k}\)-mesh:</strong> These two parameters are not
 independent. A denser \(\mathbf{k}\)-mesh resolves the Fermi surface better, allowing a smaller
-\(\sigma\); conversely, a larger \(\sigma\) compensates for a coarser mesh. The product
-\(\sigma \times N_k^{1/3}\) should remain approximately constant for a given target accuracy.
-In practice, one converges both simultaneously: fix \(\sigma\), increase the \(\mathbf{k}\)-mesh
-until the energy is stable, then reduce \(\sigma\) and repeat until both are converged.</p>
-<p><strong>Marzari–Vanderbilt cold smearing:</strong> An alternative to MP smearing that ensures the occupation
-function remains non-negative while achieving comparable accuracy (Marzari et al., 1999). It
-avoids the slight negative occupations of MP \(N \geq 1\) that can occasionally cause numerical
-difficulties. Available in several codes as an option alongside Gaussian and MP smearing.</p>
+\(\sigma\); conversely, a larger \(\sigma\) compensates for a coarser mesh. Smearing works once
+\(\sigma\) is comparable to the change in band energy between neighbouring \(\mathbf{k}\)-points at
+the Fermi surface, roughly \(\hbar v_F\,\Delta k\), and \(\Delta k \propto 1/N\). So
+\(\sigma \times N = \sigma \times N_k^{1/3}\) stays roughly constant for a given accuracy. In Figure 9.2,
+\(\sigma = 0.4\) eV reaches its limiting error near \(N = 16\)–\(24\); with \(\sigma = 0.2\) eV the same model
+needs \(N \approx 48\)–\(64\), a mesh more than twice as dense. In practice one converges both together: fix \(\sigma\), increase the
+\(\mathbf{k}\)-mesh until the energy is stable, then reduce \(\sigma\) and repeat.</p>
+<p><strong>Marzari–Vanderbilt cold smearing</strong> (Marzari et al., 1999) uses an asymmetric smeared
+\(\delta\)-function, \(\tilde\delta(x) = \pi^{-1/2}\,e^{-(x + 1/\sqrt2)^2}\,(2 + \sqrt2\,x)\). Its occupations are
+never negative (they can exceed 1, up to \(1.083\)), which avoids the negative occupations of MP
+smearing. Like MP it cancels the \(\sigma^2\) error; the remaining error is \(\mathcal{O}(\sigma^3)\), against
+\(\mathcal{O}(\sigma^4)\) for MP \(N = 1\) (both confirmed by the free-electron test). It is available
+in Quantum ESPRESSO (<code>smearing = 'cold'</code>) but is not among VASP’s <code>ISMEAR</code> options.</p>
 <details>
 <summary><b>Code Notes: VASP and Quantum ESPRESSO Parameters</b></summary>
 <p><strong>VASP:</strong></p>
@@ -655,38 +737,39 @@ difficulties. Available in several codes as an option alongside Gaussian and MP 
 <tr><th>Parameter</th><th>Controls</th><th>Values</th></tr>
 </thead>
 <tbody>
-<tr><td><code>ISMEAR</code></td><td>Smearing method</td><td>\(-5\): tetrahedron (Blöchl); \(-1\): Fermi–Dirac; \(0\): Gaussian; \(1\): MP \(N=1\); \(2\): MP \(N=2\)</td></tr>
-<tr><td><code>SIGMA</code></td><td>Smearing width \(\sigma\) (eV)</td><td>\(0.01\)–\(0.3\); default \(0.2\)</td></tr>
+<tr><td><code>ISMEAR</code></td><td>Occupation method</td><td>\(1\) (default): MP \(N=1\); \(N \gt 0\): MP of order \(N\); \(0\): Gaussian; \(-1\): Fermi–Dirac; \(-4\): linear tetrahedron; \(-5\): tetrahedron with Blöchl corrections; \(-14\), \(-15\): the same two with Fermi–Dirac smearing added</td></tr>
+<tr><td><code>SIGMA</code></td><td>Smearing width \(\sigma\) (eV)</td><td>Default \(0.2\); \(0.03\)–\(0.1\) with Gaussian for insulators</td></tr>
 </tbody>
 </table>
 </div>
-<p>The extrapolated energy <code>energy(sigma-&gt;0)</code> in the OUTCAR corresponds to equation
-\eqref{eq:sigma-extrapolation} for Gaussian smearing and to the raw energy (with negligible
-correction) for MP \(N \geq 1\). Always use this value for energy comparisons. The entropy
-contribution is reported as <code>EENTRO</code>.</p>
-<p><code>ISMEAR = -5</code> (tetrahedron) must not be used with fewer than \(3\) \(\mathbf{k}\)-points in any
-direction, or for calculations where forces are needed (geometry optimisation, MD). VASP will
-run but the forces will contain discontinuities that prevent smooth convergence of the ionic
-relaxation.</p>
-<p><strong>Quantum ESPRESSO:</strong></p>
+<p>The OUTCAR gives the free energy <code>TOTEN</code> (\(F\)), the entropy term <code>EENTRO</code> (\(-\sigma S\)) and
+<code>energy(sigma-&gt;0)</code>. With Gaussian smearing the last is the extrapolation of equation
+\eqref{eq:sigma-extrapolation}; with MP \(N \ge 1\) all three agree closely once <code>EENTRO</code> is below
+about \(1\) meV/atom, the criterion the wiki gives for choosing <code>SIGMA</code>. Forces are consistent with
+\(F\), which for MP smearing nearly coincides with <code>energy(sigma-&gt;0)</code>.</p>
+<p>The tetrahedron methods (<code>ISMEAR = -4</code>, <code>-5</code>) need a \(\Gamma\)-centred mesh and at least four
+\(\mathbf{k}\)-points. They are not variational with respect to the occupations, so in metals forces
+and stresses can be wrong by up to 5–10%; use them for DOS and accurate single-point energies,
+not for relaxations of metals.</p>
+<p><strong>Quantum ESPRESSO</strong> (<code>&amp;SYSTEM</code> namelist; defaults as of version 7.5):</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Parameter</th><th>Controls</th><th>Values</th></tr>
 </thead>
 <tbody>
-<tr><td><code>occupations</code></td><td>Occupation scheme</td><td><code>'smearing'</code>, <code>'tetrahedra'</code>, <code>'tetrahedra_opt'</code> (Blöchl), <code>'fixed'</code></td></tr>
-<tr><td><code>smearing</code></td><td>Smearing function</td><td><code>'gaussian'</code>, <code>'fermi-dirac'</code>, <code>'methfessel-paxton'</code>, <code>'marzari-vanderbilt'</code></td></tr>
-<tr><td><code>degauss</code></td><td>Smearing width \(\sigma\) (Ry)</td><td>Typical: \(0.005\)–\(0.02\) Ry (\(0.07\)–\(0.27\) eV)</td></tr>
+<tr><td><code>occupations</code></td><td>Occupation scheme</td><td><code>'smearing'</code>; <code>'tetrahedra'</code> (Blöchl); <code>'tetrahedra_lin'</code> (linear, reference only); <code>'tetrahedra_opt'</code> (Kawamura’s optimised method); <code>'fixed'</code> (insulators)</td></tr>
+<tr><td><code>smearing</code></td><td>Smearing function</td><td><code>'gaussian'</code> (default), <code>'methfessel-paxton'</code> (first order only), <code>'marzari-vanderbilt'</code> or <code>'cold'</code>, <code>'fermi-dirac'</code></td></tr>
+<tr><td><code>degauss</code></td><td>Smearing width \(\sigma\) (Ry)</td><td>Default \(0\); typical \(0.005\)–\(0.02\) Ry (\(0.07\)–\(0.27\) eV)</td></tr>
 </tbody>
 </table>
 </div>
 <p>Note that QE uses Rydberg units for <code>degauss</code> (\(1\,\)Ry \(= 13.606\,\)eV), while VASP uses eV for
 <code>SIGMA</code>. A common source of error is confusing the two: <code>degauss = 0.02</code> Ry \(\approx 0.27\,\)eV,
 which is a reasonable smearing for metals; <code>SIGMA = 0.02</code> eV is extremely small and may cause
-convergence problems on a coarse \(\mathbf{k}\)-mesh.</p>
-<p>Marzari–Vanderbilt cold smearing is accessed via <code>smearing = 'marzari-vanderbilt'</code> or
-<code>smearing = 'cold'</code>.</p>
+convergence problems on a coarse \(\mathbf{k}\)-mesh. QE’s documentation describes Blöchl’s
+method as well suited to the DOS but, being non-variational, less so for forces, optimisation and
+dynamics.</p>
 </details>
 <details>
 <summary><b>Further Reading</b></summary>
@@ -699,8 +782,17 @@ deriving the Hermite polynomial expansion and the error scaling \(\mathcal{O}(\s
 <li>
 <p><strong>Tetrahedron method with Blöchl correction:</strong> P. E. Blöchl, O. Jepsen, and O. K. Andersen,
 <em>Improved tetrahedron method for Brillouin-zone integrations</em>, Phys. Rev. B <strong>49</strong>, 16223
-(1994). Derives the quadratic correction that improves convergence from
-\(\mathcal{O}(1/N_k^2)\) to \(\mathcal{O}(1/N_k^4)\).</p>
+(1994). Introduces the correction for band curvature, the symmetry-reduced tetrahedra and
+the integration weights used in VASP.</p>
+</li>
+<li>
+<p><strong>Optimised tetrahedron method:</strong> M. Kawamura, Y. Gohda, and S. Tsuneyuki, <em>Improved
+tetrahedron method for the Brillouin-zone integration applicable to response functions</em>,
+Phys. Rev. B <strong>89</strong>, 094515 (2014). The <code>'tetrahedra_opt'</code> option of Quantum ESPRESSO.</p>
+</li>
+<li>
+<p><strong>Monkhorst–Pack meshes:</strong> H. J. Monkhorst and J. D. Pack, <em>Special points for Brillouin-zone
+integrations</em>, Phys. Rev. B <strong>13</strong>, 5188 (1976).</p>
 </li>
 <li>
 <p><strong>Original tetrahedron method:</strong> O. Jepsen and O. K. Andersen, <em>The electronic structure of
@@ -717,9 +809,8 @@ electron gas</em>, Phys. Rev. <strong>137</strong>, A1441 (1965). The formal fou
 smearing as a finite-temperature variational principle.</p>
 </li>
 <li>
-<p><strong>General discussion:</strong> The interplay between \(\mathbf{k}\)-mesh density and smearing is
-discussed clearly in G. Kresse and J. Furthmüller, Phys. Rev. B <strong>54</strong>, 11169 (1996),
-Section II.D.</p>
+<p><strong>Practical guidance:</strong> the VASP wiki pages <em>Smearing technique</em> and <em>Number of k points and
+method for smearing</em> give the recommendations summarised in this chapter.</p>
 </li>
 </ul>
 </details>
@@ -727,9 +818,9 @@ Section II.D.</p>
 <h2 id="outlook"><a class="header" href="#outlook">Outlook</a></h2>
 <p>Combining the inner iterative eigensolver (Chapter 8) with Monkhorst–Pack \(\mathbf{k}\)-point
 sampling and Fermi-surface smearing (this chapter) completes one full evaluation of the Kohn–Sham
-map \(\rho_{\rm in} \mapsto \rho_{\rm out} = F[\rho_{\rm in}]\) and defines the smooth
-variational Mermin free energy \(F = E - TS\).</p>
-<p>With \(F[\rho_{\rm in}]\) well defined at fixed nuclear coordinates, the remaining computational
+map \(\rho_{\rm in} \mapsto \rho_{\rm out} = F[\rho_{\rm in}]\) (here \(F\) denotes the map, not the
+free energy), with smoothly varying occupations and a variational free energy \(E - \sigma S\).</p>
+<p>With the map well defined at fixed nuclear coordinates, the remaining computational
 task is to drive the non-linear fixed-point equation \(F[\rho^*] = \rho^*\) to convergence
 without triggering long-wavelength charge-sloshing instabilities in metals. <strong>Chapter 10</strong> develops
 the density-mixing machinery—linear mixing, Kerker preconditioning, Pulay/DIIS, and Broyden
