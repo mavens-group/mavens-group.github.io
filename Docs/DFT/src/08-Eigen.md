@@ -76,7 +76,7 @@ an orbital with coefficients \\(c\_{\mathbf{G}}\\):
    \\(c\_{\mathbf{G}}\\) to \\(\phi(\mathbf{r})\\) on a grid, the product \\(V\_{\rm eff}(\mathbf{r})\phi(\mathbf{r})\\)
    is formed point by point, and a second FFT takes it back. Cost:
    \\(\mathcal{O}(N\_{\rm PW}\log N\_{\rm PW})\\), instead of \\(N\_{\rm PW}^2\\) for the convolution
-   \\(\sum\_{\mathbf{G}'} V(\mathbf{G}-\mathbf{G}')\\,c\_{\mathbf{G}'}\\).
+   \\(\sum\_{\mathbf{G}\'} V(\mathbf{G}-\mathbf{G}\')\\,c\_{\mathbf{G}\'}\\).
 3. The **non-local pseudopotential** is a sum of separable projectors,
    \\(\sum\_{ij} |\beta\_i\rangle D\_{ij}\langle\beta\_j|\\), applied with \\(\mathcal{O}(N\_{\rm PW} N\_{\rm proj})\\)
    operations in reciprocal space, or fewer with real-space projectors.

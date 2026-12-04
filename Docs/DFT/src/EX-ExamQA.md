@@ -179,7 +179,7 @@ What role does \\(v\\)-representability play?
 *Statement:* The true ground-state density \\(\rho\_0\\) minimises the total energy functional
 \\(E[\rho] = F[\rho] + \int V\_{\rm ext}\rho\\, d\mathbf{r}\\) among all \\(v\\)-representable densities.
 
-*Proof:* By HK1, every trial density \\(\tilde\rho \neq \rho\_0\\) maps to a unique \\(\tilde\Psi \neq \Psi\_0\\). Since \\(\Psi\_0\\) is the true ground state, the variational principle gives
+*Proof:* A \\(v\\)-representable trial density \\(\tilde\rho \neq \rho\_0\\) is the ground-state density of some potential, with ground state \\(\tilde\Psi = \Psi[\tilde\rho]\\) (unique by HK1), and \\(\tilde\Psi \neq \Psi\_0\\) because the densities differ. Since \\(\Psi\_0\\) is the true ground state, the variational principle gives
 \\(E\_0 = \langle\Psi\_0|\hat{H}|\Psi\_0\rangle \leq \langle\tilde\Psi|\hat{H}|\tilde\Psi\rangle = E[\tilde\rho]\\), with equality iff \\(\tilde\rho = \rho\_0\\).
 
 *\\(v\\)-representability:* The proof requires \\(\tilde\rho\\) to be the ground-state density of *some*
@@ -192,11 +192,12 @@ F[\rho] = \inf\_{\Psi \to \rho} \langle\Psi|\hat{T}+\hat{V}\_{ee}|\Psi\rangle,
 \\]
 
 a minimisation over all antisymmetric \\(\Psi\\) yielding density \\(\rho\\). This is well-defined for any
-\\(N\\)-representable \\(\rho\\) (a much larger class), sidestepping the \\(v\\)-representability restriction
-entirely. The KS scheme then requires the weaker condition of *non-interacting \\(v\\)-representability*:
-the ground-state density of the interacting system must also be achievable as the ground-state
-density of some non-interacting system in a local potential. This is assumed throughout KS theory
-and is believed to hold for all physical ground-state densities, but remains unproven in general.
+\\(N\\)-representable \\(\rho\\): every non-negative density with \\(\int\rho = N\\) and finite
+\\(\int|\nabla\sqrt\rho|^2\\) comes from some Slater determinant (Gilbert 1975, Harriman 1981), a set that
+is easy to describe, unlike the \\(v\\)-representable densities. The KS scheme needs in addition
+*non-interacting \\(v\\)-representability*: the interacting ground-state density must also be the
+ground-state density of some non-interacting system in a local potential. This is not guaranteed in
+general (some densities need ensembles of determinants), but it is assumed in practice.
 
 </div>
 
@@ -224,6 +225,40 @@ explicit form. The exchange-correlation functional \\(E\_{\rm xc}[\rho]\\) must 
 every practical calculation; LDA, GGA etc. introduce uncontrolled errors. (ii) The HK theorems
 apply only to the *ground state* at zero temperature. Excited states, finite temperature, and
 time-dependent processes require extensions (TDDFT, finite-temperature DFT).
+
+</div>
+
+**Q2.5 [S]** Wilson's argument. For the hydrogen-like ion with nuclear charge \\(Z\\), the ground-state
+density is \\(\rho = (Z^3/\pi)e^{-2Zr}\\). Show that \\(d\ln\rho/dr\\) at the nucleus gives \\(Z\\), that
+\\(\int\rho\\,d\mathbf{r}\\) gives \\(N\\), and that the decay far away gives the ionisation energy. Why does this
+argument not prove the Hohenberg–Kohn theorem in general?
+
+<div class="remark">
+
+**Answer Hint.** \\(d\ln\rho/dr = -2Z\\) everywhere here, in particular at \\(r = 0\\) (Kato's cusp condition,
+\\(\partial\bar\rho/\partial r = -2Z\rho\\) at a nucleus, holds for any atom or molecule). \\(\int\rho = 1\\). The
+decay \\(e^{-2Zr} = e^{-2\sqrt{2I}\\,r}\\) with \\(I = Z^2/2\\), the ionisation energy; for any system the exact
+density decays as \\(e^{-2\sqrt{2I}\\,r}\\). The argument needs the potential to be a sum of point-nucleus
+Coulomb terms, whose positions and charges are read from the cusps. Hohenberg and Kohn proved the
+result for any external potential, without cusps.
+
+</div>
+
+**Q2.6 [M]** Two non-interacting electrons in a spin singlet have the density
+\\(\rho(\mathbf{r}) = 2(\alpha/\pi)^{3/2}e^{-\alpha r^2}\\). Find the potential and the orbital energy using
+\\(v = \epsilon + \nabla^2\sqrt\rho/(2\sqrt\rho)\\). Why is no such explicit formula available for
+interacting electrons?
+
+<div class="remark">
+
+**Answer Hint.** \\(\sqrt\rho \propto e^{-\alpha r^2/2}\\) and
+\\(\nabla^2 e^{-\alpha r^2/2} = (\alpha^2 r^2 - 3\alpha)e^{-\alpha r^2/2}\\), so
+\\(v = \epsilon - \tfrac32\alpha + \tfrac12\alpha^2 r^2\\). With \\(v(0) = 0\\) for a harmonic well,
+\\(\epsilon = \tfrac32\alpha\\): an isotropic oscillator with \\(\omega = \alpha\\) and both electrons in its
+ground state, \\(\epsilon = \tfrac32\omega\\). For interacting electrons the density does not determine a
+single orbital; the theorem guarantees that the potential is determined but gives no formula, and
+finding it requires solving the many-body problem repeatedly (or, for the Kohn–Sham potential,
+inverting the non-interacting problem numerically).
 
 </div>
 
@@ -669,7 +704,7 @@ gap does it open between them?
 <div class="remark">
 
 **Answer Hint.** Differentiate \\(\frac{U\_{\rm eff}}{2}\mathrm{Tr}[\mathbf{n} - \mathbf{n}\mathbf{n}]\\) with
-respect to \\(n\_{m'm}\\): \\(V\_{mm'} = U\_{\rm eff}\left(\tfrac12\delta\_{mm'} - n\_{mm'}\right)\\). In the basis of
+respect to \\(n\_{m\'m}\\): \\(V\_{mm\'} = U\_{\rm eff}\left(\tfrac12\delta\_{mm\'} - n\_{mm\'}\right)\\). In the basis of
 natural orbitals this is diagonal, \\(V\_\alpha = U\_{\rm eff}(\tfrac12 - f\_\alpha)\\): \\(-U\_{\rm eff}/2\\) for
 \\(f\_\alpha = 1\\) and \\(+U\_{\rm eff}/2\\) for \\(f\_\alpha = 0\\). Occupied and empty states of the shell are
 pushed apart by \\(U\_{\rm eff}\\). The full gap grows by less when another band, such as O \\(2p\\) in

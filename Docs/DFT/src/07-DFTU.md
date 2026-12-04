@@ -140,8 +140,8 @@ The central object in DFT+U is the **occupation matrix** of the correlated shell
 where \\(w\_{\mathbf{k}}\\) and \\(f\_{\mathbf{k}\nu\sigma}\\) are the \\(\mathbf{k}\\)-point weight and the
 occupation of Kohn–Sham state \\(|\phi\_{\mathbf{k}\nu\sigma}\rangle\\), and \\(|\chi\_m^I\rangle\\) is a
 localised orbital of the correlated shell on atom \\(I\\) (for a \\(d\\) shell, \\(m = -2, \ldots, 2\\)).
-Equivalently, \\(n^{I\sigma}\_{mm'}\\) is the matrix element of the density operator between
-\\(\chi\_m^I\\) and \\(\chi\_{m'}^I\\). The choice of \\(\chi\\) is part of the method. VASP projects onto
+Equivalently, \\(n^{I\sigma}\_{mm\'}\\) is the matrix element of the density operator between
+\\(\chi\_m^I\\) and \\(\chi\_{m\'}^I\\). The choice of \\(\chi\\) is part of the method. VASP projects onto
 the PAW partial waves inside the augmentation sphere of atom \\(I\\); Quantum ESPRESSO uses atomic
 orbitals from the pseudopotential, preferably Löwdin-orthogonalised (`ortho-atomic`); codes with
 localised basis sets can use the basis functions themselves. Because the projection differs,
@@ -244,7 +244,7 @@ the correction penalises *fractional* occupations and drives the occupation matr
 integer eigenvalues. This is the opposite of the tendency of the self-interaction error.
 
 The corresponding potential, the derivative of \\(E\_U^{\rm Dud}\\) with respect to
-\\(n\_{m'm}^{I\sigma}\\), acts on the correlated orbitals as
+\\(n\_{m\'m}^{I\sigma}\\), acts on the correlated orbitals as
 
 <div>
 \begin{equation}
@@ -339,7 +339,7 @@ replace it with a subtraction that is defined diagrammatically.
 ## Determining \\(U\\)
 
 The Hubbard \\(U\\) is not a unique material property. It depends on the functional, on the
-projector that defines \\(n\_{mm'}\\), and on how strongly the other electrons screen the on-site
+projector that defines \\(n\_{mm\'}\\), and on how strongly the other electrons screen the on-site
 interaction. Three approaches are used.
 
 ### Empirical Fitting
@@ -616,7 +616,7 @@ cannot describe effects that depend on the *dynamics* of correlation:
 The next level is **DFT+DMFT** (dynamical mean-field theory; Kotliar et al., 2006). It maps the
 correlated shell of each atom onto an Anderson impurity problem, solved without perturbation
 theory and made self-consistent with the band structure. The result is a local but fully
-frequency-dependent self-energy \\(\Sigma\_{mm'}(\omega)\\). DFT+DMFT describes all four effects
+frequency-dependent self-energy \\(\Sigma\_{mm\'}(\omega)\\). DFT+DMFT describes all four effects
 above and is the standard tool for compounds such as V\\(\_2\\)O\\(\_3\\), SrVO\\(\_3\\), heavy fermions
 (CeRu\\(\_2\\)Si\\(\_2\\), URu\\(\_2\\)Si\\(\_2\\)) and the iron pnictides. Its cost is much higher: an impurity solver
 (continuous-time quantum Monte Carlo, exact diagonalisation or the numerical renormalisation

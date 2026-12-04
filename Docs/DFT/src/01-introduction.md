@@ -52,7 +52,7 @@ nuclei. The factors \\(\tfrac12\\) correct for counting each pair twice.
 \\(a\_0 = 4\pi\varepsilon\_0\hbar^2/(m\_e e^2) = 0.529177\\) Å, and energies in hartree,
 \\(E\_h = e^2/(4\pi\varepsilon\_0 a\_0) = 27.2114\\) eV. This amounts to setting
 \\(\hbar = m\_e = e = 4\pi\varepsilon\_0 = 1\\): the electron kinetic energy becomes \\(-\tfrac12\nabla^2\\) and the
-Coulomb interaction \\(1/|\mathbf{r} - \mathbf{r}'|\\). These **Hartree atomic units** are used from here
+Coulomb interaction \\(1/|\mathbf{r} - \mathbf{r}\'|\\). These **Hartree atomic units** are used from here
 on. (One rydberg, the energy unit of Quantum ESPRESSO, is half a hartree.)
 
 **Why it cannot be solved directly.** The wavefunction \\(\Psi(\mathbf{r}\_1, \ldots, \mathbf{r}\_N)\\) depends

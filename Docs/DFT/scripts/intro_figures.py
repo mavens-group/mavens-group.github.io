@@ -1,12 +1,14 @@
-"""Numbers and figures for Chapter 1 of the DFT notes (Introduction).
+"""Numbers and figures for Chapters 1 and 2 of the DFT notes.
 
   numbers   Hartree-Fock for helium on a radial grid, the Thomas-Fermi atom,
-            and the variational energies quoted in the chapter (printed).
-  figures   Figure 1.1 (Born-Oppenheimer curves of a two-state model) and
-            Figure 1.2 (variational energies of H and He).
+            the variational energies of Chapter 1 and the cusp of the helium
+            density in Chapter 2 (printed).
+  figures   Figure 1.1 (Born-Oppenheimer curves of a two-state model),
+            Figure 1.2 (variational energies of H and He) and Figure 2.2
+            (the cusp of the helium density).
 
 Run:  python3 scripts/intro_figures.py numbers
-      python3 scripts/intro_figures.py figures
+      python3 scripts/intro_figures.py figures [bo] [variational] [cusp]
 All energies in hartree unless stated; 1 Ha = 27.211386 eV.
 """
 import sys
@@ -135,6 +137,8 @@ def numbers():
     s, e_num, parts, e1 = thomas_fermi()
     print(f"TF: chi'(0) = {s:.6f}; E = {e1:.5f} Z^(7/3) Ha (closed form), {e_num:.5f} (from the density,"
           f" x < 60); virial (2T + V)/T = {(2 * parts[0] + parts[1] + parts[2]) / parts[0]:.1e}")
+    slope, n, *_ = cusp_slope()
+    print(f"He HF density: d ln(rho)/dr at the nucleus = {slope:.4f} (Kato: -2Z = -4); integral = {n:.6f}")
     for name, Zn, ehf in (("He", 2, -2.86168), ("Ne", 10, -128.54710), ("Ar", 18, -526.81751),
                           ("Kr", 36, -2752.0550)):
         etf = e1 * Zn ** (7 / 3)
@@ -210,6 +214,46 @@ def fig_bo():
           " excitation at R_e", Ep[i0] - Em[i0])
 
 
+def cusp_slope(h=0.001, k=8):
+    """d ln(rho)/dr at the nucleus from the HF orbital, R(r) = u/r fitted by a + b r + c r^2."""
+    E, eps, r, u = helium_hf(h)
+    R = u / r
+    A = np.vstack([np.ones(k), r[:k], r[:k] ** 2]).T
+    a, b, c = np.linalg.lstsq(A, R[:k], rcond=None)[0]
+    rho = 2 * u**2 / (4 * np.pi * r**2)
+    return 2 * b / a, np.sum(rho * 4 * np.pi * r**2) * h, r, rho
+
+
+def fig_cusp():
+    plt = _style()
+    slope, n, r, rho = cusp_slope()
+    eps = helium_hf(0.001)[1]
+    tail = -2 * np.sqrt(2 * abs(eps))                 # orbital ~ exp(-sqrt(2|eps|) r)
+    fig, ax = plt.subplots(figsize=(6.6, 3.8), dpi=100)
+    fig.patch.set_facecolor(BG)
+    _axes(ax)
+    ax.grid(True, color="#ddd", lw=0.6)
+    ax.set_axisbelow(True)
+    m = r <= 6
+    ax.plot(r[m], np.log(rho[m]), color=BLUE, lw=2.4, label="helium, Hartree–Fock density")
+    rr = np.linspace(0, 1.3, 50)
+    ax.plot(rr, np.log(rho[0]) + slope * (rr - r[0]), color=ORANGE, lw=1.6, ls="--",
+            label=f"slope at the nucleus: −{-slope:.2f} = −2Z")
+    i5 = np.argmin(abs(r - 5.0))
+    rt = np.linspace(2.5, 6, 50)
+    ax.plot(rt, np.log(rho[i5]) + tail * (rt - r[i5]), color=GREEN, lw=1.6, ls="--",
+            label=r"slope far away: $-2\sqrt{2|\epsilon_{1s}|}$ = " + f"−{-tail:.2f}")
+    ax.text(3.2, 0.2, r"$\int\rho\,d\mathbf{r} = 2 = N$", fontsize=10.5, color=INK)
+    ax.set_xlabel("distance from the nucleus $r$ (bohr)", color="#333")
+    ax.set_ylabel(r"$\ln \rho(r)$  ($\rho$ in bohr$^{-3}$)", color="#333")
+    ax.set_xlim(0, 6)
+    ax.set_ylim(-16, 2.5)
+    ax.legend(frameon=False, fontsize=9.5, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(IMG / "he_cusp.svg", facecolor=BG)
+    print("wrote", IMG / "he_cusp.svg", " slope", slope, " tail", tail, " N", n)
+
+
 def fig_variational():
     plt = _style()
     E_hf = helium_hf_extrapolated()[0]
@@ -256,5 +300,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "numbers":
         numbers()
     elif sys.argv[1] == "figures":
-        fig_bo()
-        fig_variational()
+        which = sys.argv[2:] or ["bo", "variational", "cusp"]
+        for name in which:
+            {"bo": fig_bo, "variational": fig_variational, "cusp": fig_cusp}[name]()

@@ -39,7 +39,7 @@
   <text x="215" y="92" text-anchor="middle" font-size="11.5" fill="#2c3e50" font-weight="bold">Schrödinger eq.</text>
 
   <line x1="404" y1="159" x2="441" y2="159" stroke="#2c3e50" stroke-width="2" marker-end="url(#arr-fwd)"/>
-  <text x="423" y="92" text-anchor="middle" font-size="11.5" fill="#2c3e50" font-weight="bold">Contraction</text>
+  <text x="423" y="92" text-anchor="middle" font-size="11.5" fill="#2c3e50" font-weight="bold">integrate out N − 1 electrons</text>
 
   <!-- Inverse HK arrow underneath -->
   <path d="M 528,216 C 528,284 112,284 112,220" fill="none" stroke="#a0522d" stroke-width="2.8" marker-end="url(#arr-inv)"/>
