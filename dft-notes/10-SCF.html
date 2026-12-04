@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
+            window.path_to_searchindex_js = "searchindex-ff1680d9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -225,7 +225,7 @@ iterative subspace diagonalisation (Chapter 8) produces the eigenpairs at each
 \(\mathbf{k}\)-point for a fixed effective potential, and Brillouin zone integration and
 smearing (Chapter 9) assign occupations across the Fermi surface to form the output density
 \(\rho_{\rm out}(\mathbf{r})\). Together, they define one complete pass of the Kohn–Sham map
-\(\rho_{\rm in} \mapsto \rho_{\rm out} = F[\rho_{\rm in}]\) introduced in Chapter 3
+\(\rho_{\rm in} \mapsto \rho_{\rm out} = \mathcal{M}[\rho_{\rm in}]\) introduced in Chapter 3
 (Section 3.4). This chapter addresses the <strong>middle loop</strong> that wraps around both steps: the
 <strong>density update</strong> — how the output density from one KS cycle is combined with the input
 density to produce the next iterate, and under what conditions this non-linear fixed-point
@@ -248,26 +248,26 @@ with the unified electronic SCF <strong>convergence diagnostics toolkit</strong>
 ferromagnetic bcc Fe</strong> that ties together all of Chapters 8–10.</p>
 <h2 id="the-self-consistency-problem-revisited"><a class="header" href="#the-self-consistency-problem-revisited">The Self-Consistency Problem Revisited</a></h2>
 <h3 id="the-fixed-point-formulation"><a class="header" href="#the-fixed-point-formulation">The Fixed-Point Formulation</a></h3>
-<p>The SCF cycle of Chapter 3 (Section 3.4) consists of three computational steps: constructing
+<p>The SCF cycle of Chapter 3 (Figure 3.2) consists of three computational steps: constructing
 \(V_{\rm eff}[\rho]\) in the Kohn–Sham equations, diagonalising
 \(\hat{h}_{\rm KS}\), and assembling
 \(\rho_{\rm out} = \sum_i f_i |\phi_i|^2\). We now recast this cycle as a <strong>fixed-point
-problem</strong> whose convergence properties can be analysed rigorously. Define the map \(F\) that takes
+problem</strong> whose convergence properties can be analysed rigorously. Define the map \(\mathcal{M}\) that takes
 an input density \(\rho_{\rm in}\) and returns the output density obtained by one full KS cycle:</p>
 <div>
 \begin{equation}
     \rho_{\rm in} \;\xrightarrow{V_{\rm eff}[\rho_{\rm in}]}\;
     \hat{h}_{\rm KS} \;\xrightarrow{\text{diagonalise}}\;
     \{\phi_i, \epsilon_i\} \;\xrightarrow{\sum_i f_i|\phi_i|^2}\;
-    \rho_{\rm out} = F[\rho_{\rm in}].
+    \rho_{\rm out} = \mathcal{M}[\rho_{\rm in}].
     \label{eq:F-map}
 \end{equation}
 </div>
 
-<p>Self-consistency means finding the density \(\rho^*\) that is a fixed point of \(F\):</p>
+<p>Self-consistency means finding the density \(\rho^*\) that is a fixed point of \(\mathcal{M}\):</p>
 <div>
 \begin{equation}
-    \boxed{F[\rho^*] = \rho^*.}
+    \boxed{\mathcal{M}[\rho^*] = \rho^*.}
     \label{eq:fixed-point}
 \end{equation}
 </div>
@@ -275,7 +275,7 @@ an input density \(\rho_{\rm in}\) and returns the output density obtained by on
 <p>The <strong>residual</strong> at iteration \(n\) measures the distance from self-consistency:</p>
 <div>
 \begin{equation}
-    R^{(n)} = F[\rho_{\rm in}^{(n)}] - \rho_{\rm in}^{(n)} = \rho_{\rm out}^{(n)} - \rho_{\rm in}^{(n)}.
+    R^{(n)} = \mathcal{M}[\rho_{\rm in}^{(n)}] - \rho_{\rm in}^{(n)} = \rho_{\rm out}^{(n)} - \rho_{\rm in}^{(n)}.
     \label{eq:residual}
 \end{equation}
 </div>
@@ -283,17 +283,17 @@ an input density \(\rho_{\rm in}\) and returns the output density obtained by on
 <p>All mixing schemes can be understood as strategies to drive \(\|R^{(n)}\| \to 0\) as efficiently
 as possible. The simplest strategy — feeding the output density directly back as the next
 input, \(\rho_{\rm in}^{(n+1)} = \rho_{\rm out}^{(n)}\) — corresponds to a naive fixed-point
-iteration. Whether this converges depends on the properties of \(F\).</p>
+iteration. Whether this converges depends on the properties of \(\mathcal{M}\).</p>
 <h3 id="the-jacobian-and-convergence-conditions"><a class="header" href="#the-jacobian-and-convergence-conditions">The Jacobian and Convergence Conditions</a></h3>
-<p>Linearising \(F\) around the fixed point \(\rho^*\), the residual evolves as:</p>
+<p>Linearising \(\mathcal{M}\) around the fixed point \(\rho^*\), the residual evolves as:</p>
 <div>
 \begin{equation}
-    R^{(n+1)} \approx J \cdot R^{(n)}, \qquad J_{ij} = \left.\frac{\delta F[\rho]_i}{\delta \rho_j}\right|_{\rho = \rho^*},
+    R^{(n+1)} \approx J \cdot R^{(n)}, \qquad J_{ij} = \left.\frac{\delta \mathcal{M}[\rho]_i}{\delta \rho_j}\right|_{\rho = \rho^*},
     \label{eq:jacobian}
 \end{equation}
 </div>
 
-<p>where \(J\) is the <strong>Jacobian</strong> of the map \(F\), and the indices \(i, j\) run over the
+<p>where \(J\) is the <strong>Jacobian</strong> of the map \(\mathcal{M}\), and the indices \(i, j\) run over the
 discretisation of the density (e.g., plane-wave coefficients \(\rho(\mathbf{G})\)). The iteration
 converges if and only if the <strong>spectral radius</strong> of \(J\) is less than unity:</p>
 <div>
@@ -377,7 +377,7 @@ treat different Fourier components differently.</p>
 <h2 id="density-mixing-schemes"><a class="header" href="#density-mixing-schemes">Density Mixing Schemes</a></h2>
 <p>With the fixed-point problem and its convergence difficulties established, we now derive the
 main mixing strategies used in practice. Each can be understood as a progressively more
-sophisticated approach to the same problem: find the fixed point \(\rho^* = F[\rho^*]\) given
+sophisticated approach to the same problem: find the fixed point \(\rho^* = \mathcal{M}[\rho^*]\) given
 a sequence of input–output pairs \((\rho_{\rm in}^{(n)}, \rho_{\rm out}^{(n)})\).</p>
 <h3 id="simple-linear-mixing"><a class="header" href="#simple-linear-mixing">Simple (Linear) Mixing</a></h3>
 <p>The simplest improvement over naive iteration is to mix the input and output densities:</p>
@@ -489,7 +489,7 @@ turns it off.</p>
 <h3 id="pulaydiis-mixing"><a class="header" href="#pulaydiis-mixing">Pulay/DIIS Mixing</a></h3>
 <p>Linear mixing, even with Kerker preconditioning, uses only information from the <em>current</em>
 iteration to construct the update. This is wasteful: by iteration \(n\), the SCF cycle has
-accumulated \(n\) input–output pairs, each containing information about the map \(F\) near the
+accumulated \(n\) input–output pairs, each containing information about the map \(\mathcal{M}\) near the
 fixed point. <strong>Pulay mixing</strong> (Pulay, 1980), also known as <strong>Direct Inversion in the Iterative
 Subspace (DIIS)</strong>, exploits this history by applying the same constrained residual-minimisation
 principle used for single-band orbitals in RMM-DIIS (Chapter 8) to the global charge-density
@@ -507,7 +507,7 @@ input density as:</p>
 </div>
 
 <p>with the constraint \(\sum_i c_i = 1\) (so that \(\bar{\rho}\) integrates to \(N\) electrons). If
-the map \(F\) is approximately linear near the fixed point, the residual of this trial density
+the map \(\mathcal{M}\) is approximately linear near the fixed point, the residual of this trial density
 is approximately:</p>
 <div>
 \begin{equation}
@@ -551,7 +551,7 @@ stationary is \(\mathcal{L} = \tfrac12\sum_{ij} c_i c_j B_{ij} - \mu\left(\sum_i
 \(\|\bar R\|^2 = \sum_{ij}c_iB_{ij}c_j = \mu\sum_i c_i = \mu\), so the multiplier is the predicted
 squared residual of the extrapolated density. This is a small system and trivially cheap to
 solve. The history length \(m\) is a trade-off. Too
-short a history carries too little information about \(F\). Too long a history keeps old
+short a history carries too little information about \(\mathcal{M}\). Too long a history keeps old
 residuals from far-off densities, where the linear model no longer holds, and residuals that are
 nearly linearly dependent, so that \(B_{ij}\) becomes ill-conditioned and the coefficients \(c_i\)
 grow large and erratic. Defaults differ widely between codes: Quantum ESPRESSO keeps \(8\) steps,
@@ -582,7 +582,7 @@ shows how the two combine.</p>
 <p>An alternative to DIIS is to build an approximate inverse Jacobian from the accumulated
 input–output history, then use it to compute a quasi-Newton update. This is <strong>Broyden mixing</strong>
 (Broyden, 1965; adapted for DFT by Vanderbilt and Louie, 1984, and Johnson, 1988).</p>
-<p>The Newton step for the fixed-point equation \(\rho - F[\rho] = 0\) would be:</p>
+<p>The Newton step for the fixed-point equation \(\rho - \mathcal{M}[\rho] = 0\) would be:</p>
 <div>
 \begin{equation}
     \rho^{(n+1)} = \rho^{(n)} + (1 - J)^{-1} R^{(n)} = \rho^{(n)} - \mathcal{G}\, R^{(n)},

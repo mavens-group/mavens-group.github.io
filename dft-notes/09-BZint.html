@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
+            window.path_to_searchindex_js = "searchindex-ff1680d9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -818,10 +818,9 @@ method for smearing</em> give the recommendations summarised in this chapter.</p
 <h2 id="outlook"><a class="header" href="#outlook">Outlook</a></h2>
 <p>Combining the inner iterative eigensolver (Chapter 8) with Monkhorst–Pack \(\mathbf{k}\)-point
 sampling and Fermi-surface smearing (this chapter) completes one full evaluation of the Kohn–Sham
-map \(\rho_{\rm in} \mapsto \rho_{\rm out} = F[\rho_{\rm in}]\) (here \(F\) denotes the map, not the
-free energy), with smoothly varying occupations and a variational free energy \(E - \sigma S\).</p>
+map \(\rho_{\rm in} \mapsto \rho_{\rm out} = \mathcal{M}[\rho_{\rm in}]\), with smoothly varying occupations and a variational free energy \(E - \sigma S\).</p>
 <p>With the map well defined at fixed nuclear coordinates, the remaining computational
-task is to drive the non-linear fixed-point equation \(F[\rho^*] = \rho^*\) to convergence
+task is to drive the non-linear fixed-point equation \(\mathcal{M}[\rho^*] = \rho^*\) to convergence
 without triggering long-wavelength charge-sloshing instabilities in metals. <strong>Chapter 10</strong> develops
 the density-mixing machinery—linear mixing, Kerker preconditioning, Pulay/DIIS, and Broyden
 updates—along with a unified SCF diagnostic toolkit and worked example tying together Chapters 8–10.</p>

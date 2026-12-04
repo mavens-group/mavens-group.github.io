@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
+            window.path_to_searchindex_js = "searchindex-ff1680d9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -246,9 +246,12 @@ approximation. Why is this approximation justified?</p>
 <p><strong>Answer Hint.</strong> The Hamiltonian has five terms: nuclear kinetic energy \(\hat{T}_n\), electronic
 kinetic energy \(\hat{T}_e\), electron–electron repulsion \(\hat{V}_{ee}\), nuclear–nuclear repulsion
 \(\hat{V}_{nn}\), and electron–nuclear attraction \(\hat{V}_{en}\). Under Born–Oppenheimer, \(\hat{T}_n\)
-is neglected and \(\hat{V}_{nn}\) becomes a constant. Justification: nuclei are \(\sim 10^3\)–\(10^5\)
-times heavier than electrons, so they move on a far slower timescale. Electrons adiabatically
-follow the nuclear configuration, decoupling the two equations.</p>
+is dropped and \(\hat{V}_{nn}\) becomes a constant; \(\hat V_{en}\) becomes a fixed external potential
+for the electrons. Justification: nuclei are \(1836\) (hydrogen) to about \(4\times10^5\) (uranium)
+times heavier than electrons, so they move much more slowly and the electrons follow them
+adiabatically. Vibrational quanta (\(0.01\)–\(0.5\) eV) are much smaller than electronic excitation
+energies (several eV), the ratio scaling as \((m_e/M)^{1/2}\). The approximation fails where
+electronic states come close together, at avoided crossings and conical intersections.</p>
 </div>
 
 <p><strong>Q1.2 [S]</strong> Why does the number of variables in \(\Psi(r_1, r_2, \ldots, r_N)\) scale as \(3N\)
@@ -294,11 +297,39 @@ the nucleus from the other, reducing the effective nuclear charge it feels.</p>
 <p>\[
 E(\alpha_{\rm opt}) = -\left(Z - \frac{5}{16}\right)^2 = -\left(\frac{27}{16}\right)^2 \approx -2.848 \text{ Ha} \approx -77.5 \text{ eV}.
 \]</p>
-<p><em>Comparison:</em> This is above the HF limit (\(-77.9\) eV) and experiment (\(-79.0\) eV), consistent
-with the variational principle — no approximation can go below the true ground state. The
-remaining \(\sim 1.1\) eV gap from experiment is <strong>electron correlation</strong>: the instantaneous
-\(r_{12}\)-dependence of the wavefunction, absent in any single-product ansatz. This is precisely
-the correlation energy \(E_c\) that DFT’s \(E_{\rm xc}\) must capture.</p>
+<p><em>Comparison:</em> This is above the HF limit (\(-77.87\) eV) and the exact energy (\(-79.01\) eV), as the
+variational principle requires. Of the \(1.52\) eV gap, \(0.38\) eV comes from the restricted shape of
+the orbital (a single exponential) and disappears in the Hartree–Fock limit. The remaining
+\(1.14\) eV is <strong>electron correlation</strong>: the dependence of the wavefunction on \(r_{12}\), which no
+product of orbitals can describe. It is part of what DFT’s \(E_{\rm xc}\) must capture.</p>
+</div>
+
+<p><strong>Q1.4 [M]</strong> Show that the Hartree energy \(E_{\rm H}[\rho]\) of the total density contains a spurious
+self-interaction of each electron, and that Hartree–Fock removes it exactly. Why, for the helium
+ground state, are the Hartree and Hartree–Fock equations identical? Why is the total energy not the
+sum of the orbital energies?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> With \(\rho = \sum_j|\phi_j|^2\), \(E_{\rm H}[\rho] = \tfrac12\sum_{i,j}J_{ij}\), which includes
+\(\tfrac12\sum_i J_{ii}\), the repulsion of each electron with itself (nonzero even for hydrogen). In
+\(E_{\rm HF} = \sum_i h_{ii} + \tfrac12\sum_{i,j}(J_{ij} - K_{ij})\) the diagonal terms cancel because
+\(K_{ii} = J_{ii}\). For He 1s\(^2\), with \(\hat J\) and \(\hat K\) built from the 1s orbital, the Fock equation reads
+\((\hat h_0 + 2\hat J - \hat K)\phi_{1s} = \epsilon\phi_{1s}\), and \(\hat K\phi_{1s} = \hat J\phi_{1s}\), so it becomes
+\((\hat h_0 + \hat J)\phi_{1s} = \epsilon\phi_{1s}\): the orbital feels the potential of the other electron
+alone, which is the Hartree equation. Summing the orbital equations
+counts each pair interaction twice: \(E = \sum_i\epsilon_i - \tfrac12\sum_{i\neq j}J_{ij}\) (Hartree), or
+\(E = 2\epsilon_{1s} - J_{1s1s}\) for He.</p>
+</div>
+
+<p><strong>Q1.5 [S]</strong> Thomas–Fermi theory gives \(E = -0.7687\,Z^{7/3}\) Ha for a neutral atom. Compare with the
+Hartree–Fock energies of He (\(-2.862\) Ha) and Ne (\(-128.55\) Ha). Why is the error so large, and
+what qualitative failures accompany it? What does the Kohn–Sham scheme do differently?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(-3.87\) Ha for He (35% too low) and \(-165.6\) Ha for Ne (29%, about \(1000\) eV).
+The local uniform-gas kinetic energy is accurate only for slowly varying densities, while atoms
+have cusps, shells and exponential tails. Consequences: no shell structure, a density tail
+\(\propto r^{-6}\), and no chemical binding (Teller’s theorem). Kohn–Sham computes the kinetic energy
+of non-interacting electrons exactly from orbitals and approximates only the much smaller
+exchange–correlation energy.</p>
 </div>
 
 <hr>
@@ -330,7 +361,7 @@ What role does \(v\)-representability play?</p>
 <p><strong>Answer Hint.</strong></p>
 <p><em>Statement:</em> The true ground-state density \(\rho_0\) minimises the total energy functional
 \(E[\rho] = F[\rho] + \int V_{\rm ext}\rho\, d\mathbf{r}\) among all \(v\)-representable densities.</p>
-<p><em>Proof:</em> By HK1, every trial density \(\tilde\rho \neq \rho_0\) maps to a unique \(\tilde\Psi \neq \Psi_0\). Since \(\Psi_0\) is the true ground state, the variational principle gives
+<p><em>Proof:</em> A \(v\)-representable trial density \(\tilde\rho \neq \rho_0\) is the ground-state density of some potential, with ground state \(\tilde\Psi = \Psi[\tilde\rho]\) (unique by HK1), and \(\tilde\Psi \neq \Psi_0\) because the densities differ. Since \(\Psi_0\) is the true ground state, the variational principle gives
 \(E_0 = \langle\Psi_0|\hat{H}|\Psi_0\rangle \leq \langle\tilde\Psi|\hat{H}|\tilde\Psi\rangle = E[\tilde\rho]\), with equality iff \(\tilde\rho = \rho_0\).</p>
 <p><em>\(v\)-representability:</em> The proof requires \(\tilde\rho\) to be the ground-state density of <em>some</em>
 external potential. Not all non-negative, \(N\)-normalised densities satisfy this condition — it is
@@ -340,11 +371,12 @@ constrained-search (Legendre-transform) formulation defines \(F[\rho]\) via</p>
 F[\rho] = \inf_{\Psi \to \rho} \langle\Psi|\hat{T}+\hat{V}_{ee}|\Psi\rangle,
 \]</p>
 <p>a minimisation over all antisymmetric \(\Psi\) yielding density \(\rho\). This is well-defined for any
-\(N\)-representable \(\rho\) (a much larger class), sidestepping the \(v\)-representability restriction
-entirely. The KS scheme then requires the weaker condition of <em>non-interacting \(v\)-representability</em>:
-the ground-state density of the interacting system must also be achievable as the ground-state
-density of some non-interacting system in a local potential. This is assumed throughout KS theory
-and is believed to hold for all physical ground-state densities, but remains unproven in general.</p>
+\(N\)-representable \(\rho\): every non-negative density with \(\int\rho = N\) and finite
+\(\int|\nabla\sqrt\rho|^2\) comes from some Slater determinant (Gilbert 1975, Harriman 1981), a set that
+is easy to describe, unlike the \(v\)-representable densities. The KS scheme needs in addition
+<em>non-interacting \(v\)-representability</em>: the interacting ground-state density must also be the
+ground-state density of some non-interacting system in a local potential. This is not guaranteed in
+general (some densities need ensembles of determinants), but it is assumed in practice.</p>
 </div>
 
 <p><strong>Q2.3 [S]</strong> What is the universal functional \(F[\rho]\)? Why is it called “universal,” and why
@@ -366,6 +398,34 @@ explicit form. The exchange-correlation functional \(E_{\rm xc}[\rho]\) must be 
 every practical calculation; LDA, GGA etc. introduce uncontrolled errors. (ii) The HK theorems
 apply only to the <em>ground state</em> at zero temperature. Excited states, finite temperature, and
 time-dependent processes require extensions (TDDFT, finite-temperature DFT).</p>
+</div>
+
+<p><strong>Q2.5 [S]</strong> Wilson’s argument. For the hydrogen-like ion with nuclear charge \(Z\), the ground-state
+density is \(\rho = (Z^3/\pi)e^{-2Zr}\). Show that \(d\ln\rho/dr\) at the nucleus gives \(Z\), that
+\(\int\rho\,d\mathbf{r}\) gives \(N\), and that the decay far away gives the ionisation energy. Why does this
+argument not prove the Hohenberg–Kohn theorem in general?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(d\ln\rho/dr = -2Z\) everywhere here, in particular at \(r = 0\) (Kato’s cusp condition,
+\(\partial\bar\rho/\partial r = -2Z\rho\) at a nucleus, holds for any atom or molecule). \(\int\rho = 1\). The
+decay \(e^{-2Zr} = e^{-2\sqrt{2I}\,r}\) with \(I = Z^2/2\), the ionisation energy; for any system the exact
+density decays as \(e^{-2\sqrt{2I}\,r}\). The argument needs the potential to be a sum of point-nucleus
+Coulomb terms, whose positions and charges are read from the cusps. Hohenberg and Kohn proved the
+result for any external potential, without cusps.</p>
+</div>
+
+<p><strong>Q2.6 [M]</strong> Two non-interacting electrons in a spin singlet have the density
+\(\rho(\mathbf{r}) = 2(\alpha/\pi)^{3/2}e^{-\alpha r^2}\). Find the potential and the orbital energy using
+\(v = \epsilon + \nabla^2\sqrt\rho/(2\sqrt\rho)\). Why is no such explicit formula available for
+interacting electrons?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(\sqrt\rho \propto e^{-\alpha r^2/2}\) and
+\(\nabla^2 e^{-\alpha r^2/2} = (\alpha^2 r^2 - 3\alpha)e^{-\alpha r^2/2}\), so
+\(v = \epsilon - \tfrac32\alpha + \tfrac12\alpha^2 r^2\). With \(v(0) = 0\) for a harmonic well,
+\(\epsilon = \tfrac32\alpha\): an isotropic oscillator with \(\omega = \alpha\) and both electrons in its
+ground state, \(\epsilon = \tfrac32\omega\). For interacting electrons the density does not determine a
+single orbital; the theorem guarantees that the potential is determined but gives no formula, and
+finding it requires solving the many-body problem repeatedly (or, for the Kohn–Sham potential,
+inverting the non-interacting problem numerically).</p>
 </div>
 
 <hr>
@@ -394,8 +454,9 @@ KS orbitals) yields the KS equations in their standard form:</p>
 \left[-\frac{1}{2}\nabla^2 + V_{\rm eff}(\mathbf{r})\right]\phi_i(\mathbf{r}) = \epsilon_i\,\phi_i(\mathbf{r}),
 \qquad V_{\rm eff} = V_{\rm ext} + V_{\rm H} + V_{\rm xc}.
 \]</p>
-<p>Note: \(V_{\rm eff}\) depends on \(\rho\) which depends on the \(\phi_i\) — the equations are
-nonlinear and must be solved self-consistently.</p>
+<p>Note: \(V_{\rm eff}\) depends on \(\rho\) which depends on the \(\phi_i\), so the equations must be
+solved self-consistently. With occupations \(f_i\), each term of the derivative carries a factor
+\(f_i\), which is divided out (or absorbed into the multipliers) for occupied orbitals.</p>
 </div>
 
 <p><strong>Q3.2 [S]</strong> The KS scheme introduces a fictitious non-interacting system. In what precise sense
@@ -416,9 +477,42 @@ quantity is converged, and why is iterative solution necessary?</p>
 <p><strong>Answer Hint.</strong> The SCF loop: (1) Start with an initial guess \(\rho^{(0)}\). (2) Construct
 \(V_{\rm eff}[\rho]\). (3) Solve the KS eigenvalue problem to get \(\{\phi_i, \epsilon_i\}\). (4)
 Compute the output density \(\rho^{\rm out} = \sum_i f_i |\phi_i|^2\). (5) Mix \(\rho^{\rm in}\) and
-\(\rho^{\rm out}\) to form the new input. Repeat until \(|\rho^{\rm out} - \rho^{\rm in}| \lt \epsilon_{\rm tol}\).
+\(\rho^{\rm out}\) to form the new input. Repeat until the change in energy between passes and
+\(\|\rho^{\rm out} - \rho^{\rm in}\|\) are below their tolerances.
 Iteration is necessary because \(V_{\rm eff}\) depends on \(\rho\), which in turn depends on the
 eigenstates of \(V_{\rm eff}\) — a nonlinear self-consistency condition.</p>
+</div>
+
+<p><strong>Q3.4 [M]</strong> A self-consistent LDA calculation for helium gives \(\epsilon_{1s} = -0.5703\) Ha,
+\(E_{\rm H} = 1.9959\) Ha, \(E_{\rm xc} = -0.9728\) Ha and \(\int V_{\rm xc}\rho\,d\mathbf{r} = -1.2747\) Ha. Find the
+total energy. Why is \(\int V_{\rm H}\rho\,d\mathbf{r} = 2E_{\rm H}\), while \(\int V_{\rm xc}\rho\,d\mathbf{r} \neq 2E_{\rm xc}\)?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(E = 2\epsilon_{1s} - E_{\rm H} - \int V_{\rm xc}\rho + E_{\rm xc} = -1.1406 - 1.9959 + 1.2747 - 0.9728 = -2.8346\) Ha
+(the chapter’s \(-2.8345\) comes from unrounded inputs). \(E_{\rm H}\) is quadratic in \(\rho\), so
+\(\int\rho\,\delta E_{\rm H}/\delta\rho = 2E_{\rm H}\) (Euler’s theorem for a homogeneous functional of degree 2).
+The LDA exchange energy is homogeneous of degree \(4/3\), so \(\int V_{\rm x}\rho = \tfrac43E_{\rm x}\), and
+correlation is not homogeneous at all; in general \(\int V_{\rm xc}\rho\) bears no fixed ratio to \(E_{\rm xc}\).</p>
+</div>
+
+<p><strong>Q3.5 [S]</strong> For one electron, what must the exact \(E_{\rm xc}\) and \(V_{\rm xc}\) be? For hydrogen,
+\(E_{\rm H} = 5/16\) Ha; the LSDA gives \(E_{\rm x} = -0.268\) and \(E_{\rm c} = -0.022\) Ha on the exact density.
+What is the self-interaction error?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> With no interaction, \(E_{\rm H} + E_{\rm xc} = 0\) and \(V_{\rm H} + V_{\rm xc} = 0\), so \(E_{\rm x} = -E_{\rm H}\)
+and \(E_{\rm c} = 0\), and the KS equation is the Schrödinger equation. LSDA:
+\(0.3125 - 0.268 - 0.022 = +0.022\) Ha \(\approx 0.6\) eV of residual self-interaction; the exchange part
+alone misses \(0.044\) Ha, partly offset by a correlation energy that should be zero.</p>
+</div>
+
+<p><strong>Q3.6 [S]</strong> The Hartree potential is linear in \(\rho\). Why, then, is the SCF map
+\(\rho_{\rm out} = \mathcal{M}[\rho_{\rm in}]\) non-linear, and why does the inner eigenvalue solver not need to
+be converged fully in early SCF iterations?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(\mathcal{M}\) contains the solution of an eigenvalue problem: the orbitals, and so
+\(\sum f_i|\phi_i|^2\), depend non-linearly on \(V_{\rm eff}\); \(V_{\rm xc}\) is also non-linear in \(\rho\)
+(\(\propto\rho^{1/3}\) for LDA exchange). Accurate eigenvectors of a potential that will change in the next
+pass are wasted work, so codes do a few solver iterations per band and tighten the threshold as the
+density converges (QE reduces <code>diago_thr_init</code> automatically; VASP limits RMM-DIIS to <code>NRMM</code> steps).</p>
 </div>
 
 <hr>
@@ -720,7 +814,7 @@ orbitals. By how much does it shift a fully occupied and an empty natural orbita
 gap does it open between them?</p>
 <div class="remark">
 <p><strong>Answer Hint.</strong> Differentiate \(\frac{U_{\rm eff}}{2}\mathrm{Tr}[\mathbf{n} - \mathbf{n}\mathbf{n}]\) with
-respect to \(n_{m’m}\): \(V_{mm’} = U_{\rm eff}\left(\tfrac12\delta_{mm’} - n_{mm’}\right)\). In the basis of
+respect to \(n_{m'm}\): \(V_{mm'} = U_{\rm eff}\left(\tfrac12\delta_{mm'} - n_{mm'}\right)\). In the basis of
 natural orbitals this is diagonal, \(V_\alpha = U_{\rm eff}(\tfrac12 - f_\alpha)\): \(-U_{\rm eff}/2\) for
 \(f_\alpha = 1\) and \(+U_{\rm eff}/2\) for \(f_\alpha = 0\). Occupied and empty states of the shell are
 pushed apart by \(U_{\rm eff}\). The full gap grows by less when another band, such as O \(2p\) in
@@ -731,29 +825,65 @@ NiO, forms one of its edges.</p>
 <h2 id="part-ii-numerical-implementation"><a class="header" href="#part-ii-numerical-implementation">Part II: Numerical Implementation</a></h2>
 <hr>
 <h3 id="chapter-8--eigenvalue-solvers"><a class="header" href="#chapter-8--eigenvalue-solvers">Chapter 8 — Eigenvalue Solvers</a></h3>
-<p><strong>Q8.1 [S]</strong> Why is the full diagonalisation of the KS Hamiltonian impractical for large
-systems? What is the computational scaling of full diagonalisation, and how do iterative methods
-improve on this?</p>
+<p><strong>Q8.1 [S]</strong> Estimate the number of plane waves for a \(100\)-atom silicon cell
+(\(20\) Å\(^3\) per atom) at a cutoff of \(400\) eV. How much memory would the full Hamiltonian
+matrix need, and how much the occupied orbitals? Why do plane-wave codes never build the matrix?</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> The KS Hamiltonian has dimension \(N_{\rm PW} \times N_{\rm PW}\), where
-\(N_{\rm PW}\) grows with the system size and \(E_{\rm cut}\). Full diagonalisation (e.g., LAPACK)
-scales as \(\mathcal{O}(N_{\rm PW}^3)\), which becomes prohibitive for \(N_{\rm PW} \sim 10^5\)–\(10^6\).
-Iterative methods (Davidson, RMM-DIIS) exploit the fact that only the \(N_{\rm occ} \ll N_{\rm PW}\)
-lowest eigenpairs are needed. They build a small Krylov/Rayleigh–Ritz subspace, diagonalise
-within it, and refine — achieving \(\mathcal{O}(N_{\rm PW} \times N_{\rm occ})\) per iteration.</p>
+<p><strong>Answer Hint.</strong> \(N_{\rm PW} \approx \Omega k_c^3/(6\pi^2)\) with \(k_c = \sqrt{400/3.81}\) Å\(^{-1}\)
+\(= 10.2\) Å\(^{-1}\), so about \(18\) plane waves per Å\(^3\) and \(N_{\rm PW} \approx 36\,000\) for
+\(\Omega = 2000\) Å\(^3\). The complex matrix needs \(N_{\rm PW}^2 \times 16\) bytes \(\approx 21\) GB and
+\(\sim N_{\rm PW}^3 \approx 5\times10^{13}\) operations to diagonalise, at every \(\mathbf{k}\)-point and SCF
+step. The \(200\) occupied bands need \(200 \times 36\,000 \times 16\) bytes \(\approx 115\) MB. Iterative
+solvers need only \(\hat h|\phi\rangle\): kinetic energy diagonal in \(\mathbf{G}\), local potential
+diagonal in \(\mathbf{r}\), joined by FFTs at \(\mathcal{O}(N_{\rm PW}\log N_{\rm PW})\) per band; the rest is
+\(\mathcal{O}(N_{\rm bands}^2 N_{\rm PW})\) linear algebra. And while the potential is not yet
+self-consistent, exact eigenvectors would be wasted.</p>
 </div>
 
-<p><strong>Q8.2 [M]</strong> Describe the Davidson diagonalisation algorithm. What is the subspace expansion
-step, and how does it avoid recomputing the full Hamiltonian?</p>
+<p><strong>Q8.2 [M]</strong> Derive the Davidson correction vector from the first-order equation for the error of
+a Ritz vector. Why would solving that equation exactly be useless? Why must the residual be
+preconditioned in a plane-wave basis, and what happens to the cost without it as the cutoff is
+raised? Does Davidson converge quadratically?</p>
 <div class="remark">
-<p><strong>Answer Hint.</strong> Starting from a trial subspace \(\{|\psi_i\rangle\}\): (1) Compute the Rayleigh
-quotient \(\epsilon_i = \langle\psi_i|\hat{H}|\psi_i\rangle/\langle\psi_i|\psi_i\rangle\) — only
-matrix-vector products \(\hat{H}|\psi_i\rangle\) are needed, not matrix elements. In a plane-wave
-code this is done via FFT in \(\mathcal{O}(N_{\rm PW}\log N_{\rm PW})\). (2) Compute residuals
-\(|r_i\rangle = (\hat{H} - \epsilon_i)|\psi_i\rangle\). (3) Apply a <strong>preconditioner</strong>
-\(\hat{D}^{-1}\) (diagonal in \(\mathbf{G}\)-space: \(D_{\mathbf{G}} = \lvert\mathbf{k}+\mathbf{G}\rvert^2/2 + \epsilon_0\)) to obtain search directions that are steepest-descent steps in kinetic-energy-weighted
-distance. (4) Orthogonalise and add to the subspace; diagonalise the small projected Hamiltonian;
-iterate. Convergence is quadratic near the solution.</p>
+<p><strong>Answer Hint.</strong> For a Ritz pair \((\theta, \tilde\phi)\) with residual \(r = (\hat h - \theta)\tilde\phi\), the
+correction \(\delta\) satisfies \((\hat h - \theta)\delta \approx -r\). The exact solution is
+\(\delta = -\tilde\phi\), already in the subspace. Replacing \(\hat h\) by its (kinetic) diagonal gives
+\(t(\mathbf{G}) = r(\mathbf{G})/(\tfrac12|\mathbf{k}+\mathbf{G}|^2 + \bar V - \theta)\), regularised where the
+denominator is small; Jacobi–Davidson instead solves the equation orthogonal to \(\tilde\phi\).
+Error components at large \(|\mathbf{G}|\) appear in \(r\) multiplied by kinetic energies up to
+\(E_{\rm cut}\), so an unpreconditioned residual is dominated by them, and the iteration count grows
+with the cutoff (in the silicon model of the chapter, from \(66\) to \(231\) applications of
+\(\hat h\) per band between \(7\) and \(28\) Ry, against a constant \(24\) with preconditioning).
+Convergence is linear, not quadratic: the residual falls by a roughly constant factor per
+iteration.</p>
+</div>
+
+<p><strong>Q8.3 [M]</strong> In RMM-DIIS, derive the linear system for the coefficients \(c_k\) that minimise
+\(\|\sum_k c_k r^{(k)}\|^2\) under \(\sum_k c_k = 1\). Why is the first step written
+\(\phi^{(1)} = \phi^{(0)} - \lambda \hat K r^{(0)}\) with \(\lambda &gt; 0\)? Why does RMM-DIIS need an
+orthonormalisation and subspace rotation after its per-band iterations, and what does VASP do to
+protect it at the start of a calculation?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> With \(B_{jk} = \langle r^{(j)}|r^{(k)}\rangle\), make
+\(\mathbf{c}^\dagger\mathbf{B}\mathbf{c} - \mu(\sum_k c_k - 1)\) stationary: \(\mathbf{B}\mathbf{c} = (\mu/2)\mathbf{1}\) and
+\(\mathbf{1}^T\mathbf{c} = 1\), a bordered system of dimension one more than the history. The residual is
+half the gradient of the Rayleigh quotient and \(\hat K\) is positive, so a descent step goes against
+\(\hat K r\). The residual norm vanishes at every eigenvector, so each band is drawn to the nearest
+one, and nothing in the per-band iteration keeps bands apart; without orthonormalisation, bands
+collapse onto the same state. VASP starts with non-self-consistent steps (<code>NELMDL</code>, \(-12\) for a
+random start with <code>ALGO = VeryFast</code>) or with Davidson (<code>ALGO = Fast</code>).</p>
+</div>
+
+<p><strong>Q8.4 [S]</strong> A VASP run on \(128\) cores has \(16\) irreducible \(\mathbf{k}\)-points and \(480\) bands. With
+<code>KPAR = 4</code> and <code>NCORE = 8</code>, how many processes work on each \(\mathbf{k}\)-point, how many band groups
+are there, and how many bands does each hold? Which level of parallelism communicates least, and
+what limits it?</p>
+<div class="remark">
+<p><strong>Answer Hint.</strong> \(128/4 = 32\) processes per \(\mathbf{k}\)-group, each handling \(4\) of the
+\(\mathbf{k}\)-points in turn; <code>NPAR</code> \(= 32/8 = 4\) band groups of \(120\) bands, each band’s FFTs shared
+by \(8\) processes. \(\mathbf{k}\)-point parallelism communicates least, since \(\mathbf{k}\)-points interact only
+through the density, but it is limited by the number of irreducible \(\mathbf{k}\)-points and by memory,
+because every \(\mathbf{k}\)-group holds a full copy of the data.</p>
 </div>
 
 <hr>

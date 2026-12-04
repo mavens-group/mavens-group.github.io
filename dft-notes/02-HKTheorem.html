@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
+            window.path_to_searchindex_js = "searchindex-ff1680d9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -219,221 +219,274 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="hohenberg-kohn-hk-theorems"><a class="header" href="#hohenberg-kohn-hk-theorems">Hohenberg-Kohn (HK) Theorems</a></h1>
-<p>The Hohenberg–Kohn (HK) theorems, proposed in 1964 by Pierre Hohenberg and Walter Kohn, are the
-fundamental theoretical pillars of Density Functional Theory (DFT). They establish that the
-ground-state properties of a many-electron system are <strong>uniquely determined by its electron
-density</strong>, i.e. \(\rho(r)\), rather than by the complex many-body wavefunction \(\Psi\).</p>
-<p>This is a remarkable result: it implies that a function of three spatial variables \(\rho(r)\) —
-rather than a wavefunction in \(3N\) dimensions — contains all the information needed to determine
-the ground state of an \(N\)-electron system. The HK theorems provide the rigorous justification
-for replacing the many-body Schrödinger equation with a variational problem over electron
-densities, forming the conceptual basis for all practical implementations of DFT.</p>
-<h3 id="assumptions"><a class="header" href="#assumptions">Assumptions</a></h3>
-<p>We consider a system of \(N\) interacting electrons subject to an external scalar potential
-\(V_{\rm ext}(r)\), at zero temperature, in its ground state, with no time-dependent fields. The
-many-body Hamiltonian is:</p>
-<p>\[
-\begin{align}
-\hat{H} =&amp; \hat{T}+\hat{V}_{ee}+\hat{V}_{ext}\\
-\hat{H}\Psi =&amp; E\Psi
-\end{align}
-\]</p>
-<p>where</p>
-<ul>
-<li>\(\hat{T}\) is the kinetic energy operator of the electrons,</li>
-<li>\(\hat{V}_{ee}\) is the Coulomb electron–electron repulsion operator,</li>
-<li>\(\hat{V}_{ext} = \sum_{i=1}^N V_{\rm ext}(r_i) \) is the external potential due to the nuclei or
-any applied field — it is the same for all systems considered in the proofs below.</li>
-</ul>
-<p>The <strong>electron density</strong> \(\rho(\mathbf{r})\) is the <strong>number density</strong> of electrons at
-position \(\mathbf{r}\) — not the probability density \(|\Psi|^2\) itself, but the marginal
-single-particle density obtained by integrating out the coordinates of all other electrons and
-multiplying by \(N\) to account for the fact that any of the \(N\) indistinguishable electrons
-can be found at \(\mathbf{r}\):</p>
-<div>
-\begin{equation}
-\rho(\mathbf{r}) = N\int |\Psi(\mathbf{r},\mathbf{r}_2,\ldots,\mathbf{r}_N)|^2\,d\mathbf{r}_2\,d\mathbf{r}_3\cdots d\mathbf{r}_N.
-\label{eq:charge-wf}
-\end{equation}
-</div>
-
-<p>By construction \(\int \rho(\mathbf{r})\,d\mathbf{r} = N\): the density integrates to the total
-number of electrons, not unity. \(\rho(\mathbf{r})\) is the central variable of DFT.</p>
-<h3 id="the-first-hohenbergkohn-theorem"><a class="header" href="#the-first-hohenbergkohn-theorem">The First Hohenberg–Kohn Theorem</a></h3>
-<div class="theorem">
-<p>For any system of interacting particles in an external potential \(V_{\rm ext}(r)\),
-the external potential is uniquely determined — up to a constant — by the ground-state electron
-density \(\rho_0(r)\).</p>
-</div>
-
-<p>Because \(V_{\rm ext}(r)\) uniquely determines \(\hat{H}\) (and hence all eigenstates and
-eigenvalues), the ground-state density \(\rho_0(r)\) alone determines everything about the system.
-The wavefunction \(\Psi_0\) is therefore a functional of \(\rho_0\), written \(\Psi_0 = \Psi[\rho_0]\).</p>
+                        <h1 id="hohenbergkohn-theorems"><a class="header" href="#hohenbergkohn-theorems">Hohenberg–Kohn Theorems</a></h1>
+<p>Look at the electron density of a molecule and you can read off its Hamiltonian. The density has
+a sharp cusp at every nucleus, so the cusps give the positions of the nuclei. The slope of the
+density at each cusp is fixed by the charge of that nucleus, so the slopes give the charges.
+Integrating the density gives the number of electrons. With positions, charges and the number of
+electrons known, the Hamiltonian is known, and with it the wavefunction and every property of the
+ground state. This argument, attributed to E. Bright Wilson, shows that for molecules the density
+contains everything. Figure 2.1 checks it on the helium atom.</p>
+<p>Hohenberg and Kohn (1964) proved the same thing for <em>any</em> external potential, not only the
+Coulomb potential of point nuclei: the ground-state density determines the potential, and so
+everything else. They also showed that the ground-state density minimises an energy functional.
+These two theorems turn the search for a wavefunction of \(3N\) variables into a search for a
+function of three, and they are the foundation of density functional theory. This chapter states
+and proves them, shows how the density determines the potential explicitly in the simplest case,
+and discusses which densities the theory applies to, a question that the constrained-search
+formulation of Levy and Lieb settles.</p>
 <figure>
-<img src="images/hk_mapping.svg" alt="Schematic diagram of the Hohenberg-Kohn bijection connecting external potential, many-body ground state, and electron density" style="width:100%; max-width:640px; height:auto; display:block; margin:1.5em auto;" />
+<img src="images/he_cusp.svg" alt="Logarithm of the Hartree-Fock density of helium against distance from the nucleus: the slope at the nucleus is -4, which is -2Z, and the slope far away is -2.71, which is fixed by the orbital energy" style="width:100%; max-width:620px; height:auto; display:block; margin:1.5em auto;" />
 <figcaption style="text-align:center; font-size:0.9em; color:#555;">
-<p><strong>Figure 2.1.</strong> The Hohenberg–Kohn bijection. The Schrödinger equation maps \(V_{\rm ext}(\mathbf{r}) \mapsto |\Psi_0\rangle\), and contraction maps \(|\Psi_0\rangle \mapsto \rho_0(\mathbf{r})\). The First HK Theorem proves that the inverse arrow exists uniquely (up to an additive constant in \(V_{\rm ext}\)), making every ground-state observable a functional of the 3D density \(\rho_0(\mathbf{r})\).</p>
+<p><strong>Figure 2.1.</strong> The density of the helium atom carries its Hamiltonian. At the nucleus,
+\(\ln\rho\) falls with slope \(-2Z = -4\) (Kato’s cusp condition), which gives the nuclear charge; its
+integral gives the number of electrons; far away it falls with slope
+\(-2\sqrt{2|\epsilon_{1s}|}\), set by the energy of the outermost electron. The density is the
+Hartree–Fock density of Chapter 1, computed on a radial grid; the slope at the nucleus comes out as
+\(-4.00\). Computed with
+<a href="https://github.com/mavens-group/mavens-group.github.io/blob/main/Docs/DFT/scripts/intro_figures.py"><code>intro_figures.py</code></a>.</p>
 </figcaption>
 </figure>
-<h4 id="proof-by-contradiction"><a class="header" href="#proof-by-contradiction">Proof (by contradiction)</a></h4>
-<div class="proof" data-title="by contradiction">
-<p>Assume a non-degenerate ground state, and assume the contrary: suppose there exist two <strong>different</strong> external potentials
-\(V_{\rm ext}(\mathbf{r})\) and \(V'_{\rm ext}(\mathbf{r})\), differing by more than a constant,</p>
+<h2 id="the-setting"><a class="header" href="#the-setting">The Setting</a></h2>
+<p>We consider \(N\) interacting electrons in their ground state, at zero temperature, in a static
+external potential \(V_{\rm ext}(\mathbf{r})\). In atomic units the Hamiltonian is</p>
 <div>
 \begin{equation}
-V_{\rm ext}(\mathbf{r}) \neq V'_{\rm ext}(\mathbf{r}) + \text{const.},
+    \hat{H} = \hat{T} + \hat{V}_{ee} + \hat{V}_{\rm ext}, \qquad
+    \hat T = -\frac12\sum_{i=1}^N\nabla_i^2, \quad
+    \hat V_{ee} = \frac12\sum_{i\neq j}\frac{1}{|\mathbf{r}_i - \mathbf{r}_j|}, \quad
+    \hat V_{\rm ext} = \sum_{i=1}^N V_{\rm ext}(\mathbf{r}_i).
+    \label{eq:H-hk}
 \end{equation}
 </div>
 
-<p>that nevertheless yield the <strong>same</strong> ground-state density: \(\rho(\mathbf{r})=\rho'(\mathbf{r}) \equiv \rho_0(\mathbf{r})\).</p>
-<p>Let the two Hamiltonians and their ground states be:</p>
-<p>\[
-\begin{aligned}
-\hat{H}  &amp; = \hat{T} + \hat{V}_{\rm ee} + \hat{V}_{\rm ext},  &amp; \hat{H}|\Psi\rangle = E_0|\Psi\rangle,   \\
-\hat{H}' &amp; = \hat{T} + \hat{V}_{\rm ee} + \hat{V}'_{\rm ext}, &amp; \hat{H}'|\Psi'\rangle = E'_0|\Psi'\rangle.
-\end{aligned}
-\]</p>
-<p>Since \(V_{\rm ext}\) and \(V'_{\rm ext}\) differ by more than a constant, the Schrödinger equations imply \(|\Psi'\rangle \neq |\Psi\rangle\) (they cannot even differ by a constant phase alone, since subtracting the two equations would yield \((V_{\rm ext} - V'_{\rm ext})\Psi = (E_0 - E'_0)\Psi\)). We apply the <strong>Rayleigh–Ritz variational principle</strong> (Section 1.3), which states that for a non-degenerate ground state, any trial state
-\(|\tilde{\Psi}\rangle \neq |\Psi_0\rangle\) strictly exceeds the ground-state energy:
-\(\langle\tilde{\Psi}|\hat{H}|\tilde{\Psi}\rangle &gt; E_0\).</p>
-<p>Using \(\Psi'\) as a trial state for \(\hat{H}\):</p>
-<div>
-\begin{align}
-    E_0 \lt&amp; \langle \Psi' | \hat{H} | \Psi' \rangle
-       = \langle \Psi' | \hat{H}' | \Psi' \rangle + \langle \Psi' | \hat{H} - \hat{H}' | \Psi' \rangle \notag\\
-    =&amp; \; E'_0 + \int \left[ V_{\rm ext}(\mathbf{r}) - V'_{\rm ext}(\mathbf{r}) \right] \rho_0(\mathbf{r}) \, d\mathbf{r}. \label{eq:ineq1}
-\end{align}
-</div>
-
-<p>Symmetrically, using \(\Psi\) as a trial state for \(\hat{H}'\):</p>
+<p>The first two terms are <strong>the same for every system</strong> of \(N\) electrons: atoms, molecules and
+solids differ only in \(V_{\rm ext}\), the potential of their nuclei and of any applied field. Once
+\(V_{\rm ext}\) and \(N\) are given, the Hamiltonian, and with it the ground state, is fixed.</p>
+<p>The <strong>electron density</strong> is the number of electrons per unit volume at \(\mathbf{r}\). It is obtained
+from the wavefunction by integrating out all coordinates but one, and summing over spins
+\(s_i\); the factor \(N\) counts the electrons that could be at \(\mathbf{r}\):</p>
 <div>
 \begin{equation}
-	E'_0 \lt \langle \Psi | \hat{H}' | \Psi \rangle
-    = E_0 + \int \left[ V'_{\rm ext}(\mathbf{r}) - V_{\rm ext}(\mathbf{r}) \right] \rho_0(\mathbf{r}) \, d\mathbf{r}. \label{eq:ineq2}
+    \rho(\mathbf{r}) = N\sum_{s_1,\ldots,s_N}\int |\Psi(\mathbf{r}s_1,\mathbf{r}_2 s_2,\ldots,\mathbf{r}_N s_N)|^2\,d\mathbf{r}_2\cdots d\mathbf{r}_N ,
+    \qquad \int\rho(\mathbf{r})\,d\mathbf{r} = N .
+    \label{eq:charge-wf}
 \end{equation}
 </div>
 
-<p>Adding the two strict inequalities \eqref{eq:ineq1} and \eqref{eq:ineq2}:</p>
-<p>\[
-\begin{align}
-E_0 + E'_0 &amp; \lt E'_0 + E_0 + \int \underbrace{\left[ V_{\rm ext} - V'_{\rm ext} + V'_{\rm ext} - V_{\rm ext} \right]}_{=\,0} \rho_0(\mathbf{r}) \, d\mathbf{r}, \\
-E_0 + E'_0 &amp; \lt E_0 + E'_0.
-\end{align}
-\]</p>
-<p>This is a <strong>contradiction</strong>. Our assumption must therefore be false: no two different external
-potentials (differing by more than a constant) can share the same ground-state density. The map
-\(\rho_0(r) \mapsto V_{\rm ext}(r)\) is therefore one-to-one (up to a constant). \(\blacksquare\)</p>
-</div>
-
-<h4 id="consequence-the-universal-energy-functional"><a class="header" href="#consequence-the-universal-energy-functional">Consequence: the universal energy functional</a></h4>
-<div class="lemma">
-<p>Since \(\rho_0 \to V_{\rm ext} \to \hat{H} \to \Psi_0\), the ground-state energy can be written as
-a functional of the density:</p>
-<p>\[
-\begin{align*}
-E[\rho] =&amp; F[\rho]+\int V_{\rm ext}(r)\rho(r)\,dr\\
-F[\rho] =&amp; \langle\Psi[\rho]|\, \hat{T}+\hat{V}_{ee}\,| \Psi[\rho]\rangle
-\end{align*}
-\]</p>
-<p>The quantity \(F[\rho]\) is called the <strong>universal functional</strong> of the density. It is “universal”
-because it depends only on the electron density — not on the specific external potential —
-making it, in principle, applicable to any system of interacting electrons.</p>
-</div>
-
-<hr>
-<h3 id="the-second-hohenbergkohn-theorem"><a class="header" href="#the-second-hohenbergkohn-theorem">The Second Hohenberg–Kohn Theorem</a></h3>
+<p>The external potential couples to the electrons only through the density:
+\(\langle\Psi|\hat V_{\rm ext}|\Psi\rangle = \int V_{\rm ext}(\mathbf{r})\rho(\mathbf{r})\,d\mathbf{r}\). This simple identity drives
+both theorems.</p>
+<h2 id="the-first-hohenbergkohn-theorem"><a class="header" href="#the-first-hohenbergkohn-theorem">The First Hohenberg–Kohn Theorem</a></h2>
 <div class="theorem">
-<p>The true ground-state density \(\rho_0(\mathbf{r})\) minimises the total energy functional
-\(E[\rho]\).</p>
+<p>The ground-state density \(\rho_0(\mathbf{r})\) of a system of interacting electrons determines the
+external potential \(V_{\rm ext}(\mathbf{r})\) uniquely, up to an additive constant.</p>
 </div>
 
-<p>That is, for any trial density \(\tilde{\rho}(\mathbf{r})\) satisfying</p>
+<p>Since \(V_{\rm ext}\) fixes \(\hat H\), the density determines the Hamiltonian, and through it the
+ground-state wavefunction, \(\Psi_0 = \Psi[\rho_0]\), and every ground-state property. The map from
+potentials to densities can be inverted (Figure 2.2).</p>
+<figure>
+<img src="images/hk_mapping.svg" alt="Schematic of the Hohenberg-Kohn map: external potential to ground state by the Schroedinger equation, ground state to density by integrating out N-1 electrons, and the inverse map from density back to potential" style="width:100%; max-width:640px; height:auto; display:block; margin:1.5em auto;" />
+<figcaption style="text-align:center; font-size:0.9em; color:#555;">
+<p><strong>Figure 2.2.</strong> The Hohenberg–Kohn map. The Schrödinger equation takes \(V_{\rm ext}\) to the
+ground state \(\Psi_0\), and integrating out \(N - 1\) electrons takes \(\Psi_0\) to \(\rho_0\). The first
+theorem shows that the composite map can be inverted, up to an additive constant in
+\(V_{\rm ext}\), so every ground-state observable is a functional of \(\rho_0\).</p>
+</figcaption>
+</figure>
+<div class="proof" data-title="by contradiction, non-degenerate ground state">
+<p>Suppose two potentials \(V_{\rm ext}\) and \(V_{\rm ext}'\), which differ by more than a constant, have
+ground states \(\Psi\) and \(\Psi'\) with energies \(E_0\) and \(E_0'\) and the <em>same</em> density \(\rho_0\).</p>
+<p>First, \(\Psi' \neq \Psi\) (beyond a phase). If they were equal, subtracting the two Schrödinger
+equations would give \(\sum_i[V_{\rm ext}(\mathbf{r}_i) - V_{\rm ext}'(\mathbf{r}_i)]\Psi = (E_0 - E_0')\Psi\), so the
+potentials would differ by a constant wherever \(\Psi \neq 0\). For the potentials met in practice a
+ground state vanishes only on a set of measure zero, so they would differ by a constant everywhere,
+contrary to the assumption.</p>
+<p>Since the ground state of \(\hat H\) is non-degenerate, any other state has a strictly higher energy.
+Using \(\Psi'\) as a trial state for \(\hat H\),</p>
 <div>
 \begin{equation}
-    \tilde{\rho}(\mathbf{r}) \geq 0, \quad \int \tilde{\rho}(\mathbf{r}) \, d\mathbf{r} = N,
+    E_0 \lt \langle \Psi' | \hat{H} | \Psi' \rangle
+       = \langle \Psi' | \hat{H}' | \Psi' \rangle + \langle \Psi' | \hat{V}_{\rm ext} - \hat{V}'_{\rm ext} | \Psi' \rangle
+       = E'_0 + \int \left[ V_{\rm ext} - V'_{\rm ext} \right] \rho_0 \, d\mathbf{r}.
+    \label{eq:ineq1}
 \end{equation}
 </div>
 
-<p><em>we have</em></p>
+<p>The last step uses the fact that \(\hat V_{\rm ext}\) enters only through the density, which is the same
+for both states. Exchanging the roles of the two systems,</p>
 <div>
 \begin{equation}
-    E_0 \leq E[\tilde{\rho}],
+    E'_0 \lt E_0 + \int \left[ V'_{\rm ext} - V_{\rm ext} \right] \rho_0 \, d\mathbf{r}.
+    \label{eq:ineq2}
 \end{equation}
 </div>
 
-<p><em>with equality if and only if \(\tilde{\rho}(\mathbf{r}) = \rho_0(\mathbf{r})\).</em></p>
-<p>The functional is:</p>
+<p>Adding equations \eqref{eq:ineq1} and \eqref{eq:ineq2}, the integrals cancel and
+\(E_0 + E_0' &lt; E_0 + E_0'\), a contradiction. Hence two potentials that differ by more than a
+constant cannot have the same ground-state density. \(\blacksquare\)</p>
+</div>
+
+<p><strong>The universal functional.</strong> Because \(\rho_0\) determines \(\Psi_0\), the energy can be written as a
+functional of the density,</p>
 <div>
 \begin{equation}
-    E[\rho] = F[\rho] + \int V_{\rm ext}(\mathbf{r}) \rho(\mathbf{r}) \, d\mathbf{r},
+    E[\rho] = F[\rho] + \int V_{\rm ext}(\mathbf{r})\rho(\mathbf{r})\,d\mathbf{r}, \qquad
+    F[\rho] = \langle\Psi[\rho]|\hat{T} + \hat{V}_{ee}|\Psi[\rho]\rangle .
+    \label{eq:F-HK}
 \end{equation}
 </div>
 
-<p>where \(F[\rho]\) is the universal functional defined above.</p>
-<h4 id="proof-of-the-2nd-hk-theorem"><a class="header" href="#proof-of-the-2nd-hk-theorem">Proof of the 2nd HK Theorem</a></h4>
+<p>\(F[\rho]\), the <strong>universal functional</strong>, contains the kinetic energy and the electron–electron
+interaction. It does not involve \(V_{\rm ext}\): it is the same functional for a hydrogen molecule
+and for a crystal of iron. As defined here it exists only for densities that are the ground-state
+density of <em>some</em> potential, the <strong>\(v\)-representable</strong> densities; we return to this restriction
+below.</p>
+<h3 id="worked-example-inverting-a-one-orbital-density"><a class="header" href="#worked-example-inverting-a-one-orbital-density">Worked Example: Inverting a One-Orbital Density</a></h3>
+<p>For interacting electrons the theorem guarantees that the potential is determined, but it does not
+say how to find it. When the density comes from a single orbital the inversion is explicit. This
+covers one electron, or two electrons with opposite spins in the same orbital and no interaction
+between them.</p>
+<p>A nodeless ground-state orbital can be taken real and positive, so \(\phi = \sqrt{\rho/n}\), where
+\(n = 1\) or \(2\) is the occupation. The Schrödinger equation
+\(-\tfrac12\nabla^2\phi + v\phi = \epsilon\phi\) can then be solved for the potential:</p>
+<div>
+\begin{equation}
+    v(\mathbf{r}) = \epsilon + \frac{\nabla^2\sqrt{\rho(\mathbf{r})}}{2\sqrt{\rho(\mathbf{r})}} .
+    \label{eq:inversion}
+\end{equation}
+</div>
+
+<p>The density fixes the potential up to the constant \(\epsilon\), exactly as the theorem says, and the
+constant is fixed by requiring \(v \to 0\) far away.</p>
+<p><em>Hydrogen.</em> With \(\rho = e^{-2r}/\pi\), \(\sqrt\rho \propto e^{-r}\), and the radial Laplacian gives
+\(\nabla^2 e^{-r} = (1 - 2/r)\,e^{-r}\). Hence \(v(r) = \epsilon + \tfrac12 - 1/r\). Requiring
+\(v \to 0\) gives \(\epsilon = -\tfrac12\) and \(v = -1/r\): the density alone has given back both the
+Coulomb potential of the proton and the ground-state energy.</p>
+<p>Equation \eqref{eq:inversion} is not restricted to the true external potential. Applied to the
+density of an <em>interacting</em> two-electron system, it gives the potential in which two
+<em>non-interacting</em> electrons have that same density. That potential is the Kohn–Sham potential of
+Chapter 3, where this construction is carried out for helium.</p>
+<h2 id="the-second-hohenbergkohn-theorem"><a class="header" href="#the-second-hohenbergkohn-theorem">The Second Hohenberg–Kohn Theorem</a></h2>
+<div class="theorem">
+<p>For a given \(V_{\rm ext}\), the ground-state density \(\rho_0\) minimises \(E[\rho]\) of
+equation \eqref{eq:F-HK} over all \(v\)-representable densities with \(\int\rho\,d\mathbf{r} = N\), and the
+minimum is the ground-state energy \(E_0\).</p>
+</div>
+
 <div class="proof">
-<p>By the First HK Theorem, every <em>v</em>-representable density \(\tilde{\rho}\) uniquely determines an external potential \(\tilde{V}_{\rm ext}\) (up to a constant), and hence a Hamiltonian \(\tilde{H}\) and a ground-state wavefunction \(\tilde{\Psi}\). The ground-state energy functional is therefore well-defined:</p>
+<p>Let \(\tilde\rho \neq \rho_0\) be \(v\)-representable, the ground-state density of some potential, with
+ground state \(\tilde\Psi = \Psi[\tilde\rho]\). Because the densities differ, \(\tilde\Psi\) is a different
+state from the ground state \(\Psi_0\) of our system. By the variational principle,</p>
 <p>\[
-E[\tilde{\rho}] = \langle \tilde{\Psi}[\tilde{\rho}] | \hat{T} + \hat{V}_{ee} + \hat{V}_{\rm ext} | \tilde{\Psi}[\tilde{\rho}] \rangle = F[\tilde{\rho}] + \int V_{\rm ext}(\mathbf{r})\tilde{\rho}(\mathbf{r}) d\mathbf{r}
+E_0 = \langle\Psi_0|\hat H|\Psi_0\rangle &lt; \langle\tilde\Psi|\hat H|\tilde\Psi\rangle
+= F[\tilde\rho] + \int V_{\rm ext}\,\tilde\rho\,d\mathbf{r} = E[\tilde\rho],
 \]</p>
-<p>Now consider the true ground state \(|\Psi_0\rangle\) with density \(\rho_0\) and energy \(E_0\). For any trial density \(\tilde{\rho} \neq \rho_0\), the associated wavefunction \(\tilde{\Psi}\) is <em>different</em> from \(\Psi_0\) (again by the First HK Theorem). Since \(\Psi_0\) is the true ground state of \(\hat{H}\), the <strong>Rayleigh–Ritz variational principle</strong> (Section 1.3) gives:</p>
-<p>\[
-E_0 = \langle \Psi_0 | \hat{H} | \Psi_0 \rangle \leq \langle \tilde{\Psi} | \hat{H} | \tilde{\Psi} \rangle.
-\]</p>
-<p>The right-hand side is precisely \(E[\tilde{\rho}]\) as defined above (using \(\hat{V}_{\rm ext}\) of the <em>original</em> system). Therefore:</p>
-<p>\[
-E_0 \leq E[\tilde{\rho}], \quad \forall\, \tilde{\rho} \neq \rho_0,
-\]</p>
-<p>with equality if and only if \(\tilde{\Psi} = \Psi_0\), i.e. \(\tilde{\rho} = \rho_0\). \(\blacksquare\)</p>
+<p>where \(\hat H\) is the Hamiltonian of <em>our</em> system, so \(\tilde\Psi\) enters only as a trial state. For
+\(\tilde\rho = \rho_0\), \(E[\rho_0] = E_0\). \(\blacksquare\)</p>
 </div>
 
-<p>The key logical chain is:</p>
-<ol>
-<li>The First HK Theorem guarantees the map \(\tilde{\rho} \mapsto \tilde{\Psi}\) is one-to-one, so \(\tilde{\rho} \neq \rho_0 \Rightarrow \tilde{\Psi} \neq \Psi_0\).</li>
-<li>The Rayleigh–Ritz principle then directly delivers the inequality \(E[\tilde{\rho}] \geq E_0\).</li>
-</ol>
-<p>The second theorem transforms the problem of solving the many-body Schrödinger equation into a
-<strong>variational problem over electron densities</strong> — a function in three dimensions rather than \(3N\)
-dimensions. This is the promise of DFT.</p>
-<hr>
-<h3 id="outlook"><a class="header" href="#outlook">Outlook</a></h3>
-<p>While the HK theorems establish that the ground-state density contains all physical information
-and that a universal energy functional \(E[\rho]\) exists, they do <strong>not</strong> provide an explicit form
-for the universal functional \(F[\rho]\). In particular, the kinetic energy \(T[\rho]\) and the
-electron–electron interaction \(V_{ee}[\rho]\) are unknown functionals of \(\rho\).</p>
-<p><strong>The Levy constrained-search formulation.</strong> The original HK derivation defines \(F[\rho]\)
-only for densities that are ground-state densities of <em>some</em> external potential — the
-<strong>\(v\)-representable</strong> densities. Not every smooth non-negative \(\rho\) with
-\(\int\rho\,d\mathbf{r} = N\) satisfies this; characterising the set of \(v\)-representable
-densities is in fact an open problem. Levy (1979) and Lieb (1983) eliminated this concern by
-recasting the universal functional as a <em>constrained search</em> over wavefunctions:</p>
+<p>The second theorem replaces the Schrödinger equation by a minimisation over densities, functions
+of three variables instead of \(3N\). If \(F[\rho]\) were known, the ground state of any system could be
+found by minimising \(E[\rho]\) under the constraint \(\int\rho = N\), which gives the Euler–Lagrange
+equation \(\delta F/\delta\rho(\mathbf{r}) + V_{\rm ext}(\mathbf{r}) = \mu\), with \(\mu\) the chemical potential. The
+Thomas–Fermi equation of Chapter 1 is this equation with an approximate \(F\).</p>
+<h3 id="degenerate-ground-states"><a class="header" href="#degenerate-ground-states">Degenerate Ground States</a></h3>
+<p>Both proofs assumed a non-degenerate ground state, but the first theorem survives without it. Let
+\(\Psi\) and \(\Psi'\) be ground states, possibly from degenerate sets, of potentials that share a
+density \(\rho_0\). The variational principle now gives only \(E_0 \le E_0' + \int(V_{\rm ext} - V_{\rm ext}')\rho_0\)
+and the mirror inequality. Adding them gives \(E_0 + E_0' \le E_0 + E_0'\), so both must hold with
+equality. Then \(\Psi'\) attains the minimum of \(\langle\hat H\rangle\) and is itself a ground state of \(\hat H\).
+Subtracting the Schrödinger equations for \(\Psi'\), as in the proof above, shows that the potentials
+differ by a constant. What is lost is the map from density to wavefunction: different ground states
+of a degenerate set can have different densities, and \(F[\rho]\) must then be defined without
+reference to a unique \(\Psi[\rho]\). The constrained search below does exactly this.</p>
+<h2 id="which-densities-the-constrained-search"><a class="header" href="#which-densities-the-constrained-search">Which Densities? The Constrained Search</a></h2>
+<p>The theorems as stated apply only to \(v\)-representable densities, and there is no simple test of
+whether a given density is the ground-state density of some potential; for interacting electrons
+the question is open. This is a practical problem, because a minimisation over densities must know
+over which densities to search.</p>
+<p><strong>\(N\)-representable densities are easy.</strong> A density is called \(N\)-representable if it comes from
+<em>some</em> antisymmetric \(N\)-electron wavefunction, ground state or not. Every density that is
+non-negative, integrates to \(N\) and has finite \(\int|\nabla\sqrt\rho|^2 d\mathbf{r}\) (finite kinetic
+energy) is \(N\)-representable. Gilbert (1975) and Harriman (1981) proved this by constructing, for
+any such density, \(N\) orthonormal orbitals whose Slater determinant has exactly that density.</p>
+<p><strong>The Levy–Lieb functional.</strong> Levy (1979) and Lieb (1983) defined the universal functional by a
+constrained search over all wavefunctions with the given density:</p>
 <div>
 \begin{equation}
-    F[\rho] = \min_{\Psi \to \rho}\,\langle\Psi|\hat{T} + \hat{V}_{ee}|\Psi\rangle,
-\label{eq:Levy}
+    F[\rho] = \min_{\Psi \to \rho}\,\langle\Psi|\hat{T} + \hat{V}_{ee}|\Psi\rangle ,
+    \label{eq:Levy}
 \end{equation}
 </div>
 
-<p>where the minimisation runs over all antisymmetric \(N\)-electron wavefunctions \(\Psi\) that
-yield the given density \(\rho(\mathbf{r})\) via equation \eqref{eq:charge-wf}. Two features
-make this definition powerful:</p>
+<p>where \(\Psi \to \rho\) means all antisymmetric \(N\)-electron wavefunctions with density \(\rho\), through
+equation \eqref{eq:charge-wf}. This is defined for every \(N\)-representable density, it equals the
+Hohenberg–Kohn functional on \(v\)-representable densities, and it needs no non-degeneracy. The
+variational principle then follows in two steps: minimise first over the wavefunctions with a
+given density, then over the densities,</p>
+<div>
+\begin{equation}
+    E_0 = \min_{\Psi}\langle\Psi|\hat H|\Psi\rangle
+    = \min_{\rho}\left[\min_{\Psi\to\rho}\langle\Psi|\hat T + \hat V_{ee}|\Psi\rangle + \int V_{\rm ext}\rho\,d\mathbf{r}\right]
+    = \min_\rho E[\rho] .
+    \label{eq:two-step}
+\end{equation}
+</div>
+
+<p>The first equality is the variational principle of Chapter 1, and the second holds because
+\(\hat V_{\rm ext}\) depends on \(\Psi\) only through \(\rho\). The outer minimum now runs over all
+\(N\)-representable densities, a set that is easy to describe.</p>
+<p><strong>The non-interacting case.</strong> The Kohn–Sham method of Chapter 3 uses the same construction without
+the interaction, minimising over Slater determinants:</p>
+<p>\[
+T_s[\rho] = \min_{\Phi \to \rho}\,\langle\Phi|\hat T|\Phi\rangle .
+\]</p>
+<p>By the Gilbert–Harriman construction this too is defined for every \(N\)-representable density.
+Kohn–Sham theory needs one more assumption: that the ground-state density of the interacting system
+is also the ground-state density of some <em>non-interacting</em> system in a local potential. This
+<strong>non-interacting \(v\)-representability</strong> is not guaranteed in general. Pure-state counterexamples
+are known, and some densities can be represented only by ensembles of determinants with fractional
+occupations (Englisch and Englisch, 1983). In practice the assumption is made, and calculations rarely
+run into trouble with it.</p>
+<h2 id="what-the-theorems-do-not-say"><a class="header" href="#what-the-theorems-do-not-say">What the Theorems Do Not Say</a></h2>
 <ul>
-<li>It is well-defined for <strong>any</strong> non-negative \(\rho\) integrating to \(N\) — the larger class of
-<em>\(N\)-representable</em> densities — sidestepping the \(v\)-representability question entirely.</li>
-<li>The minimisation principle of the second HK theorem follows directly: for any trial density
-\(\tilde\rho\), \(E[\tilde\rho] = F[\tilde\rho] + \int V_{\rm ext}\tilde\rho\,d\mathbf{r} \geq E_0\), because the inner search over \(\Psi\) is itself a Rayleigh–Ritz minimisation.</li>
+<li><strong>They do not give \(F[\rho]\).</strong> The theorems prove that the functional exists, not what it is. Thomas–Fermi
+theory shows how badly a simple guess can fail. Every practical calculation approximates part of
+\(F\), and the quality of the result depends on that approximation (Chapter 4).</li>
+<li><strong>They concern the ground state.</strong> Excited states, and properties such as the band gap, are not
+given by the minimisation. Extensions exist: Mermin (1965) for thermal equilibrium, Runge and Gross
+(1984) for time-dependent potentials, which underlie TDDFT.</li>
+<li><strong>They do not give the wavefunction in practice.</strong> \(\Psi[\rho]\) exists, but observables that are
+not simple functionals of the density, such as the momentum distribution, are not directly
+available.</li>
+<li><strong>The spin is separate.</strong> For magnetic systems the theory is extended to two spin densities, or
+to the density and magnetisation (Chapter 6).</li>
 </ul>
-<p>In the Kohn–Sham scheme (Chapter 3), an analogous <em>non-interacting</em> constrained search defines
-\(T_s[\rho] = \min_{\Psi \to \rho}\langle\Psi|\hat{T}|\Psi\rangle\) over Slater determinants
-yielding \(\rho\). The existence of a Slater determinant for any reasonable \(\rho\) is called
-<em>non-interacting \(v\)-representability</em> and is believed to hold for all physically relevant
-ground-state densities, though a general proof remains an open problem.</p>
-<p><strong>Practical takeaway.</strong> The universal functional \(F[\rho]\) is well-defined and unique, but its
-explicit form is unknown. Computing it accurately is the central challenge of DFT in practice.
-The <strong>Kohn–Sham equations</strong>, developed in the next chapter, provide a practical path forward by
-introducing a fictitious system of non-interacting electrons designed to reproduce the exact
-ground-state density — sidestepping the need to evaluate \(F[\rho]\) directly.</p>
+<h2 id="outlook"><a class="header" href="#outlook">Outlook</a></h2>
+<p>The Hohenberg–Kohn theorems show that the density is a complete description of the ground state and
+that the ground-state energy is the minimum of a functional of it. The constrained search makes the
+functional well defined over a set of densities that is easy to describe. What is missing is the
+functional itself, and in particular its kinetic-energy part, which Thomas–Fermi theory showed to be
+hard to write in terms of the density. The <strong>Kohn–Sham equations</strong> of Chapter 3 solve this problem by
+introducing non-interacting electrons with the same density, whose kinetic energy can be computed
+exactly from orbitals.</p>
+<details>
+<summary><b>Further Reading</b></summary>
+<ul>
+<li><strong>The theorems:</strong> P. Hohenberg and W. Kohn, Phys. Rev. <strong>136</strong>, B864 (1964).</li>
+<li><strong>Constrained search:</strong> M. Levy, Proc. Natl. Acad. Sci. USA <strong>76</strong>, 6062 (1979); E. H. Lieb,
+Int. J. Quantum Chem. <strong>24</strong>, 243 (1983), the mathematically complete treatment.</li>
+<li><strong>\(N\)-representability of densities:</strong> T. L. Gilbert, Phys. Rev. B <strong>12</strong>, 2111 (1975); J. E.
+Harriman, Phys. Rev. A <strong>24</strong>, 680 (1981).</li>
+<li><strong>Cusp condition:</strong> T. Kato, Commun. Pure Appl. Math. <strong>10</strong>, 151 (1957).</li>
+<li><strong>Textbooks:</strong> R. M. Dreizler and E. K. U. Gross, <em>Density Functional Theory</em> (Springer, 1990);
+R. G. Parr and W. Yang, <em>Density-Functional Theory of Atoms and Molecules</em> (Oxford, 1989).</li>
+<li><strong>Extensions:</strong> N. D. Mermin, Phys. Rev. <strong>137</strong>, A1441 (1965); E. Runge and E. K. U. Gross,
+Phys. Rev. Lett. <strong>52</strong>, 997 (1984).</li>
+</ul>
+</details>
 
                     </main>
 

@@ -80,7 +80,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a9de70cb.js";
+            window.path_to_searchindex_js = "searchindex-ff1680d9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-e92732f5.js"></script>
@@ -339,8 +339,8 @@ occupation \(n\) and vanishes at integers, so adding it straightens the curve be
 <p>where \(w_{\mathbf{k}}\) and \(f_{\mathbf{k}\nu\sigma}\) are the \(\mathbf{k}\)-point weight and the
 occupation of Kohn–Sham state \(|\phi_{\mathbf{k}\nu\sigma}\rangle\), and \(|\chi_m^I\rangle\) is a
 localised orbital of the correlated shell on atom \(I\) (for a \(d\) shell, \(m = -2, \ldots, 2\)).
-Equivalently, \(n^{I\sigma}_{mm’}\) is the matrix element of the density operator between
-\(\chi_m^I\) and \(\chi_{m’}^I\). The choice of \(\chi\) is part of the method. VASP projects onto
+Equivalently, \(n^{I\sigma}_{mm'}\) is the matrix element of the density operator between
+\(\chi_m^I\) and \(\chi_{m'}^I\). The choice of \(\chi\) is part of the method. VASP projects onto
 the PAW partial waves inside the augmentation sphere of atom \(I\); Quantum ESPRESSO uses atomic
 orbitals from the pseudopotential, preferably Löwdin-orthogonalised (<code>ortho-atomic</code>); codes with
 localised basis sets can use the basis functions themselves. Because the projection differs,
@@ -427,7 +427,7 @@ vanishes when the orbital is full (\(f = 1\)) or empty (\(f = 0\)) and is larges
 the correction penalises <em>fractional</em> occupations and drives the occupation matrix towards
 integer eigenvalues. This is the opposite of the tendency of the self-interaction error.</p>
 <p>The corresponding potential, the derivative of \(E_U^{\rm Dud}\) with respect to
-\(n_{m’m}^{I\sigma}\), acts on the correlated orbitals as</p>
+\(n_{m'm}^{I\sigma}\), acts on the correlated orbitals as</p>
 <div>
 \begin{equation}
     V_{mm'}^{I\sigma} = \frac{\partial E_U^{\rm Dud}}{\partial n_{m'm}^{I\sigma}}
@@ -513,7 +513,7 @@ double-counting terms. Methods that do not start from a semi-local functional, s
 replace it with a subtraction that is defined diagrammatically.</p>
 <h2 id="determining-u"><a class="header" href="#determining-u">Determining \(U\)</a></h2>
 <p>The Hubbard \(U\) is not a unique material property. It depends on the functional, on the
-projector that defines \(n_{mm’}\), and on how strongly the other electrons screen the on-site
+projector that defines \(n_{mm'}\), and on how strongly the other electrons screen the on-site
 interaction. Three approaches are used.</p>
 <h3 id="empirical-fitting"><a class="header" href="#empirical-fitting">Empirical Fitting</a></h3>
 <p>The simplest approach chooses \(U_{\rm eff}\) to reproduce a measured quantity: a band gap, a
@@ -769,7 +769,7 @@ its static value, which matters for satellites and high-energy photoemission fea
 <p>The next level is <strong>DFT+DMFT</strong> (dynamical mean-field theory; Kotliar et al., 2006). It maps the
 correlated shell of each atom onto an Anderson impurity problem, solved without perturbation
 theory and made self-consistent with the band structure. The result is a local but fully
-frequency-dependent self-energy \(\Sigma_{mm’}(\omega)\). DFT+DMFT describes all four effects
+frequency-dependent self-energy \(\Sigma_{mm'}(\omega)\). DFT+DMFT describes all four effects
 above and is the standard tool for compounds such as V\(_2\)O\(_3\), SrVO\(_3\), heavy fermions
 (CeRu\(_2\)Si\(_2\), URu\(_2\)Si\(_2\)) and the iron pnictides. Its cost is much higher: an impurity solver
 (continuous-time quantum Monte Carlo, exact diagonalisation or the numerical renormalisation
