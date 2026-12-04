@@ -568,17 +568,22 @@ potential — they are solved self-consistently together within the same SCF loo
 ### Chapter 7 — DFT+U
 
 **Q7.1 [M]** Explain the self-interaction error in the context of strongly correlated systems.
-Why does standard GGA predict NiO to be a metal rather than a Mott insulator?
+Why does a non-magnetic GGA calculation predict NiO to be a metal, and why does even an
+antiferromagnetic GGA calculation give a gap far below the measured \\(4.3\\) eV?
 
 <div class="remark">
 
-**Answer Hint.** In NiO, the Ni \\(3d\\) states are narrow and strongly localised. Standard GGA
-treats the on-site Coulomb repulsion \\(U\\) among \\(d\\) electrons at the mean-field level,
-which underestimates the Mott gap. Because the self-interaction error in GGA artificially
-delocalises the \\(d\\) electrons, the predicted density of states shows \\(d\\) bands straddling the
-Fermi level — i.e., metallic behaviour — even though experiment shows a gap of \\(\sim 4\\) eV.
-The DFT+U correction adds an explicit penalty for fractional occupation of the \\(d\\) subspace,
-driving the occupations toward integer values and opening the gap.
+**Answer Hint.** Ni\\(^{2+}\\) is \\(3d^8\\): in octahedral coordination the \\(t\_{2g}\\) orbitals are full
+and the two \\(e\_g\\) orbitals hold two electrons. Without spin polarisation the \\(e\_g\\) band is half
+full, so band theory gives a metal. Antiferromagnetic order splits the majority and minority
+\\(e\_g\\) states and opens a gap, but GGA makes it small (0.7 eV in the calculation of Chapter 7)
+and the moment too small (1.30 \\(\mu\_B\\)). The self-interaction error raises the energy of the
+occupied localised \\(d\\) states and makes the energy convex in their occupation, so GGA favours
+fractional, hybridised \\(d\\) occupations instead of the integer ones of a Mott insulator; and it has
+no derivative discontinuity, so its gap is a Kohn–Sham gap. DFT+U penalises fractional
+occupation of the \\(d\\) shell, shifting filled \\(d\\) states down and empty ones up by about
+\\(U\_{\rm eff}/2\\), which opens the gap (about 3.1 eV at \\(U\_{\rm eff} = 5\\) eV). The paramagnetic
+insulating state above \\(523\\) K is beyond DFT+U, which needs the magnetic order to open the gap.
 
 </div>
 
@@ -590,15 +595,17 @@ matrix \\(\mathbf{n}^{I\sigma}\\). What does the term \\(\mathrm{Tr}[\mathbf{n}(
 **Answer Hint.**
 
 \\[
-E\_U^{\rm Dur} = \frac{U\_{\rm eff}}{2}\sum\_{I,\sigma}\mathrm{Tr}\\!\left[\mathbf{n}^{I\sigma}(\mathbf{1}-\mathbf{n}^{I\sigma})\right],
+E\_U^{\rm Dud} = \frac{U\_{\rm eff}}{2}\sum\_{I,\sigma}\mathrm{Tr}\\!\left[\mathbf{n}^{I\sigma}(\mathbf{1}-\mathbf{n}^{I\sigma})\right],
 \\]
 
-where \\((n^{I\sigma})\_{mm\'} = \sum\_i f\_i \langle\phi\_i|\tilde{p}\_m^I\rangle\langle\tilde{p}\_{m\'}^I|\phi\_i\rangle\\) is the
-occupation of the correlated \\(d\\) (or \\(f\\)) subspace on atom \\(I\\). The trace
-\\(\mathrm{Tr}[\mathbf{n}(1-\mathbf{n})]\\) is zero when all eigenvalues of \\(\mathbf{n}\\) are 0 or 1
-(integer occupations) and positive otherwise — so the correction penalises fractional occupations,
-driving localisation. Only one parameter \\(U\_{\rm eff} = U - J\\) is needed, making this
-formulation simpler than the Liechtenstein approach.
+where \\(n^{I\sigma}\_{mm\'} = \sum\_{\mathbf{k}\nu} w\_{\mathbf{k}} f\_{\mathbf{k}\nu\sigma}\langle\chi\_m^I|\phi\_{\mathbf{k}\nu\sigma}\rangle\langle\phi\_{\mathbf{k}\nu\sigma}|\chi\_{m\'}^I\rangle\\)
+is the occupation matrix of the correlated \\(d\\) (or \\(f\\)) shell on atom \\(I\\), defined through a
+chosen set of localised orbitals \\(\chi\_m^I\\). In terms of its eigenvalues \\(f\_\alpha\\) the trace is
+\\(\sum\_\alpha f\_\alpha(1 - f\_\alpha)\\): zero when every natural orbital is full or empty and positive
+otherwise, so the correction penalises fractional occupations and drives localisation. Only
+\\(U\_{\rm eff} = U - J\\) enters. The form follows from the Liechtenstein functional with FLL double
+counting if the interaction is taken to be the same for every pair of orbitals; it is
+rotationally invariant.
 
 </div>
 
@@ -607,13 +614,29 @@ two most common schemes.
 
 <div class="remark">
 
-**Answer Hint.** The standard GGA already partially includes Coulomb interactions among the
-correlated electrons through \\(E\_{\rm H}\\) and \\(E\_{\rm xc}\\). Adding \\(E\_U\\) directly would count
-these interactions twice. The double-counting correction \\(E\_{\rm dc}\\) is subtracted to avoid this.
-Two common schemes: (1) **Fully localised limit (FLL)**, appropriate for strongly correlated
-insulators; (2) **Around mean-field (AMF)**, appropriate for weakly correlated metals.
-Unfortunately, the exact form of \\(E\_{\rm dc}\\) is not known; this ambiguity is a fundamental
-limitation of DFT+U.
+**Answer Hint.** The semi-local functional already contains the interaction among the
+correlated electrons, in an averaged form, through \\(E\_{\rm H}\\) and \\(E\_{\rm xc}\\). Adding \\(E\_U\\)
+directly would count that average twice, so a double-counting term \\(E\_{\rm dc}\\) is subtracted.
+Two common schemes: (1) the **fully localised limit (FLL)**, which subtracts the mean-field
+energy of a shell with integer occupations and suits Mott and charge-transfer insulators;
+(2) **around mean-field (AMF)**, which subtracts the energy of a shell with uniform average
+occupations and suits more itinerant systems. The exact form of \\(E\_{\rm dc}\\) is unknown; this
+ambiguity is a basic limitation of DFT+U, and DFT+DMFT inherits it.
+
+</div>
+
+**Q7.4 [S]** Starting from the Dudarev energy, derive the potential that acts on the correlated
+orbitals. By how much does it shift a fully occupied and an empty natural orbital, and what
+gap does it open between them?
+
+<div class="remark">
+
+**Answer Hint.** Differentiate \\(\frac{U\_{\rm eff}}{2}\mathrm{Tr}[\mathbf{n} - \mathbf{n}\mathbf{n}]\\) with
+respect to \\(n\_{m'm}\\): \\(V\_{mm'} = U\_{\rm eff}\left(\tfrac12\delta\_{mm'} - n\_{mm'}\right)\\). In the basis of
+natural orbitals this is diagonal, \\(V\_\alpha = U\_{\rm eff}(\tfrac12 - f\_\alpha)\\): \\(-U\_{\rm eff}/2\\) for
+\\(f\_\alpha = 1\\) and \\(+U\_{\rm eff}/2\\) for \\(f\_\alpha = 0\\). Occupied and empty states of the shell are
+pushed apart by \\(U\_{\rm eff}\\). The full gap grows by less when another band, such as O \\(2p\\) in
+NiO, forms one of its edges.
 
 </div>
 

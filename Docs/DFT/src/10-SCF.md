@@ -881,5 +881,5 @@ stress tensor** turn the converged electronic ground state into energy gradients
 atomic positions and lattice strain—requiring careful control of basis-set **Pulay forces** and
 **Pulay stress**—and power **structural optimisation** (finding equilibrium geometries under
 fixed or variable-cell constraints) and **ab initio molecular dynamics** (following nuclear
-trajectories at finite temperature). These topics form the outermost simulation loop in
-**Chapter 11**, which completes Part II.
+trajectories at finite temperature). These topics form the outermost simulation loop; chapters
+on them are in preparation.

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="520" viewBox="0 0 700 520" font-family="Georgia, 'Times New Roman', serif">
+<rect width="700" height="520" fill="#fafaf8"/>
+<defs>
+<marker id="aBr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse"><polygon points="0 0, 8 3, 0 6" fill="#a0522d"/></marker>
+<marker id="aBl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse"><polygon points="0 0, 8 3, 0 6" fill="#2a5f85"/></marker>
+<marker id="aGr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse"><polygon points="0 0, 8 3, 0 6" fill="#4a8a5e"/></marker>
+<marker id="aGy" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse"><polygon points="0 0, 8 3, 0 6" fill="#444"/></marker>
+</defs>
+
+<text x="350" y="28" text-anchor="middle" font-size="16" font-weight="bold" fill="#2c2c2c">How the notes are organised</text>
+<text x="175" y="56" text-anchor="middle" font-size="14" font-weight="bold" fill="#a0522d">Part I · the theory</text>
+<text x="540" y="56" text-anchor="middle" font-size="14" font-weight="bold" fill="#2a5f85">Part II · the calculation</text>
+
+<!-- Part I chain -->
+<rect x="20" y="70" width="310" height="54" rx="8" fill="#f3ebe7" stroke="#a0522d" stroke-width="1.5"/>
+<text x="175" y="93" text-anchor="middle" font-size="14" fill="#2c2c2c">Many-electron wavefunction Ψ</text>
+<text x="175" y="113" text-anchor="middle" font-size="12" fill="#666">3<tspan font-style="italic">N</tspan> coordinates · Chapter 1</text>
+
+<line x1="175" y1="124" x2="175" y2="156" stroke="#a0522d" stroke-width="1.5" marker-end="url(#aBr)"/>
+<text x="187" y="145" font-size="12" font-style="italic" fill="#a0522d">Hohenberg–Kohn: ρ fixes everything</text>
+
+<rect x="20" y="158" width="310" height="54" rx="8" fill="#f3ebe7" stroke="#a0522d" stroke-width="1.5"/>
+<text x="175" y="181" text-anchor="middle" font-size="14" fill="#2c2c2c">Electron density ρ(<tspan font-weight="bold">r</tspan>)</text>
+<text x="175" y="201" text-anchor="middle" font-size="12" fill="#666">3 coordinates · Chapter 2</text>
+
+<line x1="175" y1="212" x2="175" y2="244" stroke="#a0522d" stroke-width="1.5" marker-end="url(#aBr)"/>
+<text x="187" y="233" font-size="12" font-style="italic" fill="#a0522d">Kohn–Sham: a non-interacting stand-in</text>
+
+<rect x="20" y="246" width="310" height="54" rx="8" fill="#f3ebe7" stroke="#a0522d" stroke-width="1.5"/>
+<text x="175" y="269" text-anchor="middle" font-size="14" fill="#2c2c2c"><tspan font-style="italic">N</tspan> orbitals φ<tspan baseline-shift="sub" font-size="10">i</tspan> in a potential <tspan font-style="italic">V</tspan><tspan baseline-shift="sub" font-size="10">eff</tspan>[ρ]</text>
+<text x="175" y="289" text-anchor="middle" font-size="12" fill="#666">exact, if <tspan font-style="italic">E</tspan><tspan baseline-shift="sub" font-size="9">xc</tspan> were known · Chapter 3</text>
+
+<line x1="175" y1="300" x2="175" y2="332" stroke="#a0522d" stroke-width="1.5" marker-end="url(#aBr)"/>
+<text x="187" y="321" font-size="12" font-style="italic" fill="#a0522d">approximations and choices</text>
+
+<rect x="20" y="334" width="310" height="150" rx="8" fill="#f8f1ee" stroke="#a0522d" stroke-width="1.5"/>
+<circle cx="42" cy="364" r="3.5" fill="#a0522d"/>
+<text x="54" y="368" font-size="13" fill="#2c2c2c">Exchange–correlation functional</text>
+<text x="314" y="368" text-anchor="end" font-size="12" fill="#666">Ch 4</text>
+<circle cx="42" cy="398" r="3.5" fill="#a0522d"/>
+<text x="54" y="402" font-size="13" fill="#2c2c2c">Basis sets and pseudopotentials</text>
+<text x="314" y="402" text-anchor="end" font-size="12" fill="#666">Ch 5</text>
+<circle cx="42" cy="432" r="3.5" fill="#a0522d"/>
+<text x="54" y="436" font-size="13" fill="#2c2c2c">Spin and magnetism</text>
+<text x="314" y="436" text-anchor="end" font-size="12" fill="#666">Ch 6</text>
+<circle cx="42" cy="466" r="3.5" fill="#a0522d"/>
+<text x="54" y="470" font-size="13" fill="#2c2c2c">Strong correlation: DFT+<tspan font-style="italic">U</tspan></text>
+<text x="314" y="470" text-anchor="end" font-size="12" fill="#666">Ch 7</text>
+
+<!-- connector -->
+<path d="M330,409 C360,409 360,300 388,300" fill="none" stroke="#444" stroke-width="1.5" marker-end="url(#aGy)"/>
+<text x="352" y="430" text-anchor="middle" font-size="12" fill="#444">defines</text>
+<text x="352" y="445" text-anchor="middle" font-size="12" fill="#444">ĥ<tspan baseline-shift="sub" font-size="9">KS</tspan></text>
+
+<!-- Part II loop -->
+<rect x="390" y="70" width="300" height="320" rx="8" fill="#eef2f5" stroke="#2a5f85" stroke-width="1.5"/>
+<text x="540" y="93" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a5f85">Self-consistency loop</text>
+
+<rect x="405" y="106" width="250" height="56" rx="6" fill="#ffffff" stroke="#2a5f85" stroke-width="1"/>
+<text x="530" y="129" text-anchor="middle" font-size="13" fill="#2c2c2c">1. Solve ĥ<tspan baseline-shift="sub" font-size="9">KS</tspan>φ = εφ at each <tspan font-weight="bold">k</tspan></text>
+<text x="530" y="149" text-anchor="middle" font-size="12" fill="#666">iterative eigensolvers · Ch 8</text>
+
+<line x1="530" y1="162" x2="530" y2="190" stroke="#2a5f85" stroke-width="1.5" marker-end="url(#aBl)"/>
+
+<rect x="405" y="192" width="250" height="56" rx="6" fill="#ffffff" stroke="#2a5f85" stroke-width="1"/>
+<text x="530" y="215" text-anchor="middle" font-size="13" fill="#2c2c2c">2. Occupy bands, sum over <tspan font-weight="bold">k</tspan> → ρ<tspan baseline-shift="sub" font-size="9">out</tspan></text>
+<text x="530" y="235" text-anchor="middle" font-size="12" fill="#666">k-meshes, smearing, tetrahedra · Ch 9</text>
+
+<line x1="530" y1="248" x2="530" y2="276" stroke="#2a5f85" stroke-width="1.5" marker-end="url(#aBl)"/>
+
+<rect x="405" y="278" width="250" height="56" rx="6" fill="#ffffff" stroke="#2a5f85" stroke-width="1"/>
+<text x="530" y="301" text-anchor="middle" font-size="13" fill="#2c2c2c">3. Mix ρ<tspan baseline-shift="sub" font-size="9">in</tspan> and ρ<tspan baseline-shift="sub" font-size="9">out</tspan> → new ρ<tspan baseline-shift="sub" font-size="9">in</tspan></text>
+<text x="530" y="321" text-anchor="middle" font-size="12" fill="#666">Kerker, Pulay, Broyden · Ch 10</text>
+
+<path d="M655,306 H674 V134 H659" fill="none" stroke="#2a5f85" stroke-width="1.5" marker-end="url(#aBl)"/>
+<text x="530" y="366" text-anchor="middle" font-size="12" font-style="italic" fill="#2a5f85">repeat until ρ<tspan baseline-shift="sub" font-size="9">out</tspan> = ρ<tspan baseline-shift="sub" font-size="9">in</tspan></text>
+
+<line x1="540" y1="390" x2="540" y2="420" stroke="#4a8a5e" stroke-width="1.5" marker-end="url(#aGr)"/>
+<rect x="405" y="422" width="270" height="62" rx="8" fill="#e9f0ea" stroke="#4a8a5e" stroke-width="1.5"/>
+<text x="540" y="447" text-anchor="middle" font-size="13" fill="#2c2c2c">Ground state: total energy, density,</text>
+<text x="540" y="467" text-anchor="middle" font-size="13" fill="#2c2c2c">band structure, magnetic moments</text>
+
+<text x="350" y="508" text-anchor="middle" font-size="11.5" fill="#666">Part III collects exercises with answer hints for every chapter.</text>
+</svg>
