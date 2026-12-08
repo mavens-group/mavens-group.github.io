@@ -9,7 +9,7 @@ title: Chithresh T M
 # Full name (for SEO)
 first_name: Chithresh
 last_name: T M
-join: "2025-06"
+join: "2025-08"
 # Username (this should match the folder name)
 authors:
   - chithresh
@@ -40,7 +40,7 @@ education:
   courses:
     - course: PhD in Physics
       institution: SRM Institute of Science and Technology
-      year: ongoing
+      year: 2025–
     - course: M.Sc in Physics
       institution: NMS S.Vellaichamy Nadar College
       year: 2023-2025

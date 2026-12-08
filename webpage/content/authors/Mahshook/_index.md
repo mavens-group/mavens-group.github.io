@@ -40,7 +40,7 @@ education:
   courses:
     - course: PhD in Physics
       institution: SRM Institute of Science and Technology
-      year: ongoing
+      year: 2024–
     - course: MSc in Physics
       institution: Government Arts and Science College, Gudalur
       year: 2020

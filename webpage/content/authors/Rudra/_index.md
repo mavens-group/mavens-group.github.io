@@ -44,7 +44,7 @@ experience:
   courses:
     - course: Assistant Professor
       institution: SRM Institute of Science and Technology
-      year: 2020–Present
+      year: 2020–
     - course: Guest Scientist
       institution: Harish-Chandra Research Institute
       year: 2017–2019

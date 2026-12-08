@@ -39,7 +39,7 @@ education:
   courses:
     - course: PhD in Physics
       institution: SRM Institute of Science and Technology
-      year: (2021-)
+      year: 2021–
     - course: MSc in Physics
       institution: Mangalore University
       year: 2019

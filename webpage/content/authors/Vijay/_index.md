@@ -39,7 +39,7 @@ education:
   courses:
     - course: PhD in Physics
       institution: SRM Institute of Science and Technology
-      year: expected 2029
+      year: 2025–
     - course: MSc in Physics
       institution: Pachaiyappa's College, Chennai
       year: 2024

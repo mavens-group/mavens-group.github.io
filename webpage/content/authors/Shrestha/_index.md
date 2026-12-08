@@ -32,7 +32,7 @@ education:
   courses:
     - course: PhD in Physics
       institution: SRM Institute of Science and Technology
-      year: 2022 - Present
+      year: 2022–
     - course: MSc in Physics
       institution: Gurudas College, University of Calcutta
       year: 2019
