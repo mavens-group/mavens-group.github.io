@@ -36,6 +36,6 @@ export const MEDIA_MANIFEST = {
   nonlinearOde: [],
   hallEffect: [
     'hall_1.mp4',
-    'hall_2.mp4'
+    'hall_2.mp4',
   ],
-};
+} satisfies Record<string, string[]>;

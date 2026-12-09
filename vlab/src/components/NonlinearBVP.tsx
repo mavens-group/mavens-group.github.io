@@ -1,12 +1,29 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Activity, ArrowRight, Atom, CheckCircle2, CircleDot, Gauge, GitBranch, Info, Orbit, Play, RotateCcw, Sigma, Sparkles, Waves } from "lucide-react";
 import { bvpTrace, exactPeriod, solvePendulumBVP } from "../utils/pendulumBVP";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const G = 9.81;
-const PENDULUM_DEFAULTS = { angle: 45, length: 1, duration: 12, mesh: 120 };
-const LORENZ_DEFAULTS = { sigma: 10, rho: 28, beta: 8 / 3, duration: 32, skip: true };
-const format = (value, digits = 3) => (Number.isFinite(value) ? value.toFixed(digits) : "—");
+
+interface PendulumConfig {
+  angle: number;
+  length: number;
+  duration: number;
+  mesh: number;
+}
+
+interface LorenzConfig {
+  sigma: number;
+  rho: number;
+  beta: number;
+  duration: number;
+  skip: boolean;
+}
+
+const PENDULUM_DEFAULTS: PendulumConfig = { angle: 45, length: 1, duration: 12, mesh: 120 };
+const LORENZ_DEFAULTS: LorenzConfig = { sigma: 10, rho: 28, beta: 8 / 3, duration: 32, skip: true };
+const format = (value: number | null | undefined, digits = 3): string =>
+  value != null && Number.isFinite(value) ? value.toFixed(digits) : "—";
 
 const BVP_PYTHON = `import numpy as np
 import matplotlib.pyplot as plt
@@ -84,16 +101,24 @@ ax[1].semilogy(main.t, sep); ax[1].set(xlabel="time (s)", ylabel="separation", t
 for a in ax: a.grid()
 plt.show()`;
 
-function rk4(state, h, f) {
-  const sum = (a, b, k = 1) => a.map((v, i) => v + k * b[i]);
+function rk4(state: number[], h: number, f: (s: number[]) => number[]): number[] {
+  const sum = (a: number[], b: number[], k = 1) => a.map((v, i) => v + k * b[i]);
   const k1 = f(state), k2 = f(sum(state, k1, h / 2)), k3 = f(sum(state, k2, h / 2)), k4 = f(sum(state, k3, h));
   return state.map((v, i) => v + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
 }
 
-function pendulum({ angle, length, duration }) {
+interface PendulumDataPoint {
+  time: number;
+  nonlinear: number;
+  linear: number;
+  velocity: number;
+}
+
+function pendulum({ angle, length, duration }: Pick<PendulumConfig, "angle" | "length" | "duration">) {
   const h = 0.01, initial = angle * Math.PI / 180;
-  let nonlinear = [initial, 0], linear = [initial, 0], previous = initial, quarter = null;
-  const data = [];
+  let nonlinear = [initial, 0], linear = [initial, 0], previous = initial;
+  let quarter: number | null = null;
+  const data: PendulumDataPoint[] = [];
   for (let step = 0; step <= Math.round(duration / h); step += 1) {
     const time = step * h;
     if (step % 2 === 0) data.push({ time, nonlinear: nonlinear[0] * 180 / Math.PI, linear: linear[0] * 180 / Math.PI, velocity: nonlinear[1] });
@@ -103,57 +128,97 @@ function pendulum({ angle, length, duration }) {
     previous = nonlinear[0];
   }
   const linearPeriod = 2 * Math.PI * Math.sqrt(length / G);
-  return { data, linearPeriod, nonlinearPeriod: quarter && 4 * quarter, mismatch: Math.max(...data.map((p) => Math.abs(p.nonlinear - p.linear))), energy: G * length * (1 - Math.cos(initial)) };
+  return { data, linearPeriod, nonlinearPeriod: quarter !== null ? 4 * quarter : null, mismatch: Math.max(...data.map((p) => Math.abs(p.nonlinear - p.linear))), energy: G * length * (1 - Math.cos(initial)) };
+}
+
+interface LorenzPoint {
+  time: number;
+  x: number;
+  y: number;
+  z: number;
+  separation: number;
 }
 
 // Slope of ln(separation) against t, fitted only while the twin is still close
 // (1e-4 < d < 1e-1): before that the signal is noise-dominated, after that it has
 // saturated at the size of the attractor. Returns null if separation never grows.
-function growthRate(raw) {
+function growthRate(raw: LorenzPoint[]): number | null {
   const w = raw.filter((p) => p.separation > 1e-4 && p.separation < 1e-1);
   if (w.length < 40) return null;
-  const n = w.length, y = (p) => Math.log(p.separation);
+  const n = w.length, y = (p: LorenzPoint) => Math.log(p.separation);
   const sx = w.reduce((a, p) => a + p.time, 0), sy = w.reduce((a, p) => a + y(p), 0);
   const sxx = w.reduce((a, p) => a + p.time * p.time, 0), sxy = w.reduce((a, p) => a + p.time * y(p), 0);
   return (n * sxy - sx * sy) / (n * sxx - sx * sx);
 }
 
-function lorenz({ sigma, rho, beta, duration, skip }) {
-  const h = 0.005, f = ([x, y, z]) => [sigma * (y - x), x * (rho - z) - y, x * y - beta * z];
+function lorenz({ sigma, rho, beta, duration, skip }: LorenzConfig) {
+  const h = 0.005, f = ([x, y, z]: number[]) => [sigma * (y - x), x * (rho - z) - y, x * y - beta * z];
   let state = [0.1, 0, 0];
   // Starting at (0.1, 0, 0) leaves the orbit lingering near the origin saddle, so the
   // twin only separates after ~30 s. Discarding a transient puts both on the attractor.
   if (skip) for (let step = 0; step < 6000; step += 1) state = rk4(state, h, f);
   let peer = [state[0] + 1e-5, state[1], state[2]];
-  const raw = [];
+  const raw: LorenzPoint[] = [];
   for (let step = 0; step <= Math.round(duration / h); step += 1) {
     const time = step * h;
     raw.push({ time, x: state[0], y: state[1], z: state[2], separation: Math.hypot(state[0] - peer[0], state[1] - peer[1], state[2] - peer[2]) });
     state = rk4(state, h, f); peer = rk4(peer, h, f);
   }
   const stride = Math.max(1, Math.ceil(raw.length / 1800));
-  return { lambda: growthRate(raw), data: raw.filter((_, i) => i % stride === 0 || i === raw.length - 1), final: raw.at(-1), separation: raw[Math.floor(raw.length * .75)].separation, extent: raw.reduce((m, p) => Math.max(m, Math.abs(p.x), Math.abs(p.z)), 1), points: raw.length };
+  return {
+    lambda: growthRate(raw),
+    data: raw.filter((_, i) => i % stride === 0 || i === raw.length - 1),
+    final: raw[raw.length - 1],
+    separation: raw[Math.floor(raw.length * .75)].separation,
+    extent: raw.reduce((m, p) => Math.max(m, Math.abs(p.x), Math.abs(p.z)), 1),
+    points: raw.length,
+  };
 }
 
-function Badge({ children, tone = "accent" }) {
-  const colors = { accent: "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent-soft)]", success: "border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]", warn: "border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]" };
+type Tone = "accent" | "success" | "warn";
+
+function Badge({ children, tone = "accent" }: { children: ReactNode; tone?: Tone }) {
+  const colors: Record<Tone, string> = { accent: "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent-soft)]", success: "border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]", warn: "border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]" };
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-data text-[10px] tracking-wide ${colors[tone]}`}>{children}</span>;
 }
-function Metric({ label, value, hint, tone = "accent" }) {
-  const colors = { accent: "text-[var(--accent-soft)]", success: "text-[var(--success)]", warn: "text-[var(--warn)]" };
+
+function Metric({ label, value, hint, tone = "accent" }: { label: string; value: string; hint: string; tone?: Tone }) {
+  const colors: Record<Tone, string> = { accent: "text-[var(--accent-soft)]", success: "text-[var(--success)]", warn: "text-[var(--warn)]" };
   return <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface-2)] p-3"><div className="text-[10px] uppercase tracking-wider text-[var(--text-quaternary)]">{label}</div><div className={`mt-1 font-data text-lg font-medium ${colors[tone]}`}>{value}</div><div className="mt-1 text-[10px] leading-relaxed text-[var(--text-quaternary)]">{hint}</div></div>;
 }
-function Tip({ active, payload, label, unit = "" }) {
-  if (!active || !payload?.length) return null;
-  return <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-data text-[11px] shadow-xl"><div className="mb-1 text-[var(--text-quaternary)]">t = {Number(label).toFixed(3)} s</div>{payload.map((p) => <div key={p.dataKey} className="flex justify-between gap-4" style={{ color: p.color }}><span>{p.name}</span><span>{Number(p.value).toFixed(4)}{unit}</span></div>)}</div>;
+
+interface TipProps {
+  active?: boolean;
+  payload?: Array<{ dataKey?: string | number; color?: string; name?: string; value?: number | string }>;
+  label?: number | string;
+  unit?: string;
 }
-function PythonCode({ title, code }) {
+
+function Tip({ active, payload, label, unit = "" }: TipProps) {
+  if (!active || !payload?.length) return null;
+  return <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-data text-[11px] shadow-xl"><div className="mb-1 text-[var(--text-quaternary)]">t = {Number(label).toFixed(3)} s</div>{payload.map((p) => <div key={String(p.dataKey)} className="flex justify-between gap-4" style={{ color: p.color }}><span>{p.name}</span><span>{Number(p.value).toFixed(4)}{unit}</span></div>)}</div>;
+}
+
+function PythonCode({ title, code }: { title: string; code: string }) {
   return <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 md:p-5"><div className="mb-2 flex items-center justify-between gap-3"><div className="text-sm font-medium text-[var(--text-secondary)]">{title}</div><span className="font-data text-[10px] uppercase tracking-wider text-[var(--text-quaternary)]">Python · SciPy</span></div><p className="mb-3 text-xs text-[var(--text-quaternary)]">Run this companion script locally with <span className="font-data">numpy scipy matplotlib</span> installed.</p><pre className="max-h-[430px] overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)] p-4 font-data text-[11px] leading-relaxed text-[var(--text-secondary)]"><code>{code}</code></pre></section>;
 }
-function Range({ children, value, change, min, max, step, suffix = "" }) { return <label className="block"><span className="mb-2 flex justify-between text-xs text-[var(--text-tertiary)]">{children}<span className="font-data text-[var(--accent-soft)]">{value.toFixed(step < 1 ? 2 : 0)}{suffix}</span></span><input className="ode-range w-full" type="range" min={min} max={max} step={step} value={value} onChange={(e) => change(Number(e.target.value))} /></label>; }
+
+interface RangeProps {
+  children: ReactNode;
+  value: number;
+  change: (value: number) => void;
+  min: number | string;
+  max: number | string;
+  step: number | string;
+  suffix?: string;
+}
+
+function Range({ children, value, change, min, max, step, suffix = "" }: RangeProps) {
+  return <label className="block"><span className="mb-2 flex justify-between text-xs text-[var(--text-tertiary)]">{children}<span className="font-data text-[var(--accent-soft)]">{value.toFixed(Number(step) < 1 ? 2 : 0)}{suffix}</span></span><input className="ode-range w-full" type="range" min={min} max={max} step={step} value={value} onChange={(e) => change(Number(e.target.value))} /></label>;
+}
 
 function Pendulum() {
-  const [angle, setAngle] = useState(45), [length, setLength] = useState(1), [duration, setDuration] = useState(12), [mesh, setMesh] = useState(120), [active, setActive] = useState(PENDULUM_DEFAULTS);
+  const [angle, setAngle] = useState(45), [length, setLength] = useState(1), [duration, setDuration] = useState(12), [mesh, setMesh] = useState(120), [active, setActive] = useState<PendulumConfig>(PENDULUM_DEFAULTS);
   const ivp = useMemo(() => pendulum(active), [active]);
   const bvp = useMemo(() => solvePendulumBVP({ angle: active.angle, length: active.length, N: active.mesh }), [active]);
   const exact = useMemo(() => exactPeriod(active.angle, active.length), [active]);
@@ -171,7 +236,7 @@ function Pendulum() {
 }
 
 function Lorenz() {
-  const [sigma, setSigma] = useState(10), [rho, setRho] = useState(28), [beta, setBeta] = useState(8 / 3), [duration, setDuration] = useState(32), [skip, setSkip] = useState(true), [active, setActive] = useState(LORENZ_DEFAULTS);
+  const [sigma, setSigma] = useState(10), [rho, setRho] = useState(28), [beta, setBeta] = useState(8 / 3), [duration, setDuration] = useState(32), [skip, setSkip] = useState(true), [active, setActive] = useState<LorenzConfig>(LORENZ_DEFAULTS);
   const result = useMemo(() => lorenz(active), [active]);
   const dirty = sigma !== active.sigma || rho !== active.rho || beta !== active.beta || duration !== active.duration || skip !== active.skip;
   const classic = Math.abs(active.sigma - 10) < .01 && Math.abs(active.rho - 28) < .01 && Math.abs(active.beta - 8 / 3) < .02;
@@ -181,6 +246,6 @@ function Lorenz() {
 }
 
 export default function NonlinearODELab() {
-  const [tab, setTab] = useState("bvp");
+  const [tab, setTab] = useState<"bvp" | "ivp">("bvp");
   return <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] font-body"><style>{`.font-body{font-family:Inter,ui-sans-serif,system-ui,sans-serif}.font-display{font-family:"Space Grotesk",Inter,ui-sans-serif,system-ui,sans-serif}.font-data{font-family:"JetBrains Mono",ui-monospace,monospace}.ode-range{accent-color:var(--accent)}.ode-range::-webkit-slider-runnable-track{height:4px;border-radius:9999px;background:var(--border)}.ode-range::-webkit-slider-thumb{-webkit-appearance:none;margin-top:-5px;width:14px;height:14px;border-radius:9999px;border:2px solid var(--bg-surface);background:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}`}</style><div className="mx-auto max-w-6xl p-4 md:p-7 lg:p-8"><header className="mb-5 flex flex-wrap items-start justify-between gap-4"><div><div className="mb-1 flex items-center gap-2 font-data text-xs uppercase tracking-[.16em] text-[var(--accent)]"><CircleDot size={14} /> Dynamics & nonlinear systems studio</div><h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">Non-linear ODE</h1><p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--text-tertiary)]">Explore nonlinear pendulum motion and its SHM limit, then move to deterministic chaos in a coupled initial-value system.</p></div><Badge><ArrowRight size={12} /> TWO EXPERIMENTS · ONE LAB</Badge></header><div className="mb-5 inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-1"><button onClick={() => setTab("bvp")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${tab === "bvp" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"}`}><Orbit size={15} /> BVP · Pendulum</button><button onClick={() => setTab("ivp")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${tab === "ivp" ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"}`}><GitBranch size={15} /> IVP · Lorenz attractor</button></div>{tab === "bvp" ? <><Pendulum /><PythonCode title="Python companion: nonlinear pendulum BVP" code={BVP_PYTHON} /></> : <><Lorenz /><PythonCode title="Python companion: Lorenz IVP" code={IVP_PYTHON} /></>}</div></div>;
 }

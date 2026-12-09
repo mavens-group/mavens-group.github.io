@@ -1,5 +1,8 @@
-import React from "react";
 import logoMarkup from "../assets/mavens-inline.svg?raw";
+
+export interface MavensLogoProps {
+  className?: string;
+}
 
 /**
  * Renders the MAVENs logo inline (not via <img>) so its `currentColor`
@@ -8,7 +11,7 @@ import logoMarkup from "../assets/mavens-inline.svg?raw";
  * own embedded prefers-color-scheme rule would otherwise follow when
  * loaded as an external image.
  */
-export default function MavensLogo({ className = "w-full h-full" }) {
+export default function MavensLogo({ className = "w-full h-full" }: MavensLogoProps) {
   return (
     <div
       className={`${className} overflow-hidden [&>svg]:w-full [&>svg]:h-full [&>svg]:block text-[var(--accent)]`}

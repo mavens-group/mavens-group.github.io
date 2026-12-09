@@ -3,7 +3,21 @@
 // Add a new entry here (and pass it to LabShell as `recordSchema`) when
 // wiring up a new lab's worksheet.
 
-export const RECORD_SCHEMAS = {
+export interface RecordField {
+  key: string;
+  label: string;
+  placeholder?: string;
+}
+
+export interface RecordSchema {
+  title: string;
+  meta: RecordField[];
+  tableLabel: string;
+  tableColumns: RecordField[];
+  sections: RecordField[];
+}
+
+export const RECORD_SCHEMAS: Record<string, RecordSchema> = {
   pxrd: {
     title: "PXRD Record Book",
     meta: [

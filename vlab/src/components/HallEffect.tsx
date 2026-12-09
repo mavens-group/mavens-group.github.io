@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -21,7 +21,17 @@ import {
 
 const E = 1.602176634e-19;
 
-const DEFAULTS = {
+interface HallValues {
+  current: number;
+  field: number;
+  thickness: number;
+  width: number;
+  probeSpacing: number;
+  hallVoltage: number;
+  longitudinalVoltage: number;
+}
+
+const DEFAULTS: HallValues = {
   current: 8.0,
   field: 0.42,
   thickness: 0.50,
@@ -31,7 +41,23 @@ const DEFAULTS = {
   longitudinalVoltage: 42.0,
 };
 
-function Metric({ label, value, unit, tone = "accent", hint }) {
+type SampleType = "n" | "p";
+type Polarity = "positive" | "negative";
+type SweepVariable = "field" | "current" | "thickness";
+
+function Metric({
+  label,
+  value,
+  unit,
+  tone = "accent",
+  hint,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  tone?: string;
+  hint?: string;
+}) {
   return (
     <div className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl p-3">
       <div className="text-[10px] uppercase tracking-widest text-[var(--text-quaternary)] font-data">{label}</div>
@@ -42,7 +68,21 @@ function Metric({ label, value, unit, tone = "accent", hint }) {
   );
 }
 
-function NumberField({ label, value, onChange, unit, step = "any", min = 0 }) {
+function NumberField({
+  label,
+  value,
+  onChange,
+  unit,
+  step = "any",
+  min = 0,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  unit: string;
+  step?: number | string;
+  min?: number;
+}) {
   return (
     <label className="block">
       <span className="flex justify-between gap-2 text-xs text-[var(--text-secondary)] mb-1">
@@ -58,11 +98,11 @@ function NumberField({ label, value, onChange, unit, step = "any", min = 0 }) {
 }
 
 export default function HallEffectLab() {
-  const [sampleType, setSampleType] = useState("n");
-  const [values, setValues] = useState(DEFAULTS);
-  const [polarity, setPolarity] = useState("positive");
+  const [sampleType, setSampleType] = useState<SampleType>("n");
+  const [values, setValues] = useState<HallValues>(DEFAULTS);
+  const [polarity, setPolarity] = useState<Polarity>("positive");
   const [showFormula, setShowFormula] = useState(false);
-  const [sweepVariable, setSweepVariable] = useState("field");
+  const [sweepVariable, setSweepVariable] = useState<SweepVariable>("field");
 
   const result = useMemo(() => {
     const { current: I, field: B, thickness: tMm, width: wMm, probeSpacing: Lmm, hallVoltage: vhUv, longitudinalVoltage: vlMv } = values;
@@ -79,7 +119,8 @@ export default function HallEffectLab() {
     return { rh, resistivity, density, mobility, signedVh };
   }, [values, polarity]);
 
-  const update = (key) => (value) => setValues((prev) => ({ ...prev, [key]: value }));
+  const update = (key: keyof HallValues) => (value: number) =>
+    setValues((prev) => ({ ...prev, [key]: value }));
   const polarityLabel = result.rh < 0 ? "negative Hall sign → n-type" : "positive Hall sign → p-type";
   const hallLevel = Math.min(1, Math.max(0, values.hallVoltage / 35));
 
@@ -150,6 +191,12 @@ plt.grid(True); plt.show()`, [values]);
     URL.revokeObjectURL(url);
   }
 
+  const sweepTabs: Array<[SweepVariable, string]> = [
+    ["field", "B sweep"],
+    ["current", "I sweep"],
+    ["thickness", "t sweep"],
+  ];
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] font-body">
       <style>{`input[type=range]{accent-color:var(--accent)} .hall-electron{animation:hall-drift 2.8s linear infinite} @keyframes hall-drift{0%{transform:translateX(-10px);opacity:.2}15%{opacity:1}85%{opacity:1}100%{transform:translateX(190px);opacity:.2}}`}</style>
@@ -166,7 +213,7 @@ plt.grid(True); plt.show()`, [values]);
         <div className="grid lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-5">
             <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 font-medium"><Activity size={16} className="text-[var(--accent)]" /> Measurement workspace</div><div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{["n", "p"].map((type) => <button key={type} onClick={() => setSampleType(type)} className={`px-3 py-1 rounded-md text-xs font-data ${sampleType === type ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{type}-type wafer</button>)}</div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 font-medium"><Activity size={16} className="text-[var(--accent)]" /> Measurement workspace</div><div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{(["n", "p"] as const).map((type) => <button key={type} onClick={() => setSampleType(type)} className={`px-3 py-1 rounded-md text-xs font-data ${sampleType === type ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{type}-type wafer</button>)}</div></div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <NumberField label="Bias current, I" unit="mA" value={values.current} onChange={update("current")} step="0.1" />
                 <NumberField label="Magnetic flux density, B" unit="T" value={values.field} onChange={update("field")} step="0.01" />
@@ -180,7 +227,7 @@ plt.grid(True); plt.show()`, [values]);
                 <input type="range" min="1" max="35" step="0.1" value={values.hallVoltage} onChange={(event) => update("hallVoltage")(Number(event.target.value))} className="w-full mt-3" />
                 <div className="flex justify-between text-[10px] text-[var(--text-quaternary)] font-data mt-1"><span>1 µV</span><span>35 µV</span></div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 mt-4"><div className="text-xs text-[var(--text-tertiary)]">Measured V<sub>H</sub> terminal polarity</div><div className="flex gap-2">{["positive", "negative"].map((p) => <button key={p} onClick={() => setPolarity(p)} className={`px-3 py-1.5 rounded-lg text-xs border ${polarity === p ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10" : "border-[var(--border)] text-[var(--text-tertiary)]"}`}>{p === "positive" ? "+ V_H" : "− V_H"}</button>)}</div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mt-4"><div className="text-xs text-[var(--text-tertiary)]">Measured V<sub>H</sub> terminal polarity</div><div className="flex gap-2">{(["positive", "negative"] as const).map((p) => <button key={p} onClick={() => setPolarity(p)} className={`px-3 py-1.5 rounded-lg text-xs border ${polarity === p ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10" : "border-[var(--border)] text-[var(--text-tertiary)]"}`}>{p === "positive" ? "+ V_H" : "− V_H"}</button>)}</div></div>
             </section>
 
             <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
@@ -208,7 +255,7 @@ plt.grid(True); plt.show()`, [values]);
         <section className="mt-5 bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div><div className="flex items-center gap-2 font-medium"><Activity size={16} className="text-[var(--accent)]" /> Computational analysis</div><p className="text-xs text-[var(--text-quaternary)] mt-1">Sweep one input while the other measured quantities remain fixed. The chart is generated from the same equations used for the live result.</p></div>
-            <div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{[["field", "B sweep"], ["current", "I sweep"], ["thickness", "t sweep"]].map(([key, label]) => <button key={key} onClick={() => setSweepVariable(key)} className={`px-2.5 py-1 rounded-md text-xs ${sweepVariable === key ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{label}</button>)}</div>
+            <div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{sweepTabs.map(([key, label]) => <button key={key} onClick={() => setSweepVariable(key)} className={`px-2.5 py-1 rounded-md text-xs ${sweepVariable === key ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{label}</button>)}</div>
           </div>
           <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5">
             <div>

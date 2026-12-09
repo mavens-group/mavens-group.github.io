@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -34,7 +34,63 @@ const INSTR_FWHM_DEG = 0.09; // fixed instrumental broadening of the virtual gon
 // Reference crystallographic data (representative literature-typical values —
 // for instructional simulation, not a substitute for an ICDD card)
 // ---------------------------------------------------------------------------
-const MATERIALS = {
+type MaterialKey = "ZnO" | "CeO2" | "TiO2" | "Fe3O4";
+type CrystalSystem = "cubic" | "tetragonal" | "hexagonal";
+type LabMode = "explore" | "unknown";
+type PhaseGuess = "pure" | "impure";
+type Hkl = [number, number, number];
+
+interface PeakSpec {
+  hkl: Hkl;
+  I: number;
+}
+
+interface MaterialSpec {
+  label: string;
+  full: string;
+  system: CrystalSystem;
+  a: number;
+  c?: number;
+  peaks: PeakSpec[];
+}
+
+interface ReferencePeak extends PeakSpec {
+  d: number;
+  twoTheta: number;
+}
+
+interface SimulatedPeak extends ReferencePeak {
+  thetaRad: number;
+  betaTotalDeg: number;
+  isImpurity: boolean;
+}
+
+interface XYPoint {
+  x: number;
+  y: number;
+}
+
+interface MeasuredPeak {
+  twoTheta: number;
+  intensity: number;
+  fwhmDeg: number;
+  leftX: number;
+  rightX: number;
+  corrDeg: number;
+  betaRad: number;
+  thetaRad: number;
+  scherrerD: number;
+  hkl: Hkl | null;
+  isImpurity: boolean | null;
+}
+
+interface UnknownSample {
+  D: number;
+  strainPct: number;
+  impurity: MaterialKey | null;
+}
+
+const MATERIALS: Record<MaterialKey, MaterialSpec> = {
   ZnO: {
     label: "ZnO",
     full: "Zinc oxide",
@@ -103,37 +159,38 @@ const MATERIALS = {
   },
 };
 
-function dSpacingNm([h, k, l], aA, cA, system) {
+function dSpacingNm([h, k, l]: Hkl, aA: number, cA: number | undefined, system: CrystalSystem): number | null {
   const a = aA / 10;
   const c = cA ? cA / 10 : undefined;
   if (system === "cubic") return a / Math.sqrt(h * h + k * k + l * l);
-  if (system === "tetragonal")
+  if (system === "tetragonal" && c !== undefined)
     return 1 / Math.sqrt((h * h + k * k) / (a * a) + (l * l) / (c * c));
-  if (system === "hexagonal")
+  if (system === "hexagonal" && c !== undefined)
     return 1 / Math.sqrt(((4 / 3) * (h * h + h * k + k * k)) / (a * a) + (l * l) / (c * c));
   return null;
 }
 
-function twoThetaDeg(dNm) {
+function twoThetaDeg(dNm: number): number | null {
   const arg = LAMBDA_NM / (2 * dNm);
   if (arg > 1 || arg < -1) return null;
   return (2 * Math.asin(arg) * 180) / Math.PI;
 }
 
-function referencePeaks(materialKey) {
+function referencePeaks(materialKey: MaterialKey): ReferencePeak[] {
   const mat = MATERIALS[materialKey];
   return mat.peaks
-    .map((p) => {
+    .map((p): ReferencePeak | null => {
       const d = dSpacingNm(p.hkl, mat.a, mat.c, mat.system);
+      if (d == null) return null;
       const tt = twoThetaDeg(d);
       return tt == null ? null : { ...p, d, twoTheta: tt };
     })
-    .filter((p) => p && p.twoTheta > 20 && p.twoTheta < 80)
+    .filter((p): p is ReferencePeak => p !== null && p.twoTheta > 20 && p.twoTheta < 80)
     .sort((a, b) => a.twoTheta - b.twoTheta);
 }
 
 // small seeded PRNG so an "unknown sample" is reproducible while it's on screen
-function makeRng(seed) {
+function makeRng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -141,10 +198,24 @@ function makeRng(seed) {
   };
 }
 
-function generatePattern({ materialKey, D, strainPct, noiseOn, seed, impurityKey }) {
+function generatePattern({
+  materialKey,
+  D,
+  strainPct,
+  noiseOn,
+  seed,
+  impurityKey,
+}: {
+  materialKey: MaterialKey;
+  D: number;
+  strainPct: number;
+  noiseOn: boolean;
+  seed: number;
+  impurityKey: MaterialKey | null;
+}) {
   const rng = makeRng(seed);
   const strain = strainPct / 100;
-  const primary = referencePeaks(materialKey).map((p) => {
+  const primary: SimulatedPeak[] = referencePeaks(materialKey).map((p) => {
     const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
     const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (D * Math.cos(thetaRad));
     const betaStrainRad = 4 * strain * Math.tan(thetaRad);
@@ -153,7 +224,7 @@ function generatePattern({ materialKey, D, strainPct, noiseOn, seed, impurityKey
     return { ...p, thetaRad, betaTotalDeg, isImpurity: false };
   });
 
-  let impurity = [];
+  let impurity: SimulatedPeak[] = [];
   if (impurityKey) {
     impurity = referencePeaks(impurityKey).map((p) => {
       const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
@@ -165,7 +236,7 @@ function generatePattern({ materialKey, D, strainPct, noiseOn, seed, impurityKey
   }
 
   const allPeaks = [...primary, ...impurity];
-  const data = [];
+  const data: XYPoint[] = [];
   for (let x = 20; x <= 80; x += 0.04) {
     let y = 42 + 6 * Math.sin(x / 25);
     for (const p of allPeaks) {
@@ -178,7 +249,10 @@ function generatePattern({ materialKey, D, strainPct, noiseOn, seed, impurityKey
   return { data, primary, impurity };
 }
 
-function measureAt(data, clickX) {
+function measureAt(
+  data: XYPoint[],
+  clickX: number,
+): { twoTheta: number; intensity: number; fwhmDeg: number; leftX: number; rightX: number } | null {
   const win = data.filter((p) => Math.abs(p.x - clickX) <= 1.4);
   if (!win.length) return null;
   const peak = win.reduce((a, b) => (b.y > a.y ? b : a));
@@ -186,8 +260,8 @@ function measureAt(data, clickX) {
   const baseline = Math.min(...wide.map((p) => p.y));
   const halfH = baseline + (peak.y - baseline) / 2;
   const idx = data.findIndex((p) => p.x === peak.x);
-  let leftX = null,
-    rightX = null;
+  let leftX: number | null = null;
+  let rightX: number | null = null;
   for (let i = idx; i > 0; i--) {
     if (data[i].y < halfH) {
       const p0 = data[i],
@@ -208,7 +282,7 @@ function measureAt(data, clickX) {
   return { twoTheta: peak.x, intensity: peak.y, fwhmDeg: rightX - leftX, leftX, rightX };
 }
 
-function linReg(points) {
+function linReg(points: XYPoint[]) {
   const n = points.length;
   const sx = points.reduce((s, p) => s + p.x, 0);
   const sy = points.reduce((s, p) => s + p.y, 0);
@@ -222,7 +296,8 @@ function linReg(points) {
   const ssTot = points.reduce((sum, point) => sum + (point.y - meanY) ** 2, 0);
   const ssRes = points.reduce((sum, point) => sum + (point.y - (slope * point.x + intercept)) ** 2, 0);
   // Standard errors need at least one residual degree of freedom (n > 2).
-  let slopeErr = null, interceptErr = null;
+  let slopeErr: number | null = null;
+  let interceptErr: number | null = null;
   if (n > 2) {
     const s2 = ssRes / (n - 2);
     slopeErr = Math.sqrt((n * s2) / denom);
@@ -231,7 +306,7 @@ function linReg(points) {
   return { slope, intercept, slopeErr, interceptErr, dof: n - 2, r2: ssTot < 1e-12 ? 0 : 1 - ssRes / ssTot };
 }
 
-function meanAndStd(values) {
+function meanAndStd(values: number[]): { mean: number; std: number } | null {
   if (!values.length) return null;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const variance = values.length > 1
@@ -240,8 +315,10 @@ function meanAndStd(values) {
   return { mean, std: Math.sqrt(variance) };
 }
 
-function fitLattice(system, points) {
-  // points: {X1, X2, Y}
+function fitLattice(
+  system: CrystalSystem,
+  points: Array<{ X1: number; X2: number; Y: number }>,
+): { aNm: number; cNm?: number } | null {
   if (points.length < 2) return null;
   if (system === "cubic") {
     const sXY = points.reduce((s, p) => s + p.X1 * p.Y, 0);
@@ -264,28 +341,28 @@ function fitLattice(system, points) {
   return { aNm: 1 / Math.sqrt(p), cNm: 1 / Math.sqrt(q) };
 }
 
-const MAT_KEYS = Object.keys(MATERIALS);
+const MAT_KEYS = Object.keys(MATERIALS) as MaterialKey[];
 
 export default function PXRDLab() {
-  const [materialKey, setMaterialKey] = useState("ZnO");
-  const [mode, setMode] = useState("explore"); // 'explore' | 'unknown'
+  const [materialKey, setMaterialKey] = useState<MaterialKey>("ZnO");
+  const [mode, setMode] = useState<LabMode>("explore");
   const [D, setD] = useState(30);
   const [strainPct, setStrainPct] = useState(0.15);
   const [noiseOn, setNoiseOn] = useState(true);
   const [showImpurityDemo, setShowImpurityDemo] = useState(false);
 
   const [seed, setSeed] = useState(7);
-  const [unknown, setUnknown] = useState({ D: 18, strainPct: 0.32, impurity: null });
-  const [phaseGuess, setPhaseGuess] = useState(null);
+  const [unknown, setUnknown] = useState<UnknownSample>({ D: 18, strainPct: 0.32, impurity: null });
+  const [phaseGuess, setPhaseGuess] = useState<PhaseGuess | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [measured, setMeasured] = useState([]);
+  const [measured, setMeasured] = useState<MeasuredPeak[]>([]);
 
   const mat = MATERIALS[materialKey];
   const otherKeys = MAT_KEYS.filter((k) => k !== materialKey);
 
   const effD = mode === "explore" ? D : unknown.D;
   const effStrain = mode === "explore" ? strainPct : unknown.strainPct;
-  const effImpurity =
+  const effImpurity: MaterialKey | null =
     mode === "explore" ? (showImpurityDemo ? otherKeys[0] : null) : unknown.impurity;
 
   const { data, primary, impurity } = useMemo(
@@ -305,7 +382,7 @@ export default function PXRDLab() {
   const maxI = Math.max(...refStick.map((p) => p.I));
 
   const handleMeasure = useCallback(
-    (clickX) => {
+    (clickX: number) => {
       const m = measureAt(data, clickX);
       if (!m) return;
       const corrDeg = Math.sqrt(Math.max(m.fwhmDeg ** 2 - INSTR_FWHM_DEG ** 2, 1e-6));
@@ -314,8 +391,8 @@ export default function PXRDLab() {
       const scherrerD = (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(thetaRad));
 
       const candidates = [...primary, ...impurity];
-      let best = null,
-        bestDist = 999;
+      let best: SimulatedPeak | null = null;
+      let bestDist = 999;
       for (const c of candidates) {
         const dist = Math.abs(c.twoTheta - m.twoTheta);
         if (dist < bestDist) {
@@ -325,7 +402,7 @@ export default function PXRDLab() {
       }
       const assigned = bestDist < 0.6 ? best : null;
 
-      const entry = {
+      const entry: MeasuredPeak = {
         ...m,
         corrDeg,
         betaRad,
@@ -373,12 +450,13 @@ export default function PXRDLab() {
 
   const latticeFit = useMemo(() => {
     const pts = measured
-      .filter((m) => m.hkl && !m.isImpurity)
+      .filter((m): m is MeasuredPeak & { hkl: Hkl } => m.hkl !== null && !m.isImpurity)
       .map((m) => {
         const [h, k, l] = m.hkl;
         const dMeas = LAMBDA_NM / (2 * Math.sin(m.thetaRad));
         const Y = 1 / (dMeas * dMeas);
-        let X1, X2;
+        let X1: number;
+        let X2: number;
         if (mat.system === "cubic") {
           X1 = h * h + k * k + l * l;
           X2 = 0;
@@ -411,7 +489,7 @@ export default function PXRDLab() {
     setMeasured([]);
   }
 
-  function switchMode(m) {
+  function switchMode(m: LabMode) {
     setMode(m);
     setMeasured([]);
     setRevealed(false);
@@ -419,7 +497,7 @@ export default function PXRDLab() {
     if (m === "unknown") newUnknownSample();
   }
 
-  function switchMaterial(k) {
+  function switchMaterial(k: MaterialKey) {
     setMaterialKey(k);
     setMeasured([]);
     setRevealed(false);
@@ -427,7 +505,7 @@ export default function PXRDLab() {
     setShowImpurityDemo(false);
   }
 
-  function downloadText(filename, text) {
+  function downloadText(filename: string, text: string) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -536,8 +614,11 @@ export default function PXRDLab() {
                   data={data}
                   margin={{ top: 8, right: 16, bottom: 4, left: -12 }}
                   onClick={(e) => {
-                    if (e && e.activePayload && e.activePayload.length) {
-                      handleMeasure(e.activePayload[0].payload.x);
+                    const idx = typeof e?.activeTooltipIndex === "number" ? e.activeTooltipIndex : -1;
+                    if (idx >= 0 && idx < data.length) {
+                      handleMeasure(data[idx].x);
+                    } else if (e?.activeLabel != null && Number.isFinite(Number(e.activeLabel))) {
+                      handleMeasure(Number(e.activeLabel));
                     }
                   }}
                 >
@@ -567,7 +648,7 @@ export default function PXRDLab() {
                       fontSize: 12,
                     }}
                     labelFormatter={(v) => `2\u03B8 = ${v}\u00B0`}
-                    formatter={(v) => [v.toFixed(0), "I"]}
+                    formatter={(v) => [Number(v).toFixed(0), "I"]}
                   />
                   {measured.map((m, i) => (
                     <ReferenceArea
@@ -778,7 +859,7 @@ export default function PXRDLab() {
                     <Eye size={14} /> Reveal ground truth
                   </button>
                   <div className="grid grid-cols-2 gap-1.5 mt-3">
-                    {["pure", "impure"].map((choice) => <button key={choice} onClick={() => setPhaseGuess(choice)} className={`rounded-lg py-1.5 text-xs font-medium ${phaseGuess === choice ? "bg-[var(--surface-inverse)] text-[var(--text-on-inverse)]" : "bg-[var(--bg-surface-2)] text-[var(--text-tertiary)]"}`}>{choice === "pure" ? "Phase-pure" : "Secondary phase"}</button>)}
+                    {(["pure", "impure"] as const).map((choice) => <button key={choice} onClick={() => setPhaseGuess(choice)} className={`rounded-lg py-1.5 text-xs font-medium ${phaseGuess === choice ? "bg-[var(--surface-inverse)] text-[var(--text-on-inverse)]" : "bg-[var(--bg-surface-2)] text-[var(--text-tertiary)]"}`}>{choice === "pure" ? "Phase-pure" : "Secondary phase"}</button>)}
                   </div>
                   {(measured.length < 3 || !phaseGuess) && <p className="text-[11px] text-[var(--text-muted)] mt-2">Measure at least 3 peaks and record a phase-purity hypothesis to reveal.</p>}
                 </>

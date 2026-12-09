@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -24,25 +24,62 @@ import {
   Target,
   Waves,
 } from "lucide-react";
-import { solveHarmonicOscillator, solveInfiniteWell } from "../utils/numerov";
+import {
+  solveHarmonicOscillator,
+  solveInfiniteWell,
+  type NumerovSolution,
+  type WavefunctionPoint,
+} from "../utils/numerov";
+
+type ProblemKind = "well" | "oscillator";
+type PlotTab = "wavefunction" | "potential";
+
+interface PotentialPlotPoint {
+  x: number;
+  potential: number;
+  shiftedPsi: number | null;
+}
+
+interface TeachingStepResult {
+  next: number;
+  a: number;
+  b: number;
+  c: number;
+  numerator: number;
+  k: number;
+  h: number;
+}
+
+interface TeachingStepInfo extends TeachingStepResult {
+  index: number;
+  previous: number;
+  current: number;
+  nextX: number;
+}
 
 const WELL_STATES = [1, 2, 3, 4, 5, 6];
 const OSCILLATOR_STATES = [0, 1, 2, 3, 4, 5];
 
-function formatScientific(value) {
+function formatScientific(value: number): string {
   if (!Number.isFinite(value)) return "—";
   return value.toExponential(2);
 }
 
-function nearestPsi(points, position) {
-  if (position < points[0].x || position > points.at(-1).x) return null;
-  const span = points.at(-1).x - points[0].x;
+function nearestPsi(points: WavefunctionPoint[], position: number): number | null {
+  const last = points[points.length - 1];
+  if (position < points[0].x || position > last.x) return null;
+  const span = last.x - points[0].x;
   const ratio = (position - points[0].x) / span;
   const index = Math.min(points.length - 1, Math.max(0, Math.round(ratio * (points.length - 1))));
   return points[index].psi;
 }
 
-function makePotentialPlot(problem, solution, width, omega) {
+function makePotentialPlot(
+  problem: ProblemKind,
+  solution: NumerovSolution,
+  width: number,
+  omega: number,
+): PotentialPlotPoint[] {
   if (problem === "well") {
     const halfWidth = width / 2;
     const domainHalfWidth = width * 0.68;
@@ -71,11 +108,11 @@ function makePotentialPlot(problem, solution, width, omega) {
 // This deliberately uses a modest grid. It is a separate, visible Numerov
 // experiment: students can inspect every value, rather than watching the
 // production solver silently generate a finished eigenfunction.
-function makeTeachingGrid(intervals = 80) {
+function makeTeachingGrid(intervals = 80): number[] {
   return Array.from({ length: intervals + 1 }, (_, index) => index / intervals);
 }
 
-function teachingNumerovStep(x, psi, index, energy) {
+function teachingNumerovStep(x: number[], psi: number[], index: number, energy: number): TeachingStepResult {
   const h = x[1] - x[0];
   const k = -2 * energy; // V(x) = 0 in the interior of the infinite well.
   const h2 = h * h;
@@ -86,9 +123,9 @@ function teachingNumerovStep(x, psi, index, energy) {
   return { next: numerator / c, a, b, c, numerator, k, h };
 }
 
-function propagateTeachingTrial(energy, x) {
+function propagateTeachingTrial(energy: number, x: number[]): number[] {
   const h = x[1] - x[0];
-  const psi = new Array(x.length).fill(0);
+  const psi = new Array<number>(x.length).fill(0);
   psi[0] = 0;
   psi[1] = h;
   for (let index = 1; index < x.length - 1; index += 1) {
@@ -97,7 +134,7 @@ function propagateTeachingTrial(energy, x) {
   return psi;
 }
 
-function normalizeTeachingWavefunction(x, psi) {
+function normalizeTeachingWavefunction(x: number[], psi: number[]): number[] {
   const h = x[1] - x[0];
   let integral = 0;
   for (let index = 0; index < psi.length - 1; index += 1) {
@@ -106,12 +143,15 @@ function normalizeTeachingWavefunction(x, psi) {
   return integral > 0 ? psi.map((value) => value / Math.sqrt(integral)) : psi;
 }
 
-function teachingEigenvalueForState(targetState, x) {
-  const residual = (trialEnergy) => propagateTeachingTrial(trialEnergy, x).at(-1);
+function teachingEigenvalueForState(targetState: number, x: number[]): number | null {
+  const residual = (trialEnergy: number) => {
+    const trial = propagateTeachingTrial(trialEnergy, x);
+    return trial[trial.length - 1];
+  };
   const low = 0.1;
   const high = 80;
   const increment = 0.08;
-  const brackets = [];
+  const brackets: Array<[number, number]> = [];
   let left = low;
   let leftResidual = residual(left);
   for (let right = low + increment; right <= high; right += increment) {
@@ -142,19 +182,19 @@ function NumerovWalkthrough() {
   const x = useMemo(() => makeTeachingGrid(intervals), [intervals]);
   const h = x[1] - x[0];
   const [energy, setEnergy] = useState((Math.PI ** 2) / 2);
-  const [psi, setPsi] = useState(() => {
-    const initial = new Array(x.length).fill(0);
+  const [psi, setPsi] = useState<number[]>(() => {
+    const initial = new Array<number>(x.length).fill(0);
     initial[1] = h;
     return initial;
   });
   const [index, setIndex] = useState(1);
-  const [stepInfo, setStepInfo] = useState(null);
+  const [stepInfo, setStepInfo] = useState<TeachingStepInfo | null>(null);
   const [running, setRunning] = useState(false);
-  const timer = useRef(null);
+  const timer = useRef<number | null>(null);
 
   const reset = useCallback(() => {
     setRunning(false);
-    const initial = new Array(x.length).fill(0);
+    const initial = new Array<number>(x.length).fill(0);
     initial[1] = h;
     setPsi(initial);
     setIndex(1);
@@ -178,7 +218,9 @@ function NumerovWalkthrough() {
   useEffect(() => {
     if (!running) return undefined;
     timer.current = window.setInterval(step, 75);
-    return () => window.clearInterval(timer.current);
+    return () => {
+      if (timer.current !== null) window.clearInterval(timer.current);
+    };
   }, [running, step]);
 
   const complete = () => {
@@ -186,7 +228,7 @@ function NumerovWalkthrough() {
     setIndex(x.length - 1);
     setRunning(false);
   };
-  const mismatch = index === x.length - 1 ? psi.at(-1) : null;
+  const mismatch = index === x.length - 1 ? psi[psi.length - 1] : null;
   const exactEnergy = (targetState ** 2 * Math.PI ** 2) / 2;
   const displayedPsi = index === x.length - 1 ? normalizeTeachingWavefunction(x, psi) : psi;
   const plotData = x.map((position, pointIndex) => ({
@@ -260,13 +302,21 @@ function NumerovWalkthrough() {
   );
 }
 
-function ScientificTooltip({ active, payload, label, potentialView, scaledEnergy }) {
+interface ScientificTooltipProps {
+  active?: boolean;
+  payload?: Array<{ dataKey?: string | number; color?: string; value?: number | string }>;
+  label?: number | string;
+  potentialView?: boolean;
+  scaledEnergy?: boolean;
+}
+
+function ScientificTooltip({ active, payload, label, potentialView, scaledEnergy }: ScientificTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-data text-xs shadow-xl">
       <div className="mb-1 text-[var(--text-quaternary)]">x = {Number(label).toFixed(3)}</div>
       {payload.map((entry) => (
-        <div key={entry.dataKey} style={{ color: entry.color }}>
+        <div key={String(entry.dataKey)} style={{ color: entry.color }}>
           {entry.dataKey === "psi" && `ψ(x) = ${Number(entry.value).toFixed(5)}`}
           {entry.dataKey === "probability" && `|ψ(x)|² = ${Number(entry.value).toFixed(5)}`}
           {entry.dataKey === "potential" && `${scaledEnergy ? "V(x)/E₁" : "V(x)"} = ${Number(entry.value).toFixed(5)}`}
@@ -278,8 +328,8 @@ function ScientificTooltip({ active, payload, label, potentialView, scaledEnergy
 }
 
 export default function SchrodingerLab() {
-  const [problem, setProblem] = useState("well");
-  const [plotTab, setPlotTab] = useState("wavefunction");
+  const [problem, setProblem] = useState<ProblemKind>("well");
+  const [plotTab, setPlotTab] = useState<PlotTab>("wavefunction");
   const [wellState, setWellState] = useState(1);
   const [oscillatorState, setOscillatorState] = useState(0);
   const [width, setWidth] = useState(2);
@@ -297,7 +347,7 @@ export default function SchrodingerLab() {
     [problem, solution, width, omega],
   );
   const levelStates = problem === "well" ? WELL_STATES : OSCILLATOR_STATES;
-  const exactEnergyFor = (state) => problem === "well"
+  const exactEnergyFor = (state: number) => problem === "well"
     ? (state ** 2 * Math.PI ** 2) / (2 * width ** 2)
     : omega * (state + 0.5);
   const wellEnergyUnit = Math.PI ** 2 / (2 * width ** 2);

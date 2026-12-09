@@ -4,7 +4,7 @@
      data-theme = "dark" | "light"
 
    Accent is fixed per mode (teal in dark, a blue-grey in light) rather
-   than user-selectable — see ThemeContext.jsx / ThemeSwitcher.jsx.
+   than user-selectable — see ThemeContext.tsx / ThemeSwitcher.tsx.
 
    Every lab component should read colors from these variables (via
    Tailwind arbitrary values like `bg-[var(--bg-surface)]`, or directly as

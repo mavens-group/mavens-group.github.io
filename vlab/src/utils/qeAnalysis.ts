@@ -1,7 +1,15 @@
+import type { QeLevel } from "./qeParser";
+
 const BOHR_PER_ANGSTROM = 1.889726125;
 const RY_TO_EV = 13.605693122994;
 
-export function buildScfInput(source, cutoffRy, cellAngstrom) {
+export interface DosPoint {
+  energy: number;
+  dos: number;
+  integratedDos: number;
+}
+
+export function buildScfInput(source: string, cutoffRy: number, cellAngstrom: number): string {
   const shift = (cellAngstrom - 14) / 2;
   let inPositions = false;
   return source.split("\n").map((line) => {
@@ -22,19 +30,19 @@ export function buildScfInput(source, cutoffRy, cellAngstrom) {
   }).join("\n");
 }
 
-export function buildDosInput(source, sigmaEv) {
+export function buildDosInput(source: string, sigmaEv: number): string {
   const sigmaRy = sigmaEv / RY_TO_EV;
   return source.replace(/^\s*degauss\s*=.*$/im, `  degauss = ${sigmaRy.toFixed(5)}`);
 }
 
-export function broadenLevels(levels, sigmaEv, step = 0.05) {
+export function broadenLevels(levels: QeLevel[] | null | undefined, sigmaEv: number, step = 0.05): DosPoint[] {
   if (!levels?.length) return [];
   const sigma = Math.max(0.03, sigmaEv);
   const minimum = Math.floor((Math.min(...levels.map((level) => level.energy)) - 2) / step) * step;
   const maximum = Math.ceil((Math.max(...levels.map((level) => level.energy)) + 2) / step) * step;
   const normalization = 1 / (sigma * Math.sqrt(2 * Math.PI));
   let integratedDos = 0;
-  const samples = [];
+  const samples: DosPoint[] = [];
   for (let energy = minimum; energy <= maximum + step / 2; energy += step) {
     const dos = levels.reduce((sum, level) => {
       const offset = (energy - level.energy) / sigma;
@@ -50,20 +58,24 @@ export function broadenLevels(levels, sigmaEv, step = 0.05) {
   return samples;
 }
 
-export function levelsToCsv(levels) {
+export function levelsToCsv(levels: QeLevel[]): string {
   return `index,energy_ev,occupied\n${levels.map((level) => `${level.index},${level.energy},${level.occupied ? 1 : 0}`).join("\n")}\n`;
 }
 
-export function dosToCsv(dos) {
+export function dosToCsv(dos: DosPoint[]): string {
   return `energy_ev,dos_states_per_ev,integrated_dos\n${dos.map((point) => `${point.energy},${point.dos},${point.integratedDos}`).join("\n")}\n`;
 }
 
-export function convergenceDelta(sweep, key) {
+export function convergenceDelta<T extends Record<string, unknown>, K extends keyof T>(
+  sweep: T[],
+  key: K,
+): Array<T & { energyDeltaMilliRy: number | null }> {
   const convergedValue = sweep.at(-1)?.[key];
   return sweep.map((point) => ({
     ...point,
-    energyDeltaMilliRy: convergedValue == null || point[key] == null
-      ? null
-      : Math.abs(point[key] - convergedValue) * 1000,
+    energyDeltaMilliRy:
+      typeof convergedValue !== "number" || typeof point[key] !== "number"
+        ? null
+        : Math.abs((point[key] as number) - convergedValue) * 1000,
   }));
 }

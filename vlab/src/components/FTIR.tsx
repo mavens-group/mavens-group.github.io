@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -28,7 +28,55 @@ import {
 // Reference data — representative literature-typical band positions for
 // teaching purposes, not a substitute for a real reference spectrum
 // ---------------------------------------------------------------------------
-const CAPPING_AGENTS = {
+type CappingKey = "PVP" | "PEG" | "OleicAcid" | "CTAB" | "Chitosan";
+type MetalOxideKey = "ZnO" | "CeO2" | "TiO2" | "Fe3O4";
+type LabMode = "explore" | "unknown";
+
+interface IrPeak {
+  center: number;
+  width: number;
+  depth: number;
+}
+
+interface CappingAgentSpec {
+  label: string;
+  full: string;
+  peaks: IrPeak[];
+  clue: string;
+}
+
+interface MetalOxideSpec {
+  label: string;
+  full: string;
+  peak: IrPeak;
+}
+
+interface FunctionalGroup {
+  range: [number, number];
+  label: string;
+}
+
+interface XYPoint {
+  x: number;
+  y: number;
+}
+
+interface MeasuredBand {
+  center: number;
+  transmittance: number;
+  widthCm: number;
+  leftX: number;
+  rightX: number;
+  group: FunctionalGroup | null;
+}
+
+interface UnknownSample {
+  metalKey: MetalOxideKey;
+  cappingKey: CappingKey;
+  coverage: number;
+}
+
+const CAPPING_AGENTS: Record<CappingKey, CappingAgentSpec> = {
   PVP: {
     label: "PVP",
     full: "Polyvinylpyrrolidone",
@@ -95,14 +143,14 @@ const CAPPING_AGENTS = {
   },
 };
 
-const METAL_OXIDES_IR = {
+const METAL_OXIDES_IR: Record<MetalOxideKey, MetalOxideSpec> = {
   ZnO: { label: "ZnO", full: "Zinc oxide", peak: { center: 460, width: 110, depth: 38 } },
   CeO2: { label: "CeO₂", full: "Cerium oxide", peak: { center: 545, width: 90, depth: 30 } },
   TiO2: { label: "TiO₂", full: "Titania (anatase)", peak: { center: 495, width: 140, depth: 42 } },
   Fe3O4: { label: "Fe₃O₄", full: "Magnetite", peak: { center: 575, width: 100, depth: 36 } },
 };
 
-const FUNCTIONAL_GROUPS = [
+const FUNCTIONAL_GROUPS: FunctionalGroup[] = [
   { range: [3200, 3550], label: "O–H stretch (H-bonded, broad)" },
   { range: [3300, 3500], label: "N–H stretch (amine/amide)" },
   { range: [2990, 3100], label: "=C–H stretch (alkene)" },
@@ -117,12 +165,12 @@ const FUNCTIONAL_GROUPS = [
   { range: [400, 700], label: "M–O lattice stretch (metal oxide)" },
 ];
 
-const MAT_KEYS = Object.keys(METAL_OXIDES_IR);
-const CAP_KEYS = Object.keys(CAPPING_AGENTS);
+const MAT_KEYS = Object.keys(METAL_OXIDES_IR) as MetalOxideKey[];
+const CAP_KEYS = Object.keys(CAPPING_AGENTS) as CappingKey[];
 
-function matchGroup(center) {
-  let best = null,
-    bestDist = Infinity;
+function matchGroup(center: number): FunctionalGroup | null {
+  let best: FunctionalGroup | null = null;
+  let bestDist = Infinity;
   for (const g of FUNCTIONAL_GROUPS) {
     const dist =
       center >= g.range[0] && center <= g.range[1]
@@ -136,7 +184,7 @@ function matchGroup(center) {
   return bestDist <= 40 ? best : null;
 }
 
-function makeRng(seed) {
+function makeRng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -144,7 +192,19 @@ function makeRng(seed) {
   };
 }
 
-function generateSpectrum({ metalKey, cappingKey, coverage, noiseOn, seed }) {
+function generateSpectrum({
+  metalKey,
+  cappingKey,
+  coverage,
+  noiseOn,
+  seed,
+}: {
+  metalKey: MetalOxideKey;
+  cappingKey: CappingKey;
+  coverage: number;
+  noiseOn: boolean;
+  seed: number;
+}) {
   const rng = makeRng(seed);
   const capping = CAPPING_AGENTS[cappingKey];
   const metalPeak = METAL_OXIDES_IR[metalKey].peak;
@@ -152,7 +212,7 @@ function generateSpectrum({ metalKey, cappingKey, coverage, noiseOn, seed }) {
     ...capping.peaks.map((p) => ({ ...p, depth: p.depth * coverage, isMetal: false })),
     { ...metalPeak, isMetal: true },
   ];
-  const data = [];
+  const data: XYPoint[] = [];
   for (let x = 400; x <= 4000; x += 2) {
     let y = 97 - 4 * Math.sin(x / 900);
     for (const p of allPeaks) {
@@ -165,7 +225,7 @@ function generateSpectrum({ metalKey, cappingKey, coverage, noiseOn, seed }) {
   return { data, peaks: allPeaks };
 }
 
-function measureDipAt(data, clickX) {
+function measureDipAt(data: XYPoint[], clickX: number): Omit<MeasuredBand, "group"> | null {
   const localWin = data.filter((p) => Math.abs(p.x - clickX) <= 45);
   if (!localWin.length) return null;
   const dip = localWin.reduce((a, b) => (b.y < a.y ? b : a));
@@ -173,8 +233,8 @@ function measureDipAt(data, clickX) {
   const baseline = Math.max(...wideWin.map((p) => p.y));
   const halfDepth = baseline - (baseline - dip.y) / 2;
   const idx = data.findIndex((p) => p.x === dip.x);
-  let leftX = null,
-    rightX = null;
+  let leftX: number | null = null;
+  let rightX: number | null = null;
   for (let i = idx; i > 0; i--) {
     if (data[i].y > halfDepth) {
       const p0 = data[i],
@@ -196,19 +256,19 @@ function measureDipAt(data, clickX) {
 }
 
 export default function FTIRLab() {
-  const [metalKey, setMetalKey] = useState("ZnO");
-  const [mode, setMode] = useState("explore");
+  const [metalKey, setMetalKey] = useState<MetalOxideKey>("ZnO");
+  const [mode, setMode] = useState<LabMode>("explore");
 
-  const [cappingKey, setCappingKey] = useState("PVP");
+  const [cappingKey, setCappingKey] = useState<CappingKey>("PVP");
   const [coverage, setCoverage] = useState(1);
   const [noiseOn, setNoiseOn] = useState(true);
 
   const [seed, setSeed] = useState(11);
-  const [unknown, setUnknown] = useState({ metalKey: "ZnO", cappingKey: "OleicAcid", coverage: 1 });
-  const [guess, setGuess] = useState(null);
-  const [coreGuess, setCoreGuess] = useState(null);
+  const [unknown, setUnknown] = useState<UnknownSample>({ metalKey: "ZnO", cappingKey: "OleicAcid", coverage: 1 });
+  const [guess, setGuess] = useState<CappingKey | null>(null);
+  const [coreGuess, setCoreGuess] = useState<MetalOxideKey | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [measured, setMeasured] = useState([]);
+  const [measured, setMeasured] = useState<MeasuredBand[]>([]);
 
   const activeCappingKey = mode === "explore" ? cappingKey : unknown.cappingKey;
   const activeCoverage = mode === "explore" ? coverage : unknown.coverage;
@@ -227,11 +287,11 @@ export default function FTIRLab() {
   );
 
   const handleMeasure = useCallback(
-    (clickX) => {
+    (clickX: number) => {
       const m = measureDipAt(data, clickX);
       if (!m) return;
       const group = matchGroup(m.center);
-      const entry = { ...m, group };
+      const entry: MeasuredBand = { ...m, group };
       setMeasured((prev) => {
         const filtered = prev.filter((p) => Math.abs(p.center - m.center) > 30);
         return [...filtered, entry].sort((a, b) => a.center - b.center);
@@ -252,7 +312,7 @@ export default function FTIRLab() {
     setMeasured([]);
   }
 
-  function switchMode(m) {
+  function switchMode(m: LabMode) {
     setMode(m);
     setMeasured([]);
     setRevealed(false);
@@ -261,7 +321,7 @@ export default function FTIRLab() {
     if (m === "unknown") newUnknownSample();
   }
 
-  function switchMetal(k) {
+  function switchMetal(k: MetalOxideKey) {
     setMetalKey(k);
     setMeasured([]);
     setRevealed(false);
@@ -272,7 +332,7 @@ export default function FTIRLab() {
   const guessCorrect = revealed && guess === unknown.cappingKey && coreGuess === unknown.metalKey;
   const hasLatticeMeasurement = measured.some((measurement) => measurement.center <= 700);
 
-  function downloadText(filename, text) {
+  function downloadText(filename: string, text: string) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -376,8 +436,11 @@ export default function FTIRLab() {
                   data={data}
                   margin={{ top: 8, right: 16, bottom: 4, left: -12 }}
                   onClick={(e) => {
-                    if (e && e.activePayload && e.activePayload.length) {
-                      handleMeasure(e.activePayload[0].payload.x);
+                    const idx = typeof e?.activeTooltipIndex === "number" ? e.activeTooltipIndex : -1;
+                    if (idx >= 0 && idx < data.length) {
+                      handleMeasure(data[idx].x);
+                    } else if (e?.activeLabel != null && Number.isFinite(Number(e.activeLabel))) {
+                      handleMeasure(Number(e.activeLabel));
                     }
                   }}
                 >
@@ -419,7 +482,7 @@ export default function FTIRLab() {
                       fontSize: 12,
                     }}
                     labelFormatter={(v) => `${v} cm⁻¹`}
-                    formatter={(v) => [`${v.toFixed(0)}%T`, ""]}
+                    formatter={(v) => [`${Number(v).toFixed(0)}%T`, ""]}
                   />
                   {measured.map((m, i) => (
                     <ReferenceArea

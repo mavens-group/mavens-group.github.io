@@ -1,15 +1,50 @@
 const DEFAULT_TOLERANCE = 1e-14;
 
-function makeGrid(start, end, intervals) {
+export interface WavefunctionPoint {
+  x: number;
+  psi: number;
+  probability: number;
+  potential: number;
+}
+
+export interface NumerovSolution {
+  energy: number;
+  exactEnergy: number;
+  relativeError: number;
+  boundaryResidual: number;
+  nodes: number;
+  step: number;
+  method: string;
+  points: WavefunctionPoint[];
+}
+
+export interface InfiniteWellParams {
+  quantumNumber: number;
+  width: number;
+  intervals?: number;
+}
+
+export interface HarmonicOscillatorParams {
+  quantumNumber: number;
+  omega: number;
+  halfIntervals?: number;
+}
+
+function makeGrid(start: number, end: number, intervals: number): number[] {
   const step = (end - start) / intervals;
   return Array.from({ length: intervals + 1 }, (_, index) => start + index * step);
 }
 
-function integrateNumerov(x, energy, potential, initial) {
+function integrateNumerov(
+  x: number[],
+  energy: number,
+  potential: (position: number) => number,
+  initial: [number, number],
+): number[] {
   const step = x[1] - x[0];
   const stepSquared = step * step;
   const q = x.map((position) => 2 * (potential(position) - energy));
-  const psi = new Array(x.length).fill(0);
+  const psi = new Array<number>(x.length).fill(0);
   psi[0] = initial[0];
   psi[1] = initial[1];
 
@@ -23,9 +58,14 @@ function integrateNumerov(x, energy, potential, initial) {
   return psi;
 }
 
-function bracketedRoot(residual, low, high, target) {
+function bracketedRoot(
+  residual: (value: number) => number,
+  low: number,
+  high: number,
+  target: number,
+): number {
   const samples = 240;
-  const brackets = [];
+  const brackets: [number, number][] = [];
   let left = low;
   let leftValue = residual(left);
 
@@ -62,7 +102,7 @@ function bracketedRoot(residual, low, high, target) {
   return (a + b) / 2;
 }
 
-function normalizeWavefunction(x, psi) {
+function normalizeWavefunction(x: number[], psi: number[]): number[] {
   let integral = 0;
   for (let index = 1; index < x.length; index += 1) {
     const step = x[index] - x[index - 1];
@@ -79,7 +119,7 @@ function normalizeWavefunction(x, psi) {
   return normalized.map((value) => value * phase);
 }
 
-function countNodes(psi) {
+function countNodes(psi: number[]): number {
   const amplitude = Math.max(...psi.map(Math.abs));
   // Ignore sign changes in the exponentially small numerical tail. Shooting
   // solutions inevitably contain a tiny admixture of the growing solution
@@ -97,7 +137,25 @@ function countNodes(psi) {
   return nodes;
 }
 
-function finishSolution({ x, psi, energy, exactEnergy, potential, boundaryResidual, method }) {
+interface FinishSolutionParams {
+  x: number[];
+  psi: number[];
+  energy: number;
+  exactEnergy: number;
+  potential: (position: number) => number;
+  boundaryResidual: number;
+  method: string;
+}
+
+function finishSolution({
+  x,
+  psi,
+  energy,
+  exactEnergy,
+  potential,
+  boundaryResidual,
+  method,
+}: FinishSolutionParams): NumerovSolution {
   const normalized = normalizeWavefunction(x, psi);
   return {
     energy,
@@ -116,7 +174,11 @@ function finishSolution({ x, psi, energy, exactEnergy, potential, boundaryResidu
   };
 }
 
-export function solveInfiniteWell({ quantumNumber, width, intervals = 800 }) {
+export function solveInfiniteWell({
+  quantumNumber,
+  width,
+  intervals = 800,
+}: InfiniteWellParams): NumerovSolution {
   const halfWidth = width / 2;
   const x = makeGrid(-halfWidth, halfWidth, intervals);
   const potential = () => 0;
@@ -126,13 +188,13 @@ export function solveInfiniteWell({ quantumNumber, width, intervals = 800 }) {
     : ((quantumNumber - 1) ** 2 * Math.PI ** 2) / (2 * width ** 2);
   const nextEnergy = ((quantumNumber + 1) ** 2 * Math.PI ** 2) / (2 * width ** 2);
   const step = x[1] - x[0];
-  const initialFor = (energy) => [
+  const initialFor = (energy: number): [number, number] => [
     0,
     step - (energy * step ** 3) / 3 + (energy ** 2 * step ** 5) / 30,
   ];
-  const residual = (energy) => {
+  const residual = (energy: number): number => {
     const psi = integrateNumerov(x, energy, potential, initialFor(energy));
-    return psi.at(-1);
+    return psi[psi.length - 1];
   };
   const energy = bracketedRoot(
     residual,
@@ -148,19 +210,23 @@ export function solveInfiniteWell({ quantumNumber, width, intervals = 800 }) {
     energy,
     exactEnergy,
     potential,
-    boundaryResidual: psi.at(-1),
+    boundaryResidual: psi[psi.length - 1],
     method: "left-to-right Dirichlet shooting",
   });
 }
 
-export function solveHarmonicOscillator({ quantumNumber, omega, halfIntervals = 600 }) {
+export function solveHarmonicOscillator({
+  quantumNumber,
+  omega,
+  halfIntervals = 600,
+}: HarmonicOscillatorParams): NumerovSolution {
   const extent = 7 / Math.sqrt(omega);
   const halfX = makeGrid(0, extent, halfIntervals);
   const step = halfX[1] - halfX[0];
-  const potential = (position) => 0.5 * omega ** 2 * position ** 2;
+  const potential = (position: number) => 0.5 * omega ** 2 * position ** 2;
   const exactEnergy = omega * (quantumNumber + 0.5);
   const even = quantumNumber % 2 === 0;
-  const initialFor = (energy) => even
+  const initialFor = (energy: number): [number, number] => even
     ? [
         1,
         1 - energy * step ** 2 + ((omega ** 2 + 2 * energy ** 2) * step ** 4) / 12,
@@ -169,12 +235,10 @@ export function solveHarmonicOscillator({ quantumNumber, omega, halfIntervals = 
         0,
         step - (energy * step ** 3) / 3 + (omega ** 2 / 20 + energy ** 2 / 30) * step ** 5,
       ];
-  const residual = (energy) => integrateNumerov(
-    halfX,
-    energy,
-    potential,
-    initialFor(energy),
-  ).at(-1);
+  const residual = (energy: number): number => {
+    const halfPsi = integrateNumerov(halfX, energy, potential, initialFor(energy));
+    return halfPsi[halfPsi.length - 1];
+  };
   const energy = bracketedRoot(
     residual,
     Math.max(1e-8, exactEnergy - 0.8 * omega),
@@ -193,7 +257,7 @@ export function solveHarmonicOscillator({ quantumNumber, omega, halfIntervals = 
     energy,
     exactEnergy,
     potential,
-    boundaryResidual: halfPsi.at(-1),
+    boundaryResidual: halfPsi[halfPsi.length - 1],
     method: `${even ? "even" : "odd"}-parity half-domain shooting`,
   });
 }

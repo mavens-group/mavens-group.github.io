@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 
 import { ThemeProvider } from './theme/ThemeContext';
 import ThemeSwitcher from './components/ThemeSwitcher';
@@ -32,8 +32,20 @@ import hallDocs from './content/docs/hall-effect.md?raw';
 import hallRecord from './content/records/hall-effect.md?raw';
 import { MEDIA_MANIFEST } from './content/media';
 
+export interface LabAppEntry {
+  id: string;
+  name: string;
+  description: string;
+  component: ComponentType;
+  category: string;
+  docs?: string;
+  docsPdf?: string;
+  record?: string;
+  media?: string[];
+}
+
 // 3. Register all available apps in this array
-const APPS = [
+const APPS: LabAppEntry[] = [
   {
     id: 'pxrd',
     name: 'Powder XRD Lab',
@@ -108,7 +120,7 @@ const APPS = [
 ];
 
 function AppShell() {
-  const [activeAppId, setActiveAppId] = useState(null); // null shows the dashboard grid
+  const [activeAppId, setActiveAppId] = useState<string | null>(null); // null shows the dashboard grid
 
   const activeApp = APPS.find((app) => app.id === activeAppId);
   const ActiveComponent = activeApp?.component;
@@ -163,7 +175,7 @@ function AppShell() {
 
       {/* Main Content Area */}
       <main>
-        {activeAppId && ActiveComponent ? (
+        {activeApp && ActiveComponent ? (
           /* Render Active Virtual Lab, wrapped with shared Docs/Record tabs */
           <LabShell docs={activeApp.docs} docsPdf={activeApp.docsPdf} record={activeApp.record} media={activeApp.media}>
             <ActiveComponent />

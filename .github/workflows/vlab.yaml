@@ -34,6 +34,14 @@ jobs:
         working-directory: ./vlab
         run: npm ci
 
+      - name: Typecheck vlab
+        working-directory: ./vlab
+        run: npm run typecheck
+
+      - name: Lint vlab
+        working-directory: ./vlab
+        run: npm run lint
+
       - name: Build vlab
         working-directory: ./vlab
         run: npm run build

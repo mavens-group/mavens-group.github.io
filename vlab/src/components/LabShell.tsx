@@ -1,35 +1,35 @@
-import React, { useState } from "react";
-import { FlaskConical, BookOpen, ClipboardList, Video } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { FlaskConical, BookOpen, ClipboardList, Video, type LucideIcon } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 
-const TABS = [
+type TabId = "sim" | "docs" | "record" | "media";
+
+const TABS: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
   { id: "sim", label: "Simulation", icon: FlaskConical },
   { id: "docs", label: "Documentation", icon: BookOpen },
   { id: "record", label: "Record Book", icon: ClipboardList },
   { id: "media", label: "Media", icon: Video },
 ];
 
+export interface LabShellProps {
+  docs?: string;
+  docsPdf?: string;
+  record?: string;
+  media?: string[];
+  children: ReactNode;
+}
+
 /**
  * Wraps a lab's simulation component with shared Documentation, Record
  * Book, and Media tabs. The simulation itself never needs to know these
  * tabs exist.
- *
- * Props:
- *  - docs:    raw markdown string (import with `?raw` from src/content/docs)
- *  - docsPdf: optional URL to a PDF served from /public/docs/ — if set,
- *             this takes priority and renders natively via <iframe>
- *             instead of the markdown in `docs`
- *  - record:  raw markdown string (import with `?raw` from src/content/records)
- *  - media:   array of video filenames served from /public/media/ (see
- *             src/content/media.js)
- *  - children: the lab's simulation component, e.g. <PXRDLab />
  */
-export default function LabShell({ docs, docsPdf, record, media = [], children }) {
-  const [tab, setTab] = useState("sim");
+export default function LabShell({ docs, docsPdf, record, media = [], children }: LabShellProps) {
+  const [tab, setTab] = useState<TabId>("sim");
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)]">
@@ -67,7 +67,7 @@ export default function LabShell({ docs, docsPdf, record, media = [], children }
   );
 }
 
-function PdfPanel({ src }) {
+function PdfPanel({ src }: { src: string }) {
   // Resolve absolute paths for PDFs to handle deployment sub-paths
   const resolvedSrc = src && src.startsWith('/')
     ? `${import.meta.env.BASE_URL}${src.slice(1)}`
@@ -95,7 +95,7 @@ function PdfPanel({ src }) {
   );
 }
 
-function MarkdownPanel({ content, fallback }) {
+function MarkdownPanel({ content, fallback }: { content?: string; fallback: string }) {
   return (
     <div className="max-w-4xl mx-auto p-6 md:p-10">
       <article className="prose-lab bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-6 md:p-10">
@@ -105,14 +105,14 @@ function MarkdownPanel({ content, fallback }) {
             rehypePlugins={[rehypeKatex]}
             components={{
               // Intercept image rendering to fix absolute paths from the markdown
-              img: ({ node, ...props }) => {
+              img: ({ node: _node, ...props }) => {
                 let imgSrc = props.src;
                 if (imgSrc && imgSrc.startsWith('/')) {
                   // Remove the leading slash so it appends cleanly to BASE_URL
                   imgSrc = `${import.meta.env.BASE_URL}${imgSrc.slice(1)}`;
                 }
                 return <img {...props} src={imgSrc} alt={props.alt || ""} className="max-w-full h-auto rounded-lg my-4" />;
-              }
+              },
             }}
           >
             {content}
@@ -125,7 +125,7 @@ function MarkdownPanel({ content, fallback }) {
   );
 }
 
-function MediaPanel({ files }) {
+function MediaPanel({ files }: { files: string[] }) {
   if (!files || files.length === 0) {
     return (
       <div className="max-w-4xl mx-auto p-6 md:p-10">
@@ -136,7 +136,7 @@ function MediaPanel({ files }) {
           </code>{" "}
           and list them in{" "}
           <code className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded px-1.5 py-0.5 text-[var(--accent-soft)]">
-            src/content/media.js
+            src/content/media.ts
           </code>
           .
         </div>

@@ -1,16 +1,45 @@
-function numbers(text) {
+export interface QeLevel {
+  index: number;
+  energy: number;
+  occupied: boolean;
+}
+
+export interface QeScfTracePoint {
+  iteration: number;
+  energyRy: number | null;
+  accuracyRy: number | null;
+}
+
+export interface ParsedQeOutput {
+  program: string | null;
+  jobDone: boolean;
+  scfConverged: boolean;
+  electrons: number | null;
+  eigenvalues: number[];
+  levels: QeLevel[];
+  homo: number | null;
+  lumo: number | null;
+  gap: number | null;
+  totalEnergyRy: number | null;
+  scfIterations: number | null;
+  scfTrace: QeScfTracePoint[];
+  errors: string[];
+  warnings: string[];
+}
+
+function numbers(text: string): number[] {
   return (text.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?/g) || [])
     .map((value) => Number(value.replace(/[dD]/, "E")))
     .filter(Number.isFinite);
 }
 
-function lastMatch(text, regex) {
-  let found = null;
+function lastMatch(text: string, regex: RegExp): RegExpExecArray | null {
+  let found: RegExpExecArray | null = null;
   for (const match of text.matchAll(regex)) found = match;
   return found;
 }
 
-export function parseQuantumEspressoOutput(text) {
+export function parseQuantumEspressoOutput(text: string | null | undefined): ParsedQeOutput {
   const output = String(text || "");
   const electronMatch = lastMatch(output, /number of electrons\s*=\s*([\d.]+)/gi);
   const electrons = electronMatch ? Number(electronMatch[1]) : null;
@@ -20,7 +49,7 @@ export function parseQuantumEspressoOutput(text) {
   const iterations = [...output.matchAll(/iteration #\s*(\d+)/gi)].map((m) => Number(m[1]));
 
   const iterationHeaders = [...output.matchAll(/iteration #\s*(\d+)/gi)];
-  const scfTrace = iterationHeaders.map((match, index) => {
+  const scfTrace: QeScfTracePoint[] = iterationHeaders.map((match, index) => {
     const block = output.slice(match.index, iterationHeaders[index + 1]?.index ?? output.length);
     const energy = block.match(/total energy\s+=\s*([-+\d.Ee]+)\s+Ry/i);
     const accuracy = block.match(/estimated scf accuracy\s+<\s*([-+\d.Ee]+)\s+Ry/i);
@@ -31,10 +60,11 @@ export function parseQuantumEspressoOutput(text) {
     };
   }).filter((point) => point.energyRy != null);
 
-  let eigenvalues = [];
+  let eigenvalues: number[] = [];
   const bandHeaders = [...output.matchAll(/bands \(ev\):\s*\n/gi)];
   if (bandHeaders.length) {
-    const start = bandHeaders.at(-1).index + bandHeaders.at(-1)[0].length;
+    const lastHeader = bandHeaders[bandHeaders.length - 1];
+    const start = lastHeader.index + lastHeader[0].length;
     const tail = output.slice(start);
     const end = tail.search(/\n\s*(?:occupation numbers|the Fermi energy|highest occupied|Writing output data|End of self-consistent)/i);
     eigenvalues = numbers(end < 0 ? tail.slice(0, 4000) : tail.slice(0, end));

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -28,16 +28,43 @@ import {
 // Fe3O4's "gap" is an apparent optical gap (charge-transfer origin), included
 // only for comparative purposes — flagged in the UI.
 // ---------------------------------------------------------------------------
-const MATERIALS = {
+type MaterialKey = "ZnO" | "TiO2" | "CeO2" | "Fe3O4";
+type LabMode = "explore" | "unknown";
+type TransitionType = "direct" | "indirect";
+type TaucExponent = 2 | 0.5;
+
+interface MaterialSpec {
+  label: string;
+  full: string;
+  EgBulk: number;
+  me: number;
+  mh: number;
+  n: TaucExponent;
+  tNm: number;
+  nOpt: number;
+}
+
+interface SpectrumPoint {
+  x: number;
+  y: number;
+  hv: number;
+}
+
+interface XYPoint {
+  x: number;
+  y: number;
+}
+
+const MATERIALS: Record<MaterialKey, MaterialSpec> = {
   ZnO: { label: "ZnO", full: "Zinc oxide", EgBulk: 3.37, me: 0.24, mh: 0.45, n: 2, tNm: 310, nOpt: 2.0 },
   TiO2: { label: "TiO₂", full: "Titania (anatase)", EgBulk: 3.20, me: 1.0, mh: 0.8, n: 0.5, tNm: 260, nOpt: 2.4 },
   CeO2: { label: "CeO₂", full: "Cerium oxide", EgBulk: 3.19, me: 0.4, mh: 2.0, n: 2, tNm: 340, nOpt: 2.2 },
   Fe3O4: { label: "Fe₃O₄", full: "Magnetite (apparent gap)", EgBulk: 2.0, me: 0.5, mh: 0.5, n: 2, tNm: 290, nOpt: 2.3 },
 };
-const MAT_KEYS = Object.keys(MATERIALS);
+const MAT_KEYS = Object.keys(MATERIALS) as MaterialKey[];
 const H_EV_NM = 1240; // eV·nm, E = 1240/λ
 
-function deltaEgEv(R_nm, me_r, mh_r) {
+function deltaEgEv(R_nm: number, me_r: number, mh_r: number): number {
   const h = 6.626e-34,
     m0 = 9.109e-31,
     R_m = R_nm * 1e-9,
@@ -45,7 +72,8 @@ function deltaEgEv(R_nm, me_r, mh_r) {
   const num = h * h * (1 / (me_r * m0) + 1 / (mh_r * m0));
   return num / (8 * R_m * R_m) / e;
 }
-function particleSizeFromDeltaE(deltaE_eV, me_r, mh_r) {
+
+function particleSizeFromDeltaE(deltaE_eV: number, me_r: number, mh_r: number): number | null {
   if (deltaE_eV <= 0) return null;
   const h = 6.626e-34,
     m0 = 9.109e-31,
@@ -55,7 +83,7 @@ function particleSizeFromDeltaE(deltaE_eV, me_r, mh_r) {
   return Math.sqrt(num / (8 * deltaE_J)) * 1e9;
 }
 
-function makeRng(seed) {
+function makeRng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -63,7 +91,17 @@ function makeRng(seed) {
   };
 }
 
-function generateSpectrum({ materialKey, R, noiseOn, seed }) {
+function generateSpectrum({
+  materialKey,
+  R,
+  noiseOn,
+  seed,
+}: {
+  materialKey: MaterialKey;
+  R: number;
+  noiseOn: boolean;
+  seed: number;
+}) {
   const mat = MATERIALS[materialKey];
   const EgR = mat.EgBulk + deltaEgEv(R, mat.me, mat.mh);
   const nTrue = mat.n;
@@ -71,7 +109,7 @@ function generateSpectrum({ materialKey, R, noiseOn, seed }) {
   const AmaxTarget = 2.2;
   const B = hvTop > EgR ? Math.pow(AmaxTarget * hvTop, nTrue) / (hvTop - EgR) : null;
   const rng = makeRng(seed);
-  const data = [];
+  const data: SpectrumPoint[] = [];
   for (let lam = 250; lam <= 800; lam += 1) {
     const hv = H_EV_NM / lam;
     // Core Tauc-consistent absorbance-like signal (the "clean" idealized part)
@@ -93,7 +131,7 @@ function generateSpectrum({ materialKey, R, noiseOn, seed }) {
   return { data, EgR, nTrue };
 }
 
-function linReg(points) {
+function linReg(points: XYPoint[]): { slope: number; intercept: number } | null {
   const n = points.length;
   const sx = points.reduce((s, p) => s + p.x, 0);
   const sy = points.reduce((s, p) => s + p.y, 0);
@@ -105,7 +143,8 @@ function linReg(points) {
   const intercept = (sy - slope * sx) / n;
   return { slope, intercept };
 }
-function computeR2(points, slope, intercept) {
+
+function computeR2(points: XYPoint[], slope: number, intercept: number): number {
   const meanY = points.reduce((s, p) => s + p.y, 0) / points.length;
   const ssTot = points.reduce((s, p) => s + (p.y - meanY) ** 2, 0);
   const ssRes = points.reduce((s, p) => s + (p.y - (slope * p.x + intercept)) ** 2, 0);
@@ -113,8 +152,8 @@ function computeR2(points, slope, intercept) {
 }
 
 export default function UVVisLab() {
-  const [materialKey, setMaterialKey] = useState("ZnO");
-  const [mode, setMode] = useState("explore");
+  const [materialKey, setMaterialKey] = useState<MaterialKey>("ZnO");
+  const [mode, setMode] = useState<LabMode>("explore");
 
   const [R, setR] = useState(6);
   const [noiseOn, setNoiseOn] = useState(true);
@@ -122,10 +161,10 @@ export default function UVVisLab() {
   const [seed, setSeed] = useState(21);
   const [unknownR, setUnknownR] = useState(4.5);
   const [revealed, setRevealed] = useState(false);
-  const [typeGuess, setTypeGuess] = useState(null);
+  const [typeGuess, setTypeGuess] = useState<TransitionType | null>(null);
 
-  const [nSel, setNSel] = useState(2);
-  const [fitRange, setFitRange] = useState({ start: null, end: null });
+  const [nSel, setNSel] = useState<TaucExponent>(2);
+  const [fitRange, setFitRange] = useState<{ start: number | null; end: number | null }>({ start: null, end: null });
 
   const mat = MATERIALS[materialKey];
   const effR = mode === "explore" ? R : unknownR;
@@ -164,6 +203,7 @@ export default function UVVisLab() {
     const deltaE = fitResult.EgFit - mat.EgBulk;
     if (deltaE <= 0) return null;
     const Rfit = particleSizeFromDeltaE(deltaE, mat.me, mat.mh);
+    if (Rfit == null) return null;
     return { deltaE, Rfit };
   }, [fitResult, mat]);
 
@@ -185,7 +225,7 @@ export default function UVVisLab() {
     return { width, linear, sensibleWidth, positiveShift, score: [linear, sensibleWidth, positiveShift].filter(Boolean).length };
   }, [fitResult, mat.EgBulk]);
 
-  const handleTaucClick = useCallback((hvClicked) => {
+  const handleTaucClick = useCallback((hvClicked: number) => {
     setFitRange((prev) => {
       if (prev.start == null) return { start: hvClicked, end: null };
       if (prev.end == null) {
@@ -205,7 +245,7 @@ export default function UVVisLab() {
     setFitRange({ start: null, end: null });
   }
 
-  function switchMode(m) {
+  function switchMode(m: LabMode) {
     setMode(m);
     setRevealed(false);
     setTypeGuess(null);
@@ -213,14 +253,14 @@ export default function UVVisLab() {
     if (m === "unknown") newUnknownSample();
   }
 
-  function switchMaterial(k) {
+  function switchMaterial(k: MaterialKey) {
     setMaterialKey(k);
     setRevealed(false);
     setTypeGuess(null);
     setFitRange({ start: null, end: null });
   }
 
-  function downloadText(filename, text) {
+  function downloadText(filename: string, text: string) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -229,7 +269,7 @@ export default function UVVisLab() {
     URL.revokeObjectURL(url);
   }
 
-  const trueType = mat.n === 2 ? "direct" : "indirect";
+  const trueType: TransitionType = mat.n === 2 ? "direct" : "indirect";
   const typeCorrect = revealed && typeGuess === trueType;
 
   return (
@@ -331,7 +371,11 @@ export default function UVVisLab() {
                     cursor={{ stroke: "var(--accent, #2dd4bf)", strokeDasharray: "3 3" }}
                     contentStyle={{ background: "var(--bg-surface, #0f172a)", border: "1px solid var(--border, #1e293b)", borderRadius: 8, fontFamily: "JetBrains Mono, monospace", fontSize: 12 }}
                     labelFormatter={(v) => `λ = ${v} nm`}
-                    formatter={(v, name, props) => [`I = ${v.toFixed(3)}  (hν = ${props.payload.hv.toFixed(2)} eV)`, ""]}
+                    formatter={(v, _name, item) => {
+                      const pt = item?.payload as SpectrumPoint | undefined;
+                      const hvStr = pt ? `  (hν = ${pt.hv.toFixed(2)} eV)` : "";
+                      return [`I = ${Number(v).toFixed(3)}${hvStr}`, ""];
+                    }}
                   />
                   <Line type="monotone" dataKey="y" stroke="var(--accent, #2dd4bf)" strokeWidth={1.6} dot={false} isAnimationActive animationDuration={280} />
                 </LineChart>
@@ -373,7 +417,12 @@ export default function UVVisLab() {
                   data={taucData}
                   margin={{ top: 8, right: 16, bottom: 4, left: -6 }}
                   onClick={(e) => {
-                    if (e && e.activePayload && e.activePayload.length) handleTaucClick(e.activePayload[0].payload.x);
+                    const idx = typeof e?.activeTooltipIndex === "number" ? e.activeTooltipIndex : -1;
+                    if (idx >= 0 && idx < taucData.length) {
+                      handleTaucClick(taucData[idx].x);
+                    } else if (e?.activeLabel != null && Number.isFinite(Number(e.activeLabel))) {
+                      handleTaucClick(Number(e.activeLabel));
+                    }
                   }}
                 >
                   <CartesianGrid stroke="var(--border, #1e293b)" vertical={false} />
@@ -463,7 +512,7 @@ export default function UVVisLab() {
                   </button>
                   <label className="text-xs text-[var(--text-tertiary,#94a3b8)] mb-1.5 block">Transition type</label>
                   <div className="grid grid-cols-2 gap-1.5 mb-3">
-                    {["direct", "indirect"].map((t) => (
+                    {(["direct", "indirect"] as const).map((t) => (
                       <button
                         key={t}
                         onClick={() => setTypeGuess(t)}

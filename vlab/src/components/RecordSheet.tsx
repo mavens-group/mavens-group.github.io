@@ -1,11 +1,23 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Download, RotateCcw, Check } from "lucide-react";
+import type { RecordField, RecordSchema } from "../content/recordSchemas";
 
-function emptyRow(columns) {
+interface RecordState {
+  meta: Record<string, string>;
+  rows: Array<Record<string, string>>;
+  sections: Record<string, string>;
+}
+
+export interface RecordSheetProps {
+  schema: RecordSchema;
+  storageKey: string;
+}
+
+function emptyRow(columns: RecordField[]): Record<string, string> {
   return Object.fromEntries(columns.map((c) => [c.key, ""]));
 }
 
-function defaultState(schema) {
+function defaultState(schema: RecordSchema): RecordState {
   return {
     meta: Object.fromEntries(schema.meta.map((m) => [m.key, ""])),
     rows: [emptyRow(schema.tableColumns)],
@@ -13,14 +25,14 @@ function defaultState(schema) {
   };
 }
 
-function loadInitial(storageKey, schema) {
+function loadInitial(storageKey: string | null, schema: RecordSchema): RecordState {
   const base = defaultState(schema);
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = storageKey ? localStorage.getItem(storageKey) : null;
     if (raw) {
       // Merge over the defaults so a record saved before a schema gained new
       // fields (e.g. an uncertainty section) still renders controlled inputs.
-      const saved = JSON.parse(raw);
+      const saved = JSON.parse(raw) as Partial<RecordState>;
       return {
         meta: { ...base.meta, ...saved.meta },
         rows: Array.isArray(saved.rows) && saved.rows.length ? saved.rows : base.rows,
@@ -33,7 +45,7 @@ function loadInitial(storageKey, schema) {
   return base;
 }
 
-function toMarkdown(schema, state) {
+function toMarkdown(schema: RecordSchema, state: RecordState): string {
   const lines = [`# ${schema.title}`, ""];
   schema.meta.forEach((m) => {
     lines.push(`**${m.label}:** ${state.meta[m.key] || "—"}`);
@@ -55,8 +67,8 @@ function toMarkdown(schema, state) {
  * Fillable lab record worksheet. State autosaves to localStorage under
  * `storageKey` so a student's entries survive a page reload.
  */
-export default function RecordSheet({ schema, storageKey }) {
-  const [state, setState] = useState(() => loadInitial(storageKey, schema));
+export default function RecordSheet({ schema, storageKey }: RecordSheetProps) {
+  const [state, setState] = useState<RecordState>(() => loadInitial(storageKey, schema));
   const [savedFlash, setSavedFlash] = useState(false);
 
   useEffect(() => {
@@ -66,11 +78,11 @@ export default function RecordSheet({ schema, storageKey }) {
     return () => clearTimeout(t);
   }, [state, storageKey]);
 
-  const setMeta = (key, value) =>
+  const setMeta = (key: string, value: string) =>
     setState((s) => ({ ...s, meta: { ...s.meta, [key]: value } }));
-  const setSection = (key, value) =>
+  const setSection = (key: string, value: string) =>
     setState((s) => ({ ...s, sections: { ...s.sections, [key]: value } }));
-  const setCell = (i, key, value) =>
+  const setCell = (i: number, key: string, value: string) =>
     setState((s) => {
       const rows = [...s.rows];
       rows[i] = { ...rows[i], [key]: value };
@@ -78,7 +90,7 @@ export default function RecordSheet({ schema, storageKey }) {
     });
   const addRow = () =>
     setState((s) => ({ ...s, rows: [...s.rows, emptyRow(schema.tableColumns)] }));
-  const removeRow = (i) =>
+  const removeRow = (i: number) =>
     setState((s) => ({ ...s, rows: s.rows.filter((_, idx) => idx !== i) }));
   const reset = () => {
     if (!confirm("Clear this record book? This can't be undone.")) return;

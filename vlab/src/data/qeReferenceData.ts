@@ -1,3 +1,6 @@
+import type { DosPoint } from "../utils/qeAnalysis";
+import type { QeLevel } from "../utils/qeParser";
+
 import benzeneScfInput from "./qe/benzene/scf.in?raw";
 import benzeneDosInput from "./qe/benzene/dos.in?raw";
 import benzeneLevels from "./qe/benzene/benzene_levels.csv?raw";
@@ -15,21 +18,53 @@ import ammoniaDosInput from "./qe/ammonia/dos.in?raw";
 import ammoniaLevels from "./qe/ammonia/ammonia_levels.csv?raw";
 import ammoniaDos from "./qe/ammonia/ammonia_dos.csv?raw";
 
-function parseLevels(csv) {
+export type QeSystemKey = "benzene" | "ethylene" | "formaldehyde" | "ammonia";
+
+export interface QeReferenceEntry {
+  scfInput: string;
+  dosInput: string;
+  levelsCsv: string;
+  dosCsv: string;
+  levels: QeLevel[];
+  dos: DosPoint[];
+  homo: number | null;
+  lumo: number | null;
+  gap: number | null;
+  totalEnergyRy: number;
+  iterations: number;
+  program: string;
+  method: string;
+  ecutwfc: number;
+  ecutrho: number;
+  cellAngstrom: number;
+  convThr: string;
+  calculatedAt: string;
+}
+
+interface ReferenceSeed {
+  scfInput: string;
+  dosInput: string;
+  levelsCsv: string;
+  dosCsv: string;
+  totalEnergyRy: number;
+  iterations: number;
+}
+
+function parseLevels(csv: string): QeLevel[] {
   return csv.trim().split("\n").slice(1).map((line) => {
     const [index, energy, occupied] = line.split(",");
     return { index: Number(index), energy: Number(energy), occupied: occupied === "1" };
   });
 }
 
-function parseDos(csv) {
+function parseDos(csv: string): DosPoint[] {
   return csv.trim().split("\n").slice(1).map((line) => {
     const [energy, dos, integratedDos] = line.split(",");
     return { energy: Number(energy), dos: Number(dos), integratedDos: Number(integratedDos) };
   });
 }
 
-function reference({ scfInput, dosInput, levelsCsv, dosCsv, totalEnergyRy, iterations }) {
+function reference({ scfInput, dosInput, levelsCsv, dosCsv, totalEnergyRy, iterations }: ReferenceSeed): QeReferenceEntry {
   const levels = parseLevels(levelsCsv);
   const occupied = levels.filter((level) => level.occupied);
   const unoccupied = levels.filter((level) => !level.occupied);
@@ -57,7 +92,7 @@ function reference({ scfInput, dosInput, levelsCsv, dosCsv, totalEnergyRy, itera
   };
 }
 
-export const QE_REFERENCE_DATA = {
+export const QE_REFERENCE_DATA: Record<QeSystemKey, QeReferenceEntry> = {
   benzene: reference({
     scfInput: benzeneScfInput,
     dosInput: benzeneDosInput,
