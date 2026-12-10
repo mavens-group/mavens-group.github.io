@@ -63,7 +63,29 @@ Every powder scan balances angular resolution, counting statistics, and beam-tim
 
 *   **Step size** ($0.01^\circ, 0.02^\circ, 0.04^\circ, 0.08^\circ$): sets the angular grid spacing across $20^\circ \le 2\theta \le 80^\circ$ ($N = 60/\text{step}$ points). A coarse step ($0.08^\circ$) shortens the scan but undersamples sharp reflections ($D \gtrsim 50\text{ nm}$), artificially broadening the measured FWHM and shifting peak centroids. Maintain at least 5–8 data points across the FWHM of the narrowest reflection.
 *   **Count time per step** ($0.5, 1, 2, 5\text{ s}$): X-ray photon arrival is a Poisson process whose standard deviation scales as $\sqrt{I}$. Increasing dwell time $t$ multiplies both peak and background counts by $t$ while noise grows only as $\sqrt{t}$, so the signal-to-noise ratio improves as $\sqrt{t}$. Total scan time is $N \times t / 60\text{ min}$: longer dwell times are essential when hunting weak secondary-phase peaks near the background floor.
-*   **Divergence slit** ($\tfrac{1}{4}^\circ, \tfrac{1}{2}^\circ, 1^\circ$): opening the incident divergence slit illuminates a wider footprint on the powder bed, increasing intensity ($0.5\times, 1\times, 2\times$) at the cost of a wider instrumental line profile ($\beta_{\text{inst}} = 0.06^\circ, 0.09^\circ, 0.14^\circ$). Always read $\beta_{\text{inst}}$ for the chosen slit from the **Instrument certificate** card so the quadrature deconvolution removes the right instrumental width.
+*   **Divergence slit** ($\tfrac{1}{4}^\circ, \tfrac{1}{2}^\circ, 1^\circ$): opening the incident divergence slit illuminates a wider footprint on the powder bed, increasing intensity ($0.5\times, 1\times, 2\times$) at the cost of a wider instrumental line profile.
+
+### Calibration with a Standard and the Caglioti Equation
+
+Instrumental broadening is not a single constant across $2\theta$; it varies smoothly with angle because of axial divergence, slit widths, and spectral dispersion. In laboratory diffraction, you determine the instrumental resolution function empirically by scanning a strain-free, large-crystallite line-profile standard — here a **$\text{LaB}_6$ standard (NIST SRM 660-type, cubic $a = 0.41569\text{ nm}$)** whose physical broadening is negligible.
+
+Measuring at least four $\text{LaB}_6$ reflections across $20^\circ$–$80^\circ$ determines the **Caglioti parameters** $(U, V, W)$ by least squares:
+
+$$\mathrm{FWHM}_{\text{inst}}^2(\theta) = U\tan^2\theta + V\tan\theta + W$$
+
+Each divergence slit has its own $(U, V, W)$ curve. Until you calibrate the active slit on $\text{LaB}_6$, sample FWHMs remain uncorrected (**Uncalibrated: FWHM not corrected**), systematically biasing Scherrer and Williamson–Hall sizes downward.
+
+### The Cu K$\alpha$ Doublet and Rachinger Stripping
+
+A copper anode without a primary-beam Ge(111) Johansson monochromator emits a closely spaced doublet: Cu K$\alpha_1$ ($\lambda_1 = 0.15406\text{ nm}$) and Cu K$\alpha_2$ ($\lambda_2 = 0.154439\text{ nm}$) at half the K$\alpha_1$ intensity. Every reflection therefore produces a secondary peak shifted to higher angle by
+
+$$\Delta(2\theta) = 2\left[\arcsin\!\left(\frac{\lambda_2}{\lambda_1}\sin\theta\right) - \theta\right]$$
+
+At low angle ($\sim 30^\circ$) the doublet merely broadens and skews the peak; above $\sim 60^\circ$ it splits into a visible shoulder or separate peak. The **Rachinger correction** removes K$\alpha_2$ recursively from low angle upward:
+
+$$I_1(2\theta) = I(2\theta) - 0.5\,I_1\!\left(2\theta - \Delta(2\theta)\right)$$
+
+Enabling **Strip K$\alpha_2$ (Rachinger)** before measuring $\text{LaB}_6$ or sample reflections prevents doublet splitting from inflating high-angle FWHMs and distorting the Williamson–Hall slope.
 
 ## Quantitative Line-Profile Analysis (LPA)
 

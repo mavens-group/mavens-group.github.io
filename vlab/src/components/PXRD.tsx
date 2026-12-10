@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -20,20 +20,33 @@ import {
   Radio,
   Download,
   SlidersHorizontal,
-  ShieldCheck,
+  AlertTriangle,
+  CheckCircle2,
+  Wrench,
 } from "lucide-react";
 import { makeRng } from "../utils/rng";
+import { quadraticFit } from "../utils/stats";
+import { logEvent } from "../utils/labLog";
 import RevealScore, { type ScoreRow } from "./RevealScore";
 
 // ---------------------------------------------------------------------------
 // Physics & instrument constants
 // ---------------------------------------------------------------------------
 const LAMBDA_NM = 0.15406; // Cu Kalpha1, nm
+const LAMBDA2_NM = 0.154439; // Cu Kalpha2, nm
 const SCHERRER_K = 0.9;
 
 type StepSizeDeg = 0.01 | 0.02 | 0.04 | 0.08;
 type CountTimeSec = 0.5 | 1 | 2 | 5;
 type DivergenceSlit = "1/4" | "1/2" | "1";
+
+interface CagliotiParams {
+  U: number;
+  V: number;
+  W: number;
+  r2?: number;
+  nPeaks?: number;
+}
 
 const STEP_OPTIONS: StepSizeDeg[] = [0.01, 0.02, 0.04, 0.08];
 const COUNT_TIME_OPTIONS: CountTimeSec[] = [0.5, 1, 2, 5];
@@ -41,12 +54,30 @@ const SLIT_OPTIONS: DivergenceSlit[] = ["1/4", "1/2", "1"];
 
 const SLIT_SPECS: Record<
   DivergenceSlit,
-  { label: string; instrFwhmDeg: number; intensityFactor: number }
+  { label: string; caglioti: CagliotiParams; intensityFactor: number }
 > = {
-  "1/4": { label: "\u00BC\u00B0", instrFwhmDeg: 0.06, intensityFactor: 0.5 },
-  "1/2": { label: "\u00BD\u00B0", instrFwhmDeg: 0.09, intensityFactor: 1 },
-  "1": { label: "1\u00B0", instrFwhmDeg: 0.14, intensityFactor: 2 },
+  "1/4": {
+    label: "\u00BC\u00B0",
+    caglioti: { U: 0.002, V: -0.001, W: 0.003 },
+    intensityFactor: 0.5,
+  },
+  "1/2": {
+    label: "\u00BD\u00B0",
+    caglioti: { U: 0.004, V: -0.002, W: 0.006 },
+    intensityFactor: 1,
+  },
+  "1": {
+    label: "1\u00B0",
+    caglioti: { U: 0.008, V: -0.004, W: 0.016 },
+    intensityFactor: 2,
+  },
 };
+
+function cagliotiFwhmDeg(thetaRad: number, c: CagliotiParams): number {
+  const tanT = Math.tan(thetaRad);
+  const fwhm2 = c.U * tanT * tanT + c.V * tanT + c.W;
+  return Math.sqrt(Math.max(fwhm2, 1e-6));
+}
 
 // ---------------------------------------------------------------------------
 // Reference crystallographic data (representative literature-typical values —
@@ -54,7 +85,7 @@ const SLIT_SPECS: Record<
 // ---------------------------------------------------------------------------
 type MaterialKey = "ZnO" | "CeO2" | "TiO2" | "Fe3O4";
 type CrystalSystem = "cubic" | "tetragonal" | "hexagonal";
-type LabMode = "explore" | "unknown";
+type LabMode = "explore" | "unknown" | "calibration";
 type Hkl = [number, number, number];
 
 interface PeakSpec {
@@ -177,7 +208,32 @@ const MATERIALS: Record<MaterialKey, MaterialSpec> = {
   },
 };
 
-function dSpacingNm([h, k, l]: Hkl, aA: number, cA: number | undefined, system: CrystalSystem): number | null {
+// NIST SRM 660-type LaB6 line-profile standard (cubic, a = 0.41569 nm = 4.1569 Å)
+const LAB6_STANDARD: MaterialSpec = {
+  label: "LaB\u2086",
+  full: "LaB\u2086 standard (NIST 660-type)",
+  system: "cubic",
+  a: 4.1569,
+  peaks: [
+    { hkl: [1, 0, 0], I: 60 },
+    { hkl: [1, 1, 0], I: 100 },
+    { hkl: [1, 1, 1], I: 40 },
+    { hkl: [2, 0, 0], I: 20 },
+    { hkl: [2, 1, 0], I: 45 },
+    { hkl: [2, 1, 1], I: 25 },
+    { hkl: [2, 2, 0], I: 15 },
+    { hkl: [3, 0, 0], I: 30 },
+    { hkl: [3, 1, 0], I: 25 },
+    { hkl: [3, 1, 1], I: 15 },
+  ],
+};
+
+function dSpacingNm(
+  [h, k, l]: Hkl,
+  aA: number,
+  cA: number | undefined,
+  system: CrystalSystem,
+): number | null {
   const a = aA / 10;
   const c = cA ? cA / 10 : undefined;
   if (system === "cubic") return a / Math.sqrt(h * h + k * k + l * l);
@@ -188,26 +244,67 @@ function dSpacingNm([h, k, l]: Hkl, aA: number, cA: number | undefined, system: 
   return null;
 }
 
-function twoThetaDeg(dNm: number): number | null {
-  const arg = LAMBDA_NM / (2 * dNm);
+function twoThetaDeg(dNm: number, lambdaNm = LAMBDA_NM): number | null {
+  const arg = lambdaNm / (2 * dNm);
   if (arg > 1 || arg < -1) return null;
   return (2 * Math.asin(arg) * 180) / Math.PI;
 }
 
-function referencePeaks(materialKey: MaterialKey): ReferencePeak[] {
-  const mat = MATERIALS[materialKey];
+function referencePeaksFromSpec(mat: MaterialSpec): ReferencePeak[] {
   return mat.peaks
     .map((p): ReferencePeak | null => {
       const d = dSpacingNm(p.hkl, mat.a, mat.c, mat.system);
       if (d == null) return null;
-      const tt = twoThetaDeg(d);
+      const tt = twoThetaDeg(d, LAMBDA_NM);
       return tt == null ? null : { ...p, d, twoTheta: tt };
     })
     .filter((p): p is ReferencePeak => p !== null && p.twoTheta > 20 && p.twoTheta < 80)
     .sort((a, b) => a.twoTheta - b.twoTheta);
 }
 
+function referencePeaks(materialKey: MaterialKey): ReferencePeak[] {
+  return referencePeaksFromSpec(MATERIALS[materialKey]);
+}
+
+const LAB6_REF_PEAKS: ReferencePeak[] = referencePeaksFromSpec(LAB6_STANDARD);
+
+function stripKa2Rachinger(raw: XYPoint[], step: StepSizeDeg): XYPoint[] {
+  if (raw.length === 0) return [];
+  const x0 = raw[0].x;
+  const i1 = new Array<number>(raw.length);
+  const bgInit = raw[0].y / 1.5;
+
+  for (let i = 0; i < raw.length; i++) {
+    const x = raw[i].x;
+    const halfRad = (x * Math.PI) / 360;
+    const arg = Math.min(1, (LAMBDA2_NM / LAMBDA_NM) * Math.sin(halfRad));
+    const deltaDeg = (2 * (Math.asin(arg) - halfRad) * 180) / Math.PI;
+    const xPrev = x - deltaDeg;
+    const pos = (xPrev - x0) / step;
+
+    let val: number;
+    if (pos <= 0) {
+      val = raw[i].y - 0.5 * bgInit;
+    } else {
+      const lo = Math.floor(pos);
+      const frac = pos - lo;
+      if (lo >= i - 1 && i > 0) {
+        // When step > deltaDeg at low angle, solve I1(i) = I(i) - 0.5*((1-f)*I1(i-1) + f*I1(i))
+        const f = Math.min(1, Math.max(0, pos - (i - 1)));
+        val = (raw[i].y - 0.5 * (1 - f) * i1[i - 1]) / (1 + 0.5 * f);
+      } else {
+        const prevInterp = (1 - frac) * i1[lo] + frac * i1[lo + 1];
+        val = raw[i].y - 0.5 * prevInterp;
+      }
+    }
+    i1[i] = Math.max(0, val);
+  }
+
+  return raw.map((pt, idx) => ({ x: pt.x, y: i1[idx] }));
+}
+
 function generatePattern({
+  isCalibration,
   materialKey,
   D,
   strainPct,
@@ -216,9 +313,10 @@ function generatePattern({
   impurityKey,
   step,
   time,
-  instrFwhmDeg,
+  caglioti,
   intensityFactor,
 }: {
+  isCalibration: boolean;
   materialKey: MaterialKey;
   D: number;
   strainPct: number;
@@ -227,41 +325,67 @@ function generatePattern({
   impurityKey: MaterialKey | null;
   step: StepSizeDeg;
   time: CountTimeSec;
-  instrFwhmDeg: number;
+  caglioti: CagliotiParams;
   intensityFactor: number;
 }) {
   const rng = makeRng(seed);
   const strain = strainPct / 100;
-  const primary: SimulatedPeak[] = referencePeaks(materialKey).map((p) => {
-    const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
-    const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (D * Math.cos(thetaRad));
-    const betaStrainRad = 4 * strain * Math.tan(thetaRad);
-    const betaPhysDeg = ((betaSizeRad + betaStrainRad) * 180) / Math.PI;
-    const betaTotalDeg = Math.sqrt(betaPhysDeg ** 2 + instrFwhmDeg ** 2);
-    return { ...p, thetaRad, betaTotalDeg, isImpurity: false };
-  });
 
+  let primary: SimulatedPeak[];
   let impurity: SimulatedPeak[] = [];
-  if (impurityKey) {
-    impurity = referencePeaks(impurityKey).map((p) => {
+
+  if (isCalibration) {
+    // LaB6 standard: infinite D, zero strain => purely instrumental Caglioti broadening
+    primary = LAB6_REF_PEAKS.map((p) => {
       const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
-      const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (14 * Math.cos(thetaRad));
-      const betaPhysDeg = (betaSizeRad * 180) / Math.PI;
-      const betaTotalDeg = Math.sqrt(betaPhysDeg ** 2 + instrFwhmDeg ** 2);
-      return { ...p, I: p.I * 0.16, thetaRad, betaTotalDeg, isImpurity: true };
+      const betaTotalDeg = cagliotiFwhmDeg(thetaRad, caglioti);
+      return { ...p, thetaRad, betaTotalDeg, isImpurity: false };
     });
+  } else {
+    primary = referencePeaks(materialKey).map((p) => {
+      const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
+      const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (D * Math.cos(thetaRad));
+      const betaStrainRad = 4 * strain * Math.tan(thetaRad);
+      const betaPhysDeg = ((betaSizeRad + betaStrainRad) * 180) / Math.PI;
+      const instrDeg = cagliotiFwhmDeg(thetaRad, caglioti);
+      const betaTotalDeg = Math.sqrt(betaPhysDeg ** 2 + instrDeg ** 2);
+      return { ...p, thetaRad, betaTotalDeg, isImpurity: false };
+    });
+
+    if (impurityKey) {
+      impurity = referencePeaks(impurityKey).map((p) => {
+        const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
+        const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (14 * Math.cos(thetaRad));
+        const betaPhysDeg = (betaSizeRad * 180) / Math.PI;
+        const instrDeg = cagliotiFwhmDeg(thetaRad, caglioti);
+        const betaTotalDeg = Math.sqrt(betaPhysDeg ** 2 + instrDeg ** 2);
+        return { ...p, I: p.I * 0.16, thetaRad, betaTotalDeg, isImpurity: true };
+      });
+    }
   }
 
-  const allPeaks = [...primary, ...impurity];
+  // Build Cu Kalpha1 + Kalpha2 doublet components for every reflection
+  const doubletComponents: Array<{ twoTheta: number; I: number; sigma: number }> = [];
+  for (const p of [...primary, ...impurity]) {
+    const sigma = p.betaTotalDeg / 2.3548;
+    doubletComponents.push({ twoTheta: p.twoTheta, I: p.I, sigma });
+    const tt2 = twoThetaDeg(p.d, LAMBDA2_NM);
+    if (tt2 !== null && tt2 > 19 && tt2 < 81) {
+      doubletComponents.push({ twoTheta: tt2, I: p.I * 0.5, sigma });
+    }
+  }
+
   const data: XYPoint[] = [];
   const N = Math.round(60 / step);
   const scale = time * intensityFactor;
   for (let i = 0; i <= N; i++) {
     const x = 20 + i * step;
     let y = (42 + 6 * Math.sin(x / 25)) * scale;
-    for (const p of allPeaks) {
-      const sigma = p.betaTotalDeg / 2.3548;
-      y += p.I * scale * Math.exp(-0.5 * ((x - p.twoTheta) / sigma) ** 2);
+    for (const comp of doubletComponents) {
+      const dx = (x - comp.twoTheta) / comp.sigma;
+      if (Math.abs(dx) < 6) {
+        y += comp.I * scale * Math.exp(-0.5 * dx * dx);
+      }
     }
     if (noiseOn) y += (rng() - 0.5) * 2 * Math.sqrt(Math.max(y, 1)) * 1.3;
     data.push({ x: +x.toFixed(2), y: Math.max(y, 0) });
@@ -314,8 +438,10 @@ function linReg(points: XYPoint[]) {
   const intercept = (sy - slope * sx) / n;
   const meanY = sy / n;
   const ssTot = points.reduce((sum, point) => sum + (point.y - meanY) ** 2, 0);
-  const ssRes = points.reduce((sum, point) => sum + (point.y - (slope * point.x + intercept)) ** 2, 0);
-  // Standard errors need at least one residual degree of freedom (n > 2).
+  const ssRes = points.reduce(
+    (sum, point) => sum + (point.y - (slope * point.x + intercept)) ** 2,
+    0,
+  );
   let slopeErr: number | null = null;
   let interceptErr: number | null = null;
   if (n > 2) {
@@ -323,15 +449,23 @@ function linReg(points: XYPoint[]) {
     slopeErr = Math.sqrt((n * s2) / denom);
     interceptErr = Math.sqrt((s2 * sxx) / denom);
   }
-  return { slope, intercept, slopeErr, interceptErr, dof: n - 2, r2: ssTot < 1e-12 ? 0 : 1 - ssRes / ssTot };
+  return {
+    slope,
+    intercept,
+    slopeErr,
+    interceptErr,
+    dof: n - 2,
+    r2: ssTot < 1e-12 ? 0 : 1 - ssRes / ssTot,
+  };
 }
 
 function meanAndStd(values: number[]): { mean: number; std: number } | null {
   if (!values.length) return null;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.length > 1
-    ? values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1)
-    : 0;
+  const variance =
+    values.length > 1
+      ? values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1)
+      : 0;
   return { mean, std: Math.sqrt(variance) };
 }
 
@@ -361,6 +495,13 @@ function fitLattice(
   return { aNm: 1 / Math.sqrt(p), cNm: 1 / Math.sqrt(q) };
 }
 
+function parseOptionalNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
 const MAT_KEYS = Object.keys(MATERIALS) as MaterialKey[];
 
 export default function PXRDLab() {
@@ -371,10 +512,17 @@ export default function PXRDLab() {
   const [noiseOn, setNoiseOn] = useState(true);
   const [showImpurityDemo, setShowImpurityDemo] = useState(false);
 
-  // Acquisition settings (both modes)
+  // Acquisition settings (all modes)
   const [stepDeg, setStepDeg] = useState<StepSizeDeg>(0.04);
   const [countTimeSec, setCountTimeSec] = useState<CountTimeSec>(1);
   const [slit, setSlit] = useState<DivergenceSlit>("1/2");
+  const [stripKa2, setStripKa2] = useState(false);
+
+  // Student-fitted Caglioti calibration per slit (from LaB6 standard)
+  const [calibrations, setCalibrations] = useState<Partial<Record<DivergenceSlit, CagliotiParams>>>(
+    {},
+  );
+  const [calPeaks, setCalPeaks] = useState<MeasuredPeak[]>([]);
 
   const [seed, setSeed] = useState(7);
   const [unknown, setUnknown] = useState<UnknownSample>({
@@ -386,41 +534,56 @@ export default function PXRDLab() {
   const [revealed, setRevealed] = useState(false);
   const [measured, setMeasured] = useState<MeasuredPeak[]>([]);
 
-  // Student submission form (unknown mode)
+  // Student submission form with ± uncertainties (unknown mode)
   const [studentPhase, setStudentPhase] = useState<MaterialKey | "">("");
   const [studentImpurity, setStudentImpurity] = useState<"none" | MaterialKey | "">("");
   const [studentD, setStudentD] = useState("");
+  const [studentDErr, setStudentDErr] = useState("");
   const [studentStrain, setStudentStrain] = useState("");
+  const [studentStrainErr, setStudentStrainErr] = useState("");
+  const [studentA, setStudentA] = useState("");
+  const [studentAErr, setStudentAErr] = useState("");
+  const [studentC, setStudentC] = useState("");
+  const [studentCErr, setStudentCErr] = useState("");
 
   const mat = MATERIALS[materialKey];
   const otherKeys = MAT_KEYS.filter((k) => k !== materialKey);
 
   const slitSpec = SLIT_SPECS[slit];
-  const instrFwhmDeg = slitSpec.instrFwhmDeg;
+  const activeCal = calibrations[slit] ?? null;
   const stepCountN = Math.round(60 / stepDeg);
   const scanTimeMin = (stepCountN * countTimeSec) / 60;
 
-  const effPhase: MaterialKey = mode === "explore" ? materialKey : unknown.phase;
-  const effD = mode === "explore" ? D : unknown.D;
-  const effStrain = mode === "explore" ? strainPct : unknown.strainPct;
+  const isCalibration = mode === "calibration";
+  const effPhase: MaterialKey = mode === "unknown" ? unknown.phase : materialKey;
+  const effD = mode === "unknown" ? unknown.D : D;
+  const effStrain = mode === "unknown" ? unknown.strainPct : strainPct;
   const effImpurity: MaterialKey | null =
-    mode === "explore" ? (showImpurityDemo ? otherKeys[0] : null) : unknown.impurity;
+    mode === "explore"
+      ? showImpurityDemo
+        ? otherKeys[0]
+        : null
+      : mode === "unknown"
+        ? unknown.impurity
+        : null;
 
-  const { data, primary, impurity } = useMemo(
+  const { data: rawData, primary, impurity } = useMemo(
     () =>
       generatePattern({
+        isCalibration,
         materialKey: effPhase,
         D: effD,
         strainPct: effStrain,
         noiseOn: mode === "unknown" ? true : noiseOn,
-        seed,
+        seed: isCalibration ? 660 : seed,
         impurityKey: effImpurity,
         step: stepDeg,
         time: countTimeSec,
-        instrFwhmDeg,
+        caglioti: slitSpec.caglioti,
         intensityFactor: slitSpec.intensityFactor,
       }),
     [
+      isCalibration,
       effPhase,
       effD,
       effStrain,
@@ -430,21 +593,116 @@ export default function PXRDLab() {
       effImpurity,
       stepDeg,
       countTimeSec,
-      instrFwhmDeg,
+      slitSpec.caglioti,
       slitSpec.intensityFactor,
     ],
   );
 
-  const refStick = useMemo(() => referencePeaks(materialKey), [materialKey]);
+  const data = useMemo(
+    () => (stripKa2 ? stripKa2Rachinger(rawData, stepDeg) : rawData),
+    [rawData, stripKa2, stepDeg],
+  );
+
+  const refStick = useMemo(
+    () => (isCalibration ? LAB6_REF_PEAKS : referencePeaks(materialKey)),
+    [isCalibration, materialKey],
+  );
   const maxI = Math.max(...refStick.map((p) => p.I));
+
+  // Debounced settings-change logging (1 s)
+  const didMountSettingsRef = useRef(false);
+  useEffect(() => {
+    if (!didMountSettingsRef.current) {
+      didMountSettingsRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      logEvent("pxrd", "settings_change", {
+        mode,
+        materialKey,
+        stepDeg,
+        countTimeSec,
+        slit,
+        stripKa2,
+      });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [mode, materialKey, stepDeg, countTimeSec, slit, stripKa2]);
+
+  const activeMeasured = isCalibration ? calPeaks : measured;
 
   const handleMeasure = useCallback(
     (clickX: number) => {
       const m = measureAt(data, clickX);
       if (!m) return;
-      const corrDeg = Math.sqrt(Math.max(m.fwhmDeg ** 2 - instrFwhmDeg ** 2, 1e-6));
-      const betaRad = (corrDeg * Math.PI) / 180;
       const thetaRad = ((m.twoTheta / 2) * Math.PI) / 180;
+
+      if (isCalibration) {
+        // Match against LaB6 standard reflections for display
+        let best: ReferencePeak | null = null;
+        let bestDist = 999;
+        for (const c of LAB6_REF_PEAKS) {
+          const dist = Math.abs(c.twoTheta - m.twoTheta);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = c;
+          }
+        }
+        const entry: MeasuredPeak = {
+          ...m,
+          corrDeg: m.fwhmDeg,
+          betaRad: (m.fwhmDeg * Math.PI) / 180,
+          thetaRad,
+          scherrerD: Infinity,
+          hkl: bestDist < 0.6 && best ? best.hkl : null,
+          isImpurity: false,
+        };
+        logEvent("pxrd", "calibration_peak_measured", {
+          slit,
+          twoTheta: m.twoTheta,
+          fwhmDeg: m.fwhmDeg,
+          stripKa2,
+        });
+        setCalPeaks((prev) => {
+          const filtered = prev.filter((p) => Math.abs(p.twoTheta - m.twoTheta) > 0.4);
+          const next = [...filtered, entry].sort((a, b) => a.twoTheta - b.twoTheta);
+          if (next.length >= 4) {
+            const fit = quadraticFit(
+              next.map((pk) => ({
+                x: Math.tan(pk.thetaRad),
+                y: pk.fwhmDeg * pk.fwhmDeg,
+              })),
+            );
+            if (fit) {
+              const params: CagliotiParams = {
+                U: fit.a,
+                V: fit.b,
+                W: fit.c,
+                r2: fit.r2,
+                nPeaks: next.length,
+              };
+              setCalibrations((cPrev) => ({ ...cPrev, [slit]: params }));
+              logEvent("pxrd", "calibration_fit", {
+                slit,
+                U: params.U,
+                V: params.V,
+                W: params.W,
+                r2: params.r2,
+                nPeaks: next.length,
+              });
+            }
+          }
+          return next;
+        });
+        return;
+      }
+
+      // Sample measurement: use student's fitted Caglioti for current slit, or no correction
+      const instrDeg = activeCal ? cagliotiFwhmDeg(thetaRad, activeCal) : 0;
+      const corrDeg = activeCal
+        ? Math.sqrt(Math.max(m.fwhmDeg ** 2 - instrDeg ** 2, 1e-6))
+        : m.fwhmDeg;
+      const betaRad = (corrDeg * Math.PI) / 180;
       const scherrerD = (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(thetaRad));
 
       let assignedHkl: Hkl | null = null;
@@ -476,12 +734,21 @@ export default function PXRDLab() {
         isImpurity: assignedImpurity,
       };
 
+      logEvent("pxrd", "peak_measured", {
+        mode,
+        twoTheta: m.twoTheta,
+        fwhmDeg: m.fwhmDeg,
+        corrDeg,
+        calibrated: Boolean(activeCal),
+        stripKa2,
+      });
+
       setMeasured((prev) => {
         const filtered = prev.filter((p) => Math.abs(p.twoTheta - m.twoTheta) > 0.4);
         return [...filtered, entry].sort((a, b) => a.twoTheta - b.twoTheta);
       });
     },
-    [data, primary, impurity, instrFwhmDeg, mode],
+    [data, primary, impurity, activeCal, isCalibration, mode, slit, stripKa2],
   );
 
   const handleAssignPeak = useCallback(
@@ -531,13 +798,32 @@ export default function PXRDLab() {
       points: pts,
       slope: r.slope,
       intercept: r.intercept,
-      // Relative error of D equals relative error of the intercept (D = Kλ/intercept).
-      dErr: r.interceptErr === null ? null : (SCHERRER_K * LAMBDA_NM / r.intercept) * (r.interceptErr / r.intercept),
+      dErr:
+        r.interceptErr === null
+          ? null
+          : ((SCHERRER_K * LAMBDA_NM) / r.intercept) * (r.interceptErr / r.intercept),
       strainErrPct: r.slopeErr === null ? null : r.slopeErr * 100,
       dof: r.dof,
       r2: r.r2,
     };
   }, [assignedPrimary, minWhPeaks]);
+
+  // Log W-H fit events when a fit is produced or updated
+  const lastWhLogRef = useRef<string>("");
+  useEffect(() => {
+    if (!whFit) return;
+    const sig = `${whFit.D.toFixed(2)}:${whFit.strainPct.toFixed(4)}:${whFit.dof}`;
+    if (sig === lastWhLogRef.current) return;
+    lastWhLogRef.current = sig;
+    logEvent("pxrd", "wh_fit", {
+      mode,
+      D_nm: +whFit.D.toFixed(2),
+      strainPct: +whFit.strainPct.toFixed(4),
+      r2: +whFit.r2.toFixed(4),
+      dof: whFit.dof,
+      calibrated: Boolean(activeCal),
+    });
+  }, [whFit, mode, activeCal]);
 
   const scherrerStats = useMemo(
     () => meanAndStd(assignedPrimary.map((measurement) => measurement.scherrerD)),
@@ -570,7 +856,13 @@ export default function PXRDLab() {
     setStudentPhase("");
     setStudentImpurity("");
     setStudentD("");
+    setStudentDErr("");
     setStudentStrain("");
+    setStudentStrainErr("");
+    setStudentA("");
+    setStudentAErr("");
+    setStudentC("");
+    setStudentCErr("");
   }
 
   function newUnknownSample() {
@@ -578,6 +870,7 @@ export default function PXRDLab() {
     const phase = MAT_KEYS[Math.floor(rng() * MAT_KEYS.length)];
     const hasImpurity = rng() < 0.4;
     const impurityOptions = MAT_KEYS.filter((k) => k !== phase);
+    const nextSeed = Math.floor(rng() * 1e6);
     setUnknown({
       phase,
       D: +(8 + rng() * 55).toFixed(1),
@@ -586,18 +879,28 @@ export default function PXRDLab() {
         ? impurityOptions[Math.floor(rng() * impurityOptions.length)]
         : null,
     });
-    setSeed(Math.floor(rng() * 1e6));
+    setSeed(nextSeed);
     setRevealed(false);
     resetStudentForm();
     setMeasured([]);
+    // Log without truth
+    logEvent("pxrd", "new_unknown_sample", { seed: nextSeed });
   }
 
   function switchMode(m: LabMode) {
     setMode(m);
-    setMeasured([]);
-    setRevealed(false);
-    resetStudentForm();
-    if (m === "unknown") newUnknownSample();
+    if (m === "calibration") {
+      setCalPeaks([]);
+    } else if (m === "unknown") {
+      setMeasured([]);
+      setRevealed(false);
+      resetStudentForm();
+      newUnknownSample();
+    } else {
+      setMeasured([]);
+      setRevealed(false);
+      resetStudentForm();
+    }
   }
 
   function switchMaterial(k: MaterialKey) {
@@ -606,13 +909,17 @@ export default function PXRDLab() {
       setMeasured([]);
       setRevealed(false);
       setShowImpurityDemo(false);
-    } else {
-      // In unknown mode, switching the reference card preserves measured peak positions
-      // on the trace while clearing primary hkl indices tied to the previous card.
+    } else if (mode === "unknown") {
       setMeasured((prev) =>
         prev.map((row) => (row.hkl !== null ? { ...row, hkl: null, isImpurity: null } : row)),
       );
     }
+  }
+
+  function handleAcquisitionChange(updater: () => void) {
+    updater();
+    setMeasured([]);
+    setCalPeaks([]);
   }
 
   function downloadText(filename: string, text: string) {
@@ -624,18 +931,23 @@ export default function PXRDLab() {
     URL.revokeObjectURL(url);
   }
 
-  const parsedD = studentD.trim() === "" ? null : Number(studentD);
-  const studentDVal = parsedD !== null && Number.isFinite(parsedD) ? parsedD : null;
+  const studentDVal = parseOptionalNumber(studentD);
+  const studentDErrVal = parseOptionalNumber(studentDErr);
+  const rawStrainVal = parseOptionalNumber(studentStrain);
+  const studentStrainVal = rawStrainVal !== null ? Math.abs(rawStrainVal) : null;
+  const studentStrainErrVal = parseOptionalNumber(studentStrainErr);
+  const studentAVal = parseOptionalNumber(studentA);
+  const studentAErrVal = parseOptionalNumber(studentAErr);
+  const studentCVal = parseOptionalNumber(studentC);
+  const studentCErrVal = parseOptionalNumber(studentCErr);
 
-  const parsedStrain = studentStrain.trim() === "" ? null : Number(studentStrain);
-  const studentStrainVal =
-    parsedStrain !== null && Number.isFinite(parsedStrain) ? Math.abs(parsedStrain) : null;
+  const trueMat = MATERIALS[unknown.phase];
 
   const scoreRows: ScoreRow[] = [
     {
       label: "Phase",
       unit: "",
-      truth: MATERIALS[unknown.phase].label,
+      truth: trueMat.label,
       student: studentPhase ? MATERIALS[studentPhase].label : null,
     },
     {
@@ -654,6 +966,7 @@ export default function PXRDLab() {
       unit: "nm",
       truth: unknown.D,
       student: studentDVal,
+      studentErr: studentDErrVal,
       tolerancePct: 15,
     },
     {
@@ -661,14 +974,40 @@ export default function PXRDLab() {
       unit: "%",
       truth: Math.abs(unknown.strainPct),
       student: studentStrainVal,
+      studentErr: studentStrainErrVal,
       tolerancePct: 25,
     },
+    {
+      label: "a",
+      unit: "\u00C5",
+      truth: trueMat.a,
+      student: studentAVal,
+      studentErr: studentAErrVal,
+      tolerancePct: 0.3,
+    },
+    ...(trueMat.c !== undefined
+      ? [
+          {
+            label: "c",
+            unit: "\u00C5",
+            truth: trueMat.c,
+            student: studentCVal,
+            studentErr: studentCErrVal,
+            tolerancePct: 0.3,
+          },
+        ]
+      : []),
   ];
+
+  function handleReveal() {
+    setRevealed(true);
+    logEvent("pxrd", "reveal", { rows: scoreRows });
+  }
 
   const selectCls =
     "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-data text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors";
   const inputCls =
-    "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-data text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]";
+    "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-data text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]";
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] font-body">
@@ -694,36 +1033,72 @@ export default function PXRDLab() {
               Powder XRD &mdash; Phase, Size, Strain &amp; Lattice
             </h1>
             <p className="text-[var(--text-tertiary)] text-sm mt-1 max-w-xl">
-              Click any peak on the trace to measure it. Cu K&alpha;&#8321;, &lambda; = 1.5406&nbsp;&Aring;.
-              Instrument broadening &beta;<sub>inst</sub> = {instrFwhmDeg.toFixed(2)}&deg; ({slitSpec.label}{" "}
-              slit) is applied during acquisition and removed in quadrature once a peak is measured.
+              Cu K&alpha; doublet (&lambda;&#8321; = 1.5406&nbsp;&Aring;, &lambda;&#8322; =
+              1.54439&nbsp;&Aring;). Calibrate the instrumental Caglioti curve with the LaB&#8326;
+              standard for your chosen slit, strip K&alpha;&#8322; if needed, and click peaks to
+              measure them.
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 font-data text-xs text-[var(--text-quaternary)]">
-            <span>SAMPLE&nbsp;#{seed.toString().padStart(5, "0")}</span>
-            <span className={mode === "unknown" ? "text-[var(--warn)]" : "text-[var(--accent)]"}>
-              {mode === "unknown" ? "\u25CF UNKNOWN MODE" : "\u25CF EXPLORE MODE"}
+            <span>
+              {isCalibration ? "SRM 660-TYPE" : `SAMPLE #${seed.toString().padStart(5, "0")}`}
+            </span>
+            <span
+              className={
+                mode === "unknown"
+                  ? "text-[var(--warn)]"
+                  : mode === "calibration"
+                    ? "text-[var(--success)]"
+                    : "text-[var(--accent)]"
+              }
+            >
+              {mode === "unknown"
+                ? "\u25CF UNKNOWN MODE"
+                : mode === "calibration"
+                  ? "\u25CF LaB\u2086 CALIBRATION"
+                  : "\u25CF EXPLORE MODE"}
             </span>
           </div>
         </div>
 
+        {/* Uncalibrated banner */}
+        {!isCalibration && !activeCal && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-[var(--warn-soft)] border border-[var(--warn)] rounded-xl px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-[var(--warn)] font-medium">
+              <AlertTriangle size={15} />
+              <span>
+                Uncalibrated: FWHM not corrected (no LaB&#8326; Caglioti fit for the{" "}
+                {slitSpec.label} slit).
+              </span>
+            </div>
+            <button
+              onClick={() => switchMode("calibration")}
+              className="px-2.5 py-1 rounded-lg bg-[var(--warn)] text-[var(--text-on-warn)] font-medium hover:bg-[var(--warn-strong)] transition-colors"
+            >
+              Scan LaB&#8326; standard
+            </button>
+          </div>
+        )}
+
         {/* Material / reference card + mode selectors */}
         <div className="flex flex-wrap items-center gap-3 mb-6">
-          <div className="flex gap-1.5 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl p-1">
-            {MAT_KEYS.map((k) => (
-              <button
-                key={k}
-                onClick={() => switchMaterial(k)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                  materialKey === k
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
-                    : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {MATERIALS[k].label}
-              </button>
-            ))}
-          </div>
+          {!isCalibration && (
+            <div className="flex gap-1.5 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl p-1">
+              {MAT_KEYS.map((k) => (
+                <button
+                  key={k}
+                  onClick={() => switchMaterial(k)}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    materialKey === k
+                      ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
+                      : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {MATERIALS[k].label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex gap-1.5 bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl p-1">
             <button
               onClick={() => switchMode("explore")}
@@ -745,11 +1120,23 @@ export default function PXRDLab() {
             >
               Unknown sample
             </button>
+            <button
+              onClick={() => switchMode("calibration")}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                mode === "calibration"
+                  ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
+                  : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              LaB&#8326; standard
+            </button>
           </div>
           <span className="text-xs text-[var(--text-quaternary)] font-data">
-            {mode === "unknown"
-              ? `Reference card: ${mat.full} \u00B7 ${mat.system}`
-              : `${mat.full} \u00B7 ${mat.system}`}
+            {isCalibration
+              ? "LaB\u2086 standard (NIST 660-type) \u00B7 cubic a = 4.1569 \u00C5 \u00B7 schematic intensities"
+              : mode === "unknown"
+                ? `Reference card: ${mat.full} \u00B7 ${mat.system}`
+                : `${mat.full} \u00B7 ${mat.system}`}
           </span>
         </div>
 
@@ -760,10 +1147,17 @@ export default function PXRDLab() {
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium">
                   <Crosshair size={15} className="text-[var(--accent)]" />
-                  Diffractogram
+                  {isCalibration
+                    ? "LaB\u2086 standard diffractogram (schematic intensities)"
+                    : "Diffractogram"}
+                  {stripKa2 && (
+                    <span className="text-[10px] font-data px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent-soft)]">
+                      K&alpha;&#8322; stripped
+                    </span>
+                  )}
                 </div>
                 <button
-                  onClick={() => setMeasured([])}
+                  onClick={() => (isCalibration ? setCalPeaks([]) : setMeasured([]))}
                   className="flex items-center gap-1 text-xs text-[var(--text-quaternary)] hover:text-[var(--text-secondary)] transition-colors"
                 >
                   <RotateCcw size={12} /> Clear measurements
@@ -788,7 +1182,11 @@ export default function PXRDLab() {
                     type="number"
                     domain={[20, 80]}
                     stroke="var(--text-muted)"
-                    tick={{ fill: "var(--text-quaternary)", fontSize: 11, fontFamily: "JetBrains Mono, monospace" }}
+                    tick={{
+                      fill: "var(--text-quaternary)",
+                      fontSize: 11,
+                      fontFamily: "JetBrains Mono, monospace",
+                    }}
                     label={{
                       value: "2\u03B8 (\u00B0)",
                       position: "insideBottom",
@@ -810,7 +1208,7 @@ export default function PXRDLab() {
                     labelFormatter={(v) => `2\u03B8 = ${v}\u00B0`}
                     formatter={(v) => [Number(v).toFixed(0), "I"]}
                   />
-                  {measured.map((m, i) => (
+                  {activeMeasured.map((m, i) => (
                     <ReferenceArea
                       key={i}
                       x1={m.leftX}
@@ -821,7 +1219,7 @@ export default function PXRDLab() {
                       strokeOpacity={0.4}
                     />
                   ))}
-                  {measured.map((m, i) => (
+                  {activeMeasured.map((m, i) => (
                     <ReferenceDot
                       key={i}
                       x={m.twoTheta}
@@ -847,16 +1245,25 @@ export default function PXRDLab() {
               {/* reference stick pattern */}
               <div className="mt-1 pt-3 border-t border-[var(--border)]">
                 <div className="text-[10px] text-[var(--text-quaternary)] font-data mb-1.5 uppercase tracking-wide">
-                  Reference pattern &mdash; {mat.label}
-                  {mode === "explore" && effImpurity && (
-                    <span className="text-[var(--danger)]"> &nbsp;+ trace {MATERIALS[effImpurity].label}</span>
-                  )}
-                  {mode === "unknown" && revealed && (
-                    <span className="text-[var(--success)]">
-                      {" "}
-                      &nbsp;(true phase: {MATERIALS[unknown.phase].label}
-                      {unknown.impurity ? ` + ${MATERIALS[unknown.impurity].label}` : ""})
-                    </span>
+                  {isCalibration ? (
+                    <>Reference pattern &mdash; LaB&#8326; (NIST 660-type, schematic intensities)</>
+                  ) : (
+                    <>
+                      Reference pattern &mdash; {mat.label}
+                      {mode === "explore" && effImpurity && (
+                        <span className="text-[var(--danger)]">
+                          {" "}
+                          &nbsp;+ trace {MATERIALS[effImpurity].label}
+                        </span>
+                      )}
+                      {mode === "unknown" && revealed && (
+                        <span className="text-[var(--success)]">
+                          {" "}
+                          &nbsp;(true phase: {MATERIALS[unknown.phase].label}
+                          {unknown.impurity ? ` + ${MATERIALS[unknown.impurity].label}` : ""})
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
                 <div className="relative h-10 bg-[var(--bg-canvas)] rounded-lg border border-[var(--border)]">
@@ -871,7 +1278,8 @@ export default function PXRDLab() {
                       }}
                     />
                   ))}
-                  {effImpurity &&
+                  {!isCalibration &&
+                    effImpurity &&
                     (revealed || mode === "explore") &&
                     referencePeaks(effImpurity).map((p, i) => (
                       <div
@@ -892,9 +1300,11 @@ export default function PXRDLab() {
             <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="text-[var(--text-secondary)] text-sm font-medium">
-                  Measured peaks ({measured.length})
+                  {isCalibration
+                    ? `LaB\u2086 calibration peaks (${calPeaks.length} / 4 min)`
+                    : `Measured peaks (${measured.length})`}
                 </div>
-                {measured.length > 0 && (
+                {!isCalibration && measured.length > 0 && (
                   <button
                     onClick={() =>
                       downloadText(
@@ -919,10 +1329,11 @@ export default function PXRDLab() {
                   </button>
                 )}
               </div>
-              {measured.length === 0 ? (
+              {activeMeasured.length === 0 ? (
                 <p className="text-sm text-[var(--text-quaternary)]">
-                  No peaks measured yet &mdash; click on a peak in the trace above. The console finds the
-                  local maximum and reads the half-maximum width automatically.
+                  {isCalibration
+                    ? "Click at least 4 LaB\u2086 peaks spanning low to high 2\u03B8 to fit the Caglioti instrumental broadening curve for this slit."
+                    : "No peaks measured yet \u2014 click on a peak in the trace above. The console finds the local maximum and reads the half-maximum width automatically."}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -932,13 +1343,22 @@ export default function PXRDLab() {
                         <th className="text-left py-1.5 pr-3">hkl</th>
                         <th className="text-right py-1.5 pr-3">2&theta;</th>
                         <th className="text-right py-1.5 pr-3">FWHM(meas)</th>
-                        <th className="text-right py-1.5 pr-3">FWHM(corr)</th>
-                        <th className="text-right py-1.5 pr-3">D (Scherrer)</th>
+                        {isCalibration ? (
+                          <>
+                            <th className="text-right py-1.5 pr-3">tan &theta;</th>
+                            <th className="text-right py-1.5 pr-3">FWHM&sup2;</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="text-right py-1.5 pr-3">FWHM(corr)</th>
+                            <th className="text-right py-1.5 pr-3">D (Scherrer)</th>
+                          </>
+                        )}
                         <th className="py-1.5"></th>
                       </tr>
                     </thead>
                     <tbody>
-                      {measured.map((m, i) => {
+                      {activeMeasured.map((m, i) => {
                         const selectVal =
                           m.isImpurity === true
                             ? "impurity"
@@ -968,7 +1388,8 @@ export default function PXRDLab() {
                                     const key = p.hkl.join(",");
                                     return (
                                       <option key={key} value={key}>
-                                        ({p.hkl[0]} {p.hkl[1]} {p.hkl[2]}) 2&theta;={p.twoTheta.toFixed(2)}&deg;
+                                        ({p.hkl[0]} {p.hkl[1]} {p.hkl[2]}) 2&theta;=
+                                        {p.twoTheta.toFixed(2)}&deg;
                                       </option>
                                     );
                                   })}
@@ -984,16 +1405,31 @@ export default function PXRDLab() {
                             <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)]">
                               {m.fwhmDeg.toFixed(3)}&deg;
                             </td>
-                            <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)]">
-                              {m.corrDeg.toFixed(3)}&deg;
-                            </td>
-                            <td className="text-right py-1.5 pr-3 text-[var(--text-primary)]">
-                              {m.scherrerD.toFixed(1)} nm
-                            </td>
+                            {isCalibration ? (
+                              <>
+                                <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)]">
+                                  {Math.tan(m.thetaRad).toFixed(4)}
+                                </td>
+                                <td className="text-right py-1.5 pr-3 text-[var(--text-primary)]">
+                                  {(m.fwhmDeg * m.fwhmDeg).toFixed(5)}
+                                </td>
+                              </>
+                            ) : (
+                              <>
+                                <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)]">
+                                  {m.corrDeg.toFixed(3)}&deg;
+                                </td>
+                                <td className="text-right py-1.5 pr-3 text-[var(--text-primary)]">
+                                  {m.scherrerD.toFixed(1)} nm
+                                </td>
+                              </>
+                            )}
                             <td className="py-1.5 text-right">
                               <button
                                 onClick={() =>
-                                  setMeasured((prev) => prev.filter((_, idx) => idx !== i))
+                                  isCalibration
+                                    ? setCalPeaks((prev) => prev.filter((_, idx) => idx !== i))
+                                    : setMeasured((prev) => prev.filter((_, idx) => idx !== i))
                                 }
                                 className="text-[var(--text-muted)] hover:text-[var(--danger)]"
                               >
@@ -1010,9 +1446,9 @@ export default function PXRDLab() {
             </div>
           </div>
 
-          {/* Right column: acquisition + certificate + controls + analysis */}
+          {/* Right column: acquisition + calibration + controls + analysis */}
           <div className="space-y-4">
-            {/* Acquisition settings (both modes) */}
+            {/* Acquisition settings */}
             <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
               <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium">
                 <SlidersHorizontal size={15} className="text-[var(--accent)]" />
@@ -1026,10 +1462,11 @@ export default function PXRDLab() {
                   </label>
                   <select
                     value={stepDeg}
-                    onChange={(e) => {
-                      setStepDeg(Number(e.target.value) as StepSizeDeg);
-                      setMeasured([]);
-                    }}
+                    onChange={(e) =>
+                      handleAcquisitionChange(() =>
+                        setStepDeg(Number(e.target.value) as StepSizeDeg),
+                      )
+                    }
                     className={selectCls}
                   >
                     {STEP_OPTIONS.map((s) => (
@@ -1046,10 +1483,11 @@ export default function PXRDLab() {
                   </label>
                   <select
                     value={countTimeSec}
-                    onChange={(e) => {
-                      setCountTimeSec(Number(e.target.value) as CountTimeSec);
-                      setMeasured([]);
-                    }}
+                    onChange={(e) =>
+                      handleAcquisitionChange(() =>
+                        setCountTimeSec(Number(e.target.value) as CountTimeSec),
+                      )
+                    }
                     className={selectCls}
                   >
                     {COUNT_TIME_OPTIONS.map((t) => (
@@ -1066,10 +1504,9 @@ export default function PXRDLab() {
                   </label>
                   <select
                     value={slit}
-                    onChange={(e) => {
-                      setSlit(e.target.value as DivergenceSlit);
-                      setMeasured([]);
-                    }}
+                    onChange={(e) =>
+                      handleAcquisitionChange(() => setSlit(e.target.value as DivergenceSlit))
+                    }
                     className={selectCls}
                   >
                     {SLIT_OPTIONS.map((sl) => (
@@ -1081,6 +1518,16 @@ export default function PXRDLab() {
                 </div>
               </div>
 
+              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={stripKa2}
+                  onChange={(e) => handleAcquisitionChange(() => setStripKa2(e.target.checked))}
+                  className="accent-[var(--accent)] rounded"
+                />
+                <span>Strip K&alpha;&#8322; (Rachinger)</span>
+              </label>
+
               <div className="flex items-center justify-between pt-1 border-t border-[var(--border)] text-xs font-data">
                 <span className="text-[var(--text-tertiary)]">
                   Scan time = {stepCountN} &times; {countTimeSec} / 60 min
@@ -1091,334 +1538,514 @@ export default function PXRDLab() {
               </div>
             </div>
 
-            {/* Instrument certificate card */}
-            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium mb-2">
-                <ShieldCheck size={15} className="text-[var(--accent)]" />
-                Instrument certificate
+            {/* Instrument calibration (LaB6 Caglioti) card */}
+            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium">
+                  <Wrench size={15} className="text-[var(--accent)]" />
+                  LaB&#8326; calibration ({slitSpec.label} slit)
+                </div>
+                {activeCal && (
+                  <CheckCircle2 size={14} className="text-[var(--success)]" />
+                )}
               </div>
-              <div className="space-y-1 text-xs font-data">
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-quaternary)]">Radiation</span>
-                  <span className="text-[var(--text-secondary)]">Cu K&alpha;&#8321; (1.5406 &Aring;)</span>
+
+              {activeCal ? (
+                <div className="space-y-1 text-xs font-data">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-quaternary)]">U</span>
+                    <span className="text-[var(--text-primary)]">{activeCal.U.toFixed(5)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-quaternary)]">V</span>
+                    <span className="text-[var(--text-primary)]">{activeCal.V.toFixed(5)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-quaternary)]">W</span>
+                    <span className="text-[var(--text-primary)]">{activeCal.W.toFixed(5)}</span>
+                  </div>
+                  {activeCal.r2 !== undefined && (
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">fit R&sup2;</span>
+                      <span className="text-[var(--accent-soft)]">{activeCal.r2.toFixed(4)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-1 border-t border-[var(--border)]">
+                    <span className="text-[var(--text-quaternary)]">&beta;<sub>inst</sub>(40&deg;)</span>
+                    <span className="text-[var(--success)]">
+                      {cagliotiFwhmDeg((20 * Math.PI) / 180, activeCal).toFixed(3)}&deg;
+                    </span>
+                  </div>
+                  <div className="flex gap-2 pt-1.5">
+                    <button
+                      onClick={() => switchMode("calibration")}
+                      className="flex-1 text-xs font-body py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)] transition-colors"
+                    >
+                      Recalibrate
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCalibrations((prev) => {
+                          const next = { ...prev };
+                          delete next[slit];
+                          return next;
+                        });
+                        setCalPeaks([]);
+                        setMeasured([]);
+                      }}
+                      className="px-2.5 text-xs font-body py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-tertiary)] hover:text-[var(--danger)] transition-colors"
+                    >
+                      Clear
+                    </button>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-quaternary)]">Divergence slit</span>
-                  <span className="text-[var(--text-secondary)]">{slitSpec.label}</span>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs text-[var(--warn)]">
+                    Uncalibrated: FWHM not corrected for the {slitSpec.label} slit.
+                  </p>
+                  <p className="text-[11px] text-[var(--text-tertiary)]">
+                    Scan the LaB&#8326; standard (NIST 660-type, schematic intensities) and measure
+                    at least 4 peaks to fit FWHM&sup2; = U tan&sup2;&theta; + V tan&theta; + W.
+                  </p>
+                  {!isCalibration && (
+                    <button
+                      onClick={() => switchMode("calibration")}
+                      className="w-full py-1.5 rounded-lg text-xs font-medium bg-[var(--accent)] text-[var(--text-on-accent)] hover:brightness-110 transition"
+                    >
+                      Scan LaB&#8326; standard
+                    </button>
+                  )}
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-quaternary)]">Instrumental FWHM (&beta;<sub>inst</sub>)</span>
-                  <span className="text-[var(--accent-soft)]">{instrFwhmDeg.toFixed(2)}&deg;</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-quaternary)]">Relative beam intensity</span>
-                  <span className="text-[var(--text-secondary)]">{slitSpec.intensityFactor}&times;</span>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Sample controls / Unknown sample form */}
-            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              {mode === "explore" ? (
-                <>
-                  <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium mb-4">
-                    <FlaskConical size={15} className="text-[var(--accent)]" />
-                    Sample controls
-                  </div>
-                  <label className="text-xs text-[var(--text-tertiary)] flex justify-between mb-1">
-                    Crystallite size D <span className="font-data text-[var(--accent-soft)]">{D} nm</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={5}
-                    max={80}
-                    step={1}
-                    value={D}
-                    onChange={(e) => setD(+e.target.value)}
-                    className="w-full mb-4 accent-[var(--accent)]"
-                  />
-                  <label className="text-xs text-[var(--text-tertiary)] flex justify-between mb-1">
-                    Microstrain &epsilon;{" "}
-                    <span className="font-data text-[var(--accent-soft)]">{strainPct.toFixed(2)}%</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={strainPct}
-                    onChange={(e) => setStrainPct(+e.target.value)}
-                    className="w-full mb-4 accent-[var(--accent)]"
-                  />
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs text-[var(--text-tertiary)]">Counting noise</span>
-                    <button
-                      onClick={() => setNoiseOn((v) => !v)}
-                      className={`text-xs px-2 py-1 rounded-md font-data ${
-                        noiseOn
-                          ? "bg-[var(--accent)]/15 text-[var(--accent-soft)]"
-                          : "bg-[var(--bg-surface-2)] text-[var(--text-quaternary)]"
-                      }`}
-                    >
-                      {noiseOn ? "ON" : "OFF"}
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-[var(--text-tertiary)]">Demo: trace impurity</span>
-                    <button
-                      onClick={() => setShowImpurityDemo((v) => !v)}
-                      className={`text-xs px-2 py-1 rounded-md font-data ${
-                        showImpurityDemo
-                          ? "bg-[var(--danger)]/15 text-[var(--danger)]"
-                          : "bg-[var(--bg-surface-2)] text-[var(--text-quaternary)]"
-                      }`}
-                    >
-                      {showImpurityDemo ? "ON" : "OFF"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium mb-2">
-                    <FlaskConical size={15} className="text-[var(--warn)]" />
-                    Unknown sample
-                  </div>
-                  <p className="text-xs text-[var(--text-tertiary)] mb-3">
-                    An unlabelled metal-oxide nanopowder has been synthesised. Compare reference
-                    patterns above, index the measured peaks, and enter your analysis below.
-                  </p>
-
-                  <div className="space-y-2.5 mb-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
-                          Primary phase
-                        </label>
-                        <select
-                          disabled={revealed}
-                          value={studentPhase}
-                          onChange={(e) => setStudentPhase(e.target.value as MaterialKey | "")}
-                          className={selectCls}
-                        >
-                          <option value="">Select phase</option>
-                          {MAT_KEYS.map((k) => (
-                            <option key={k} value={k}>
-                              {MATERIALS[k].label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
-                          Impurity phase
-                        </label>
-                        <select
-                          disabled={revealed}
-                          value={studentImpurity}
-                          onChange={(e) =>
-                            setStudentImpurity(e.target.value as "none" | MaterialKey | "")
-                          }
-                          className={selectCls}
-                        >
-                          <option value="">Select impurity</option>
-                          <option value="none">none</option>
-                          {MAT_KEYS.map((k) => (
-                            <option key={k} value={k}>
-                              {MATERIALS[k].label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+            {!isCalibration && (
+              <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
+                {mode === "explore" ? (
+                  <>
+                    <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium mb-4">
+                      <FlaskConical size={15} className="text-[var(--accent)]" />
+                      Sample controls
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
-                          D (nm)
-                        </label>
-                        <input
-                          type="number"
-                          step="any"
-                          disabled={revealed}
-                          placeholder="e.g. 24.5"
-                          value={studentD}
-                          onChange={(e) => setStudentD(e.target.value)}
-                          className={inputCls}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
-                          Strain (%)
-                        </label>
-                        <input
-                          type="number"
-                          step="any"
-                          disabled={revealed}
-                          placeholder="e.g. 0.25"
-                          value={studentStrain}
-                          onChange={(e) => setStudentStrain(e.target.value)}
-                          className={inputCls}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {!revealed ? (
-                    <div className="space-y-2">
+                    <label className="text-xs text-[var(--text-tertiary)] flex justify-between mb-1">
+                      Crystallite size D{" "}
+                      <span className="font-data text-[var(--accent-soft)]">{D} nm</span>
+                    </label>
+                    <input
+                      type="range"
+                      min={5}
+                      max={80}
+                      step={1}
+                      value={D}
+                      onChange={(e) => setD(+e.target.value)}
+                      className="w-full mb-4 accent-[var(--accent)]"
+                    />
+                    <label className="text-xs text-[var(--text-tertiary)] flex justify-between mb-1">
+                      Microstrain &epsilon;{" "}
+                      <span className="font-data text-[var(--accent-soft)]">
+                        {strainPct.toFixed(2)}%
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={strainPct}
+                      onChange={(e) => setStrainPct(+e.target.value)}
+                      className="w-full mb-4 accent-[var(--accent)]"
+                    />
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs text-[var(--text-tertiary)]">Counting noise</span>
                       <button
-                        onClick={() => setRevealed(true)}
-                        className="w-full flex items-center justify-center gap-2 text-sm font-medium rounded-lg py-2 transition-colors bg-[var(--surface-inverse)] text-[var(--text-on-inverse)] hover:bg-[var(--surface-inverse-hover)]"
+                        onClick={() => setNoiseOn((v) => !v)}
+                        className={`text-xs px-2 py-1 rounded-md font-data ${
+                          noiseOn
+                            ? "bg-[var(--accent)]/15 text-[var(--accent-soft)]"
+                            : "bg-[var(--bg-surface-2)] text-[var(--text-quaternary)]"
+                        }`}
                       >
-                        <Eye size={14} /> Reveal &amp; score
-                      </button>
-                      <button
-                        onClick={newUnknownSample}
-                        className="w-full flex items-center justify-center gap-2 bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] text-xs font-medium rounded-lg py-1.5 hover:border-[var(--warn)] transition-colors"
-                      >
-                        <RefreshCw size={13} /> New unknown sample
+                        {noiseOn ? "ON" : "OFF"}
                       </button>
                     </div>
-                  ) : null}
-                </>
-              )}
-            </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-[var(--text-tertiary)]">
+                        Demo: trace impurity
+                      </span>
+                      <button
+                        onClick={() => setShowImpurityDemo((v) => !v)}
+                        className={`text-xs px-2 py-1 rounded-md font-data ${
+                          showImpurityDemo
+                            ? "bg-[var(--danger)]/15 text-[var(--danger)]"
+                            : "bg-[var(--bg-surface-2)] text-[var(--text-quaternary)]"
+                        }`}
+                      >
+                        {showImpurityDemo ? "ON" : "OFF"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium mb-2">
+                      <FlaskConical size={15} className="text-[var(--warn)]" />
+                      Unknown sample
+                    </div>
+                    <p className="text-xs text-[var(--text-tertiary)] mb-3">
+                      Calibrate with LaB&#8326;, compare reference patterns, index the peaks, and
+                      enter your answers with &plusmn; uncertainties below.
+                    </p>
+
+                    <div className="space-y-2.5 mb-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            Primary phase
+                          </label>
+                          <select
+                            disabled={revealed}
+                            value={studentPhase}
+                            onChange={(e) => setStudentPhase(e.target.value as MaterialKey | "")}
+                            className={selectCls}
+                          >
+                            <option value="">Select phase</option>
+                            {MAT_KEYS.map((k) => (
+                              <option key={k} value={k}>
+                                {MATERIALS[k].label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            Impurity phase
+                          </label>
+                          <select
+                            disabled={revealed}
+                            value={studentImpurity}
+                            onChange={(e) =>
+                              setStudentImpurity(e.target.value as "none" | MaterialKey | "")
+                            }
+                            className={selectCls}
+                          >
+                            <option value="">Select impurity</option>
+                            <option value="none">none</option>
+                            {MAT_KEYS.map((k) => (
+                              <option key={k} value={k}>
+                                {MATERIALS[k].label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            D (nm)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 24.5"
+                            value={studentD}
+                            onChange={(e) => setStudentD(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            &plusmn; D (nm)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 2.0"
+                            value={studentDErr}
+                            onChange={(e) => setStudentDErr(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            Strain (%)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 0.25"
+                            value={studentStrain}
+                            onChange={(e) => setStudentStrain(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            &plusmn; Strain (%)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 0.04"
+                            value={studentStrainErr}
+                            onChange={(e) => setStudentStrainErr(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            Lattice a (&Aring;)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 3.2495"
+                            value={studentA}
+                            onChange={(e) => setStudentA(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            &plusmn; a (&Aring;)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 0.005"
+                            value={studentAErr}
+                            onChange={(e) => setStudentAErr(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            Lattice c (&Aring;, if non-cubic)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="hex / tet only"
+                            value={studentC}
+                            onChange={(e) => setStudentC(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-[var(--text-tertiary)] block mb-1">
+                            &plusmn; c (&Aring;)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={revealed}
+                            placeholder="e.g. 0.008"
+                            value={studentCErr}
+                            onChange={(e) => setStudentCErr(e.target.value)}
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {!revealed ? (
+                      <div className="space-y-2">
+                        <button
+                          onClick={handleReveal}
+                          className="w-full flex items-center justify-center gap-2 text-sm font-medium rounded-lg py-2 transition-colors bg-[var(--surface-inverse)] text-[var(--text-on-inverse)] hover:bg-[var(--surface-inverse-hover)]"
+                        >
+                          <Eye size={14} /> Reveal &amp; score
+                        </button>
+                        <button
+                          onClick={newUnknownSample}
+                          className="w-full flex items-center justify-center gap-2 bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] text-xs font-medium rounded-lg py-1.5 hover:border-[var(--warn)] transition-colors"
+                        >
+                          <RefreshCw size={13} /> New unknown sample
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            )}
 
             {mode === "unknown" && revealed && (
               <RevealScore rows={scoreRows} onReset={newUnknownSample} />
             )}
 
             {/* Williamson-Hall analysis */}
-            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">Williamson-Hall fit</div>
-              {whFit ? (
-                <div className="space-y-2 font-data text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">D (size, W-H)</span>
-                    <span className="text-[var(--text-primary)]">
-                      {whFit.D.toFixed(1)}
-                      {whFit.dErr !== null && (
-                        <span className="text-[var(--text-quaternary)]"> &plusmn; {whFit.dErr.toFixed(1)}</span>
-                      )}{" "}
-                      nm
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">&epsilon; (strain, W-H)</span>
-                    <span className="text-[var(--text-primary)]">
-                      {whFit.strainPct.toFixed(3)}
-                      {whFit.strainErrPct !== null && (
-                        <span className="text-[var(--text-quaternary)]">
-                          {" "}
-                          &plusmn; {whFit.strainErrPct.toFixed(3)}
-                        </span>
-                      )}
-                      %
-                    </span>
-                  </div>
-                  <div className="text-[10px] leading-relaxed text-[var(--text-quaternary)]">
-                    {whFit.dof > 0
-                      ? `\u00B1 = 1\u03C3 standard error, ${whFit.dof} degree${whFit.dof > 1 ? "s" : ""} of freedom. For a 95 % interval multiply by Student's t (4.30 for 2 dof), not 2.`
-                      : "Two points fit any line exactly: no residual degrees of freedom, so no uncertainty can be estimated. Measure a third peak."}
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">linearity R&sup2;</span>
-                    <span className={whFit.r2 >= 0.98 ? "text-[var(--success)]" : "text-[var(--warn)]"}>
-                      {whFit.r2.toFixed(4)}
-                    </span>
-                  </div>
-                  {(mode === "explore" || revealed) && (
-                    <div className="pt-2 mt-2 border-t border-[var(--border)] text-xs text-[var(--text-quaternary)]">
-                      <div className="flex justify-between">
-                        <span>ground truth D</span>
-                        <span className="text-[var(--success)]">{effD.toFixed(1)} nm</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>ground truth &epsilon;</span>
-                        <span className="text-[var(--success)]">{effStrain.toFixed(3)}%</span>
-                      </div>
+            {!isCalibration && (
+              <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
+                <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">
+                  Williamson-Hall fit
+                </div>
+                {whFit ? (
+                  <div className="space-y-2 font-data text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">D (size, W-H)</span>
+                      <span className="text-[var(--text-primary)]">
+                        {whFit.D.toFixed(1)}
+                        {whFit.dErr !== null && (
+                          <span className="text-[var(--text-quaternary)]">
+                            {" "}
+                            &plusmn; {whFit.dErr.toFixed(1)}
+                          </span>
+                        )}{" "}
+                        nm
+                      </span>
                     </div>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--text-quaternary)]">
-                  {mode === "unknown"
-                    ? "Measure and assign at least 3 primary peaks (ideally spanning low and high 2\u03B8) to separate size and strain broadening."
-                    : "Measure at least 2 indexed peaks (ideally spanning low and high 2\u03B8) to separate size and strain broadening."}
-                </p>
-              )}
-            </div>
-
-            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">Measurement consistency</div>
-              {scherrerStats ? (
-                <div className="space-y-2 font-data text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">mean Scherrer D</span>
-                    <span>{scherrerStats.mean.toFixed(1)} nm</span>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">&epsilon; (strain, W-H)</span>
+                      <span className="text-[var(--text-primary)]">
+                        {whFit.strainPct.toFixed(3)}
+                        {whFit.strainErrPct !== null && (
+                          <span className="text-[var(--text-quaternary)]">
+                            {" "}
+                            &plusmn; {whFit.strainErrPct.toFixed(3)}
+                          </span>
+                        )}
+                        %
+                      </span>
+                    </div>
+                    <div className="text-[10px] leading-relaxed text-[var(--text-quaternary)]">
+                      {whFit.dof > 0
+                        ? `\u00B1 = 1\u03C3 standard error, ${whFit.dof} degree${whFit.dof > 1 ? "s" : ""} of freedom. For a 95 % interval multiply by Student's t (4.30 for 2 dof), not 2.`
+                        : "Two points fit any line exactly: no residual degrees of freedom, so no uncertainty can be estimated. Measure a third peak."}
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">linearity R&sup2;</span>
+                      <span
+                        className={
+                          whFit.r2 >= 0.98 ? "text-[var(--success)]" : "text-[var(--warn)]"
+                        }
+                      >
+                        {whFit.r2.toFixed(4)}
+                      </span>
+                    </div>
+                    {(mode === "explore" || revealed) && (
+                      <div className="pt-2 mt-2 border-t border-[var(--border)] text-xs text-[var(--text-quaternary)]">
+                        <div className="flex justify-between">
+                          <span>ground truth D</span>
+                          <span className="text-[var(--success)]">{effD.toFixed(1)} nm</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>ground truth &epsilon;</span>
+                          <span className="text-[var(--success)]">{effStrain.toFixed(3)}%</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">peak-to-peak SD</span>
-                    <span
-                      className={
-                        scherrerStats.std / scherrerStats.mean < 0.15
-                          ? "text-[var(--success)]"
-                          : "text-[var(--warn)]"
-                      }
-                    >
-                      {scherrerStats.std.toFixed(2)} nm
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-sans text-[var(--text-muted)]">
-                    A large spread flags overlap, anisotropic broadening, poor FWHM picks, or an invalid
-                    single-size assumption.
+                ) : (
+                  <p className="text-xs text-[var(--text-quaternary)]">
+                    {mode === "unknown"
+                      ? "Measure and assign at least 3 primary peaks (ideally spanning low and high 2\u03B8) to separate size and strain broadening."
+                      : "Measure at least 2 indexed peaks (ideally spanning low and high 2\u03B8) to separate size and strain broadening."}
                   </p>
+                )}
+              </div>
+            )}
+
+            {!isCalibration && (
+              <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
+                <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">
+                  Measurement consistency
                 </div>
-              ) : (
-                <p className="text-xs text-[var(--text-quaternary)]">
-                  Assign primary peaks to compare their individual Scherrer sizes before trusting the
-                  Williamson&ndash;Hall fit.
-                </p>
-              )}
-            </div>
+                {scherrerStats ? (
+                  <div className="space-y-2 font-data text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">mean Scherrer D</span>
+                      <span>{scherrerStats.mean.toFixed(1)} nm</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">peak-to-peak SD</span>
+                      <span
+                        className={
+                          scherrerStats.std / scherrerStats.mean < 0.15
+                            ? "text-[var(--success)]"
+                            : "text-[var(--warn)]"
+                        }
+                      >
+                        {scherrerStats.std.toFixed(2)} nm
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-sans text-[var(--text-muted)]">
+                      A large spread flags overlap, anisotropic broadening, poor FWHM picks, or an
+                      invalid single-size assumption.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-quaternary)]">
+                    Assign primary peaks to compare their individual Scherrer sizes before trusting
+                    the Williamson&ndash;Hall fit.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Lattice parameter */}
-            <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">Lattice parameter</div>
-              {latticeFit ? (
-                <div className="space-y-1.5 font-data text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-quaternary)]">a</span>
-                    <span className="text-[var(--text-primary)]">{(latticeFit.aNm * 10).toFixed(4)} &Aring;</span>
-                  </div>
-                  {latticeFit.cNm && (
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-quaternary)]">c</span>
-                      <span className="text-[var(--text-primary)]">{(latticeFit.cNm * 10).toFixed(4)} &Aring;</span>
-                    </div>
-                  )}
-                  <div className="pt-2 mt-1 border-t border-[var(--border)] text-xs text-[var(--text-quaternary)]">
-                    literature ({mat.label}): a = {mat.a.toFixed(4)} &Aring;
-                    {mat.c ? `, c = ${mat.c.toFixed(4)} \u00C5` : ""}
-                  </div>
+            {!isCalibration && (
+              <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
+                <div className="text-[var(--text-secondary)] text-sm font-medium mb-3">
+                  Lattice parameter
                 </div>
-              ) : (
-                <p className="text-xs text-[var(--text-quaternary)]">
-                  {mat.system === "cubic"
-                    ? "Assign at least 2 indexed primary peaks."
-                    : "Assign at least 2 indexed primary peaks with different l (e.g. an (00l) and an (hk0))."}
-                </p>
-              )}
-            </div>
+                {latticeFit ? (
+                  <div className="space-y-1.5 font-data text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-quaternary)]">a</span>
+                      <span className="text-[var(--text-primary)]">
+                        {(latticeFit.aNm * 10).toFixed(4)} &Aring;
+                      </span>
+                    </div>
+                    {latticeFit.cNm && (
+                      <div className="flex justify-between">
+                        <span className="text-[var(--text-quaternary)]">c</span>
+                        <span className="text-[var(--text-primary)]">
+                          {(latticeFit.cNm * 10).toFixed(4)} &Aring;
+                        </span>
+                      </div>
+                    )}
+                    <div className="pt-2 mt-1 border-t border-[var(--border)] text-xs text-[var(--text-quaternary)]">
+                      literature ({mat.label}): a = {mat.a.toFixed(4)} &Aring;
+                      {mat.c ? `, c = ${mat.c.toFixed(4)} \u00C5` : ""}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-quaternary)]">
+                    {mat.system === "cubic"
+                      ? "Assign at least 2 indexed primary peaks."
+                      : "Assign at least 2 indexed primary peaks with different l (e.g. an (00l) and an (hk0))."}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
         <p className="text-[11px] text-[var(--text-muted)] mt-6 max-w-3xl">
-          Peak positions are computed from standard unit-cell geometry; relative intensities are
-          representative literature-typical values for teaching, not a specific ICDD reference card.
-          Broadening follows the uniform-strain Williamson&ndash;Hall model, &beta;cos&theta; =
-          K&lambda;/D + 4&epsilon;sin&theta;, with instrumental broadening added in quadrature.
+          Peak positions are computed from standard unit-cell geometry for both Cu K&alpha;&#8321;
+          (&lambda;&#8321; = 1.5406 &Aring;) and Cu K&alpha;&#8322; (&lambda;&#8322; = 1.54439
+          &Aring;, 0.5&times; intensity); relative intensities (including LaB&#8326; schematic
+          intensities) are representative values for teaching, not a specific ICDD card. Broadening
+          follows the uniform-strain Williamson&ndash;Hall model with Caglioti instrumental
+          broadening added in quadrature.
         </p>
       </div>
     </div>
