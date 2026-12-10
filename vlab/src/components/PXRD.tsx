@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { makeRng } from "../utils/rng";
 import {
   ResponsiveContainer,
   LineChart,
@@ -187,15 +188,6 @@ function referencePeaks(materialKey: MaterialKey): ReferencePeak[] {
     })
     .filter((p): p is ReferencePeak => p !== null && p.twoTheta > 20 && p.twoTheta < 80)
     .sort((a, b) => a.twoTheta - b.twoTheta);
-}
-
-// small seeded PRNG so an "unknown sample" is reproducible while it's on screen
-function makeRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
 }
 
 function generatePattern({

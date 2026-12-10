@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { makeRng } from "../utils/rng";
 import {
   ResponsiveContainer,
   LineChart,
@@ -182,14 +183,6 @@ function matchGroup(center: number): FunctionalGroup | null {
     }
   }
   return bestDist <= 40 ? best : null;
-}
-
-function makeRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
 }
 
 function generateSpectrum({

@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { makeRng } from "../utils/rng";
 import {
   ResponsiveContainer,
   LineChart,
@@ -81,14 +82,6 @@ function particleSizeFromDeltaE(deltaE_eV: number, me_r: number, mh_r: number): 
   const deltaE_J = deltaE_eV * e;
   const num = h * h * (1 / (me_r * m0) + 1 / (mh_r * m0));
   return Math.sqrt(num / (8 * deltaE_J)) * 1e9;
-}
-
-function makeRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
 }
 
 function generateSpectrum({
