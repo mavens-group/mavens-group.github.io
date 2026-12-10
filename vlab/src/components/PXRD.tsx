@@ -9,6 +9,7 @@ import {
   Tooltip,
   ReferenceArea,
   ReferenceDot,
+  ReferenceLine,
 } from "recharts";
 import {
   Crosshair,
@@ -24,8 +25,9 @@ import {
   CheckCircle2,
   Wrench,
 } from "lucide-react";
-import { makeRng } from "../utils/rng";
+import { makeRng, gaussian } from "../utils/rng";
 import { quadraticFit } from "../utils/stats";
+import { fitPeaks } from "../utils/peakFit";
 import { logEvent } from "../utils/labLog";
 import RevealScore, { type ScoreRow } from "./RevealScore";
 
@@ -35,6 +37,7 @@ import RevealScore, { type ScoreRow } from "./RevealScore";
 const LAMBDA_NM = 0.15406; // Cu Kalpha1, nm
 const LAMBDA2_NM = 0.154439; // Cu Kalpha2, nm
 const SCHERRER_K = 0.9;
+const COUNT_SCALE = 20;
 
 type StepSizeDeg = 0.01 | 0.02 | 0.04 | 0.08;
 type CountTimeSec = 0.5 | 1 | 2 | 5;
@@ -73,10 +76,30 @@ const SLIT_SPECS: Record<
   },
 };
 
-function cagliotiFwhmDeg(thetaRad: number, c: CagliotiParams): number {
+function cagliotiFwhm2(thetaRad: number, c: CagliotiParams): number {
   const tanT = Math.tan(thetaRad);
-  const fwhm2 = c.U * tanT * tanT + c.V * tanT + c.W;
-  return Math.sqrt(Math.max(fwhm2, 1e-6));
+  return c.U * tanT * tanT + c.V * tanT + c.W;
+}
+
+function cagliotiFwhmDeg(thetaRad: number, c: CagliotiParams): number {
+  return Math.sqrt(Math.max(cagliotiFwhm2(thetaRad, c), 1e-6));
+}
+
+function isPhysicalCaglioti(c: CagliotiParams): boolean {
+  if (!Number.isFinite(c.U) || !Number.isFinite(c.V) || !Number.isFinite(c.W)) return false;
+  if (c.W <= 0) return false;
+  const xMin = Math.tan((10 * Math.PI) / 180);
+  const xMax = Math.tan((40 * Math.PI) / 180);
+  const evalAt = (x: number) => c.U * x * x + c.V * x + c.W;
+  if (evalAt(xMin) <= 0 || evalAt(xMax) <= 0) return false;
+  if (c.U > 0) {
+    const xVert = -c.V / (2 * c.U);
+    if (xVert >= xMin && xVert <= xMax && evalAt(xVert) <= 0) return false;
+  }
+  for (let twoTheta = 20; twoTheta <= 80; twoTheta += 1) {
+    if (cagliotiFwhm2(((twoTheta / 2) * Math.PI) / 180, c) <= 0) return false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -120,8 +143,10 @@ interface XYPoint {
 
 interface MeasuredPeak {
   twoTheta: number;
+  twoThetaErr: number;
   intensity: number;
   fwhmDeg: number;
+  fwhmErr: number;
   leftX: number;
   rightX: number;
   corrDeg: number;
@@ -130,6 +155,11 @@ interface MeasuredPeak {
   scherrerD: number;
   hkl: Hkl | null;
   isImpurity: boolean | null;
+}
+
+interface FitCurveOverlay {
+  window: [number, number];
+  curve: XYPoint[];
 }
 
 interface UnknownSample {
@@ -289,7 +319,6 @@ function stripKa2Rachinger(raw: XYPoint[], step: StepSizeDeg): XYPoint[] {
       const lo = Math.floor(pos);
       const frac = pos - lo;
       if (lo >= i - 1 && i > 0) {
-        // When step > deltaDeg at low angle, solve I1(i) = I(i) - 0.5*((1-f)*I1(i-1) + f*I1(i))
         const f = Math.min(1, Math.max(0, pos - (i - 1)));
         val = (raw[i].y - 0.5 * (1 - f) * i1[i - 1]) / (1 + 0.5 * f);
       } else {
@@ -335,7 +364,6 @@ function generatePattern({
   let impurity: SimulatedPeak[] = [];
 
   if (isCalibration) {
-    // LaB6 standard: infinite D, zero strain => purely instrumental Caglioti broadening
     primary = LAB6_REF_PEAKS.map((p) => {
       const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
       const betaTotalDeg = cagliotiFwhmDeg(thetaRad, caglioti);
@@ -364,7 +392,6 @@ function generatePattern({
     }
   }
 
-  // Build Cu Kalpha1 + Kalpha2 doublet components for every reflection
   const doubletComponents: Array<{ twoTheta: number; I: number; sigma: number }> = [];
   for (const p of [...primary, ...impurity]) {
     const sigma = p.betaTotalDeg / 2.3548;
@@ -377,7 +404,7 @@ function generatePattern({
 
   const data: XYPoint[] = [];
   const N = Math.round(60 / step);
-  const scale = time * intensityFactor;
+  const scale = time * intensityFactor * COUNT_SCALE;
   for (let i = 0; i <= N; i++) {
     const x = 20 + i * step;
     let y = (42 + 6 * Math.sin(x / 25)) * scale;
@@ -387,43 +414,10 @@ function generatePattern({
         y += comp.I * scale * Math.exp(-0.5 * dx * dx);
       }
     }
-    if (noiseOn) y += (rng() - 0.5) * 2 * Math.sqrt(Math.max(y, 1)) * 1.3;
+    if (noiseOn) y += gaussian(rng) * Math.sqrt(Math.max(y, 1));
     data.push({ x: +x.toFixed(2), y: Math.max(y, 0) });
   }
   return { data, primary, impurity };
-}
-
-function measureAt(
-  data: XYPoint[],
-  clickX: number,
-): { twoTheta: number; intensity: number; fwhmDeg: number; leftX: number; rightX: number } | null {
-  const win = data.filter((p) => Math.abs(p.x - clickX) <= 1.4);
-  if (!win.length) return null;
-  const peak = win.reduce((a, b) => (b.y > a.y ? b : a));
-  const wide = data.filter((p) => Math.abs(p.x - peak.x) <= 2.6);
-  const baseline = Math.min(...wide.map((p) => p.y));
-  const halfH = baseline + (peak.y - baseline) / 2;
-  const idx = data.findIndex((p) => p.x === peak.x);
-  let leftX: number | null = null;
-  let rightX: number | null = null;
-  for (let i = idx; i > 0; i--) {
-    if (data[i].y < halfH) {
-      const p0 = data[i],
-        p1 = data[i + 1];
-      leftX = p0.x + ((halfH - p0.y) * (p1.x - p0.x)) / (p1.y - p0.y);
-      break;
-    }
-  }
-  for (let i = idx; i < data.length - 1; i++) {
-    if (data[i].y < halfH) {
-      const p0 = data[i - 1],
-        p1 = data[i];
-      rightX = p0.x + ((halfH - p0.y) * (p1.x - p0.x)) / (p1.y - p0.y);
-      break;
-    }
-  }
-  if (leftX == null || rightX == null || rightX <= leftX) return null;
-  return { twoTheta: peak.x, intensity: peak.y, fwhmDeg: rightX - leftX, leftX, rightX };
 }
 
 function linReg(points: XYPoint[]) {
@@ -513,7 +507,7 @@ export default function PXRDLab() {
   const [showImpurityDemo, setShowImpurityDemo] = useState(false);
 
   // Acquisition settings (all modes)
-  const [stepDeg, setStepDeg] = useState<StepSizeDeg>(0.04);
+  const [stepDeg, setStepDeg] = useState<StepSizeDeg>(0.02);
   const [countTimeSec, setCountTimeSec] = useState<CountTimeSec>(1);
   const [slit, setSlit] = useState<DivergenceSlit>("1/2");
   const [stripKa2, setStripKa2] = useState(false);
@@ -523,6 +517,7 @@ export default function PXRDLab() {
     {},
   );
   const [calPeaks, setCalPeaks] = useState<MeasuredPeak[]>([]);
+  const [calError, setCalError] = useState<string | null>(null);
 
   const [seed, setSeed] = useState(7);
   const [unknown, setUnknown] = useState<UnknownSample>({
@@ -533,6 +528,33 @@ export default function PXRDLab() {
   });
   const [revealed, setRevealed] = useState(false);
   const [measured, setMeasured] = useState<MeasuredPeak[]>([]);
+
+  // Shift-click joint-fit markers & fitted curve overlays
+  const [markers, setMarkers] = useState<number[]>([]);
+  const [fitOverlays, setFitOverlays] = useState<FitCurveOverlay[]>([]);
+  const [calFitOverlays, setCalFitOverlays] = useState<FitCurveOverlay[]>([]);
+  const [fitStatusMsg, setFitStatusMsg] = useState<string | null>(null);
+
+  const shiftDownRef = useRef(false);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftDownRef.current = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftDownRef.current = false;
+    };
+    const onBlur = () => {
+      shiftDownRef.current = false;
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
 
   // Student submission form with ± uncertainties (unknown mode)
   const [studentPhase, setStudentPhase] = useState<MaterialKey | "">("");
@@ -630,125 +652,202 @@ export default function PXRDLab() {
   }, [mode, materialKey, stepDeg, countTimeSec, slit, stripKa2]);
 
   const activeMeasured = isCalibration ? calPeaks : measured;
+  const activeOverlays = isCalibration ? calFitOverlays : fitOverlays;
 
-  const handleMeasure = useCallback(
-    (clickX: number) => {
-      const m = measureAt(data, clickX);
-      if (!m) return;
-      const thetaRad = ((m.twoTheta / 2) * Math.PI) / 180;
+  const updateCagliotiFromPeaks = useCallback(
+    (peaksList: MeasuredPeak[]) => {
+      if (peaksList.length < 4) {
+        setCalError(null);
+        return;
+      }
+      const fit = quadraticFit(
+        peaksList.map((pk) => ({
+          x: Math.tan(pk.thetaRad),
+          y: pk.fwhmDeg * pk.fwhmDeg,
+        })),
+      );
+      if (!fit) {
+        setCalError("Calibration unphysical: measure more standard peaks");
+        return;
+      }
+      const candidate: CagliotiParams = {
+        U: fit.a,
+        V: fit.b,
+        W: fit.c,
+        r2: fit.r2,
+        nPeaks: peaksList.length,
+      };
+      if (!isPhysicalCaglioti(candidate)) {
+        setCalError("Calibration unphysical: measure more standard peaks");
+        return;
+      }
+      setCalError(null);
+      setCalibrations((cPrev) => ({ ...cPrev, [slit]: candidate }));
+      logEvent("pxrd", "calibration_fit", {
+        slit,
+        U: candidate.U,
+        V: candidate.V,
+        W: candidate.W,
+        r2: candidate.r2,
+        nPeaks: peaksList.length,
+      });
+    },
+    [slit],
+  );
+
+  const handleFitCenters = useCallback(
+    (centers: number[]) => {
+      if (centers.length === 0) return;
+      const result = fitPeaks(data, centers);
+      if (!result) {
+        setFitStatusMsg("Profile fit did not converge — click closer to a peak or add markers for overlaps.");
+        return;
+      }
+      setFitStatusMsg(null);
+
+      const newOverlay: FitCurveOverlay = {
+        window: result.window,
+        curve: result.curve,
+      };
+
+      const mergeOverlay = (prev: FitCurveOverlay[]) => {
+        const [lo, hi] = newOverlay.window;
+        const kept = prev.filter((o) => o.window[1] < lo || o.window[0] > hi);
+        return [...kept, newOverlay];
+      };
 
       if (isCalibration) {
-        // Match against LaB6 standard reflections for display
-        let best: ReferencePeak | null = null;
-        let bestDist = 999;
-        for (const c of LAB6_REF_PEAKS) {
-          const dist = Math.abs(c.twoTheta - m.twoTheta);
-          if (dist < bestDist) {
-            bestDist = dist;
-            best = c;
-          }
-        }
-        const entry: MeasuredPeak = {
-          ...m,
-          corrDeg: m.fwhmDeg,
-          betaRad: (m.fwhmDeg * Math.PI) / 180,
-          thetaRad,
-          scherrerD: Infinity,
-          hkl: bestDist < 0.6 && best ? best.hkl : null,
-          isImpurity: false,
-        };
-        logEvent("pxrd", "calibration_peak_measured", {
-          slit,
-          twoTheta: m.twoTheta,
-          fwhmDeg: m.fwhmDeg,
-          stripKa2,
-        });
-        setCalPeaks((prev) => {
-          const filtered = prev.filter((p) => Math.abs(p.twoTheta - m.twoTheta) > 0.4);
-          const next = [...filtered, entry].sort((a, b) => a.twoTheta - b.twoTheta);
-          if (next.length >= 4) {
-            const fit = quadraticFit(
-              next.map((pk) => ({
-                x: Math.tan(pk.thetaRad),
-                y: pk.fwhmDeg * pk.fwhmDeg,
-              })),
-            );
-            if (fit) {
-              const params: CagliotiParams = {
-                U: fit.a,
-                V: fit.b,
-                W: fit.c,
-                r2: fit.r2,
-                nPeaks: next.length,
-              };
-              setCalibrations((cPrev) => ({ ...cPrev, [slit]: params }));
-              logEvent("pxrd", "calibration_fit", {
-                slit,
-                U: params.U,
-                V: params.V,
-                W: params.W,
-                r2: params.r2,
-                nPeaks: next.length,
-              });
+        setCalFitOverlays(mergeOverlay);
+        const newEntries: MeasuredPeak[] = result.peaks.map((fp) => {
+          const thetaRad = ((fp.x0 / 2) * Math.PI) / 180;
+          let best: ReferencePeak | null = null;
+          let bestDist = 999;
+          for (const c of LAB6_REF_PEAKS) {
+            const dist = Math.abs(c.twoTheta - fp.x0);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = c;
             }
           }
+          const yAtPeak = result.b0 + result.b1 * fp.x0 + fp.A;
+          logEvent("pxrd", "calibration_peak_measured", {
+            slit,
+            twoTheta: fp.x0,
+            twoThetaErr: fp.x0Err,
+            fwhmDeg: fp.w,
+            fwhmErr: fp.wErr,
+            stripKa2,
+          });
+          return {
+            twoTheta: fp.x0,
+            twoThetaErr: fp.x0Err,
+            intensity: yAtPeak,
+            fwhmDeg: fp.w,
+            fwhmErr: fp.wErr,
+            leftX: fp.x0 - fp.w / 2,
+            rightX: fp.x0 + fp.w / 2,
+            corrDeg: fp.w,
+            betaRad: (fp.w * Math.PI) / 180,
+            thetaRad,
+            scherrerD: Infinity,
+            hkl: bestDist < 0.6 && best ? best.hkl : null,
+            isImpurity: false,
+          };
+        });
+
+        setCalPeaks((prev) => {
+          let next = [...prev];
+          for (const entry of newEntries) {
+            next = next.filter((p) => Math.abs(p.twoTheta - entry.twoTheta) > 0.35);
+            next.push(entry);
+          }
+          next.sort((a, b) => a.twoTheta - b.twoTheta);
+          updateCagliotiFromPeaks(next);
           return next;
         });
         return;
       }
 
-      // Sample measurement: use student's fitted Caglioti for current slit, or no correction
-      const instrDeg = activeCal ? cagliotiFwhmDeg(thetaRad, activeCal) : 0;
-      const corrDeg = activeCal
-        ? Math.sqrt(Math.max(m.fwhmDeg ** 2 - instrDeg ** 2, 1e-6))
-        : m.fwhmDeg;
-      const betaRad = (corrDeg * Math.PI) / 180;
-      const scherrerD = (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(thetaRad));
+      setFitOverlays(mergeOverlay);
+      const newEntries: MeasuredPeak[] = result.peaks.map((fp) => {
+        const thetaRad = ((fp.x0 / 2) * Math.PI) / 180;
+        const instrDeg = activeCal ? cagliotiFwhmDeg(thetaRad, activeCal) : 0;
+        const corrDeg = activeCal
+          ? Math.sqrt(Math.max(fp.w ** 2 - instrDeg ** 2, 1e-6))
+          : fp.w;
+        const betaRad = (corrDeg * Math.PI) / 180;
+        const scherrerD = (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(thetaRad));
+        const yAtPeak = result.b0 + result.b1 * fp.x0 + fp.A;
 
-      let assignedHkl: Hkl | null = null;
-      let assignedImpurity: boolean | null = null;
-
-      if (mode !== "unknown") {
-        const candidates = [...primary, ...impurity];
-        let best: SimulatedPeak | null = null;
-        let bestDist = 999;
-        for (const c of candidates) {
-          const dist = Math.abs(c.twoTheta - m.twoTheta);
-          if (dist < bestDist) {
-            bestDist = dist;
-            best = c;
+        let assignedHkl: Hkl | null = null;
+        let assignedImpurity: boolean | null = null;
+        if (mode !== "unknown") {
+          const candidates = [...primary, ...impurity];
+          let best: SimulatedPeak | null = null;
+          let bestDist = 999;
+          for (const c of candidates) {
+            const dist = Math.abs(c.twoTheta - fp.x0);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = c;
+            }
           }
+          const assigned = bestDist < 0.6 ? best : null;
+          assignedHkl = assigned ? assigned.hkl : null;
+          assignedImpurity = assigned ? assigned.isImpurity : null;
         }
-        const assigned = bestDist < 0.6 ? best : null;
-        assignedHkl = assigned ? assigned.hkl : null;
-        assignedImpurity = assigned ? assigned.isImpurity : null;
-      }
 
-      const entry: MeasuredPeak = {
-        ...m,
-        corrDeg,
-        betaRad,
-        thetaRad,
-        scherrerD,
-        hkl: assignedHkl,
-        isImpurity: assignedImpurity,
-      };
+        logEvent("pxrd", "peak_measured", {
+          mode,
+          twoTheta: fp.x0,
+          twoThetaErr: fp.x0Err,
+          fwhmDeg: fp.w,
+          fwhmErr: fp.wErr,
+          corrDeg,
+          jointCount: centers.length,
+          calibrated: Boolean(activeCal),
+          stripKa2,
+        });
 
-      logEvent("pxrd", "peak_measured", {
-        mode,
-        twoTheta: m.twoTheta,
-        fwhmDeg: m.fwhmDeg,
-        corrDeg,
-        calibrated: Boolean(activeCal),
-        stripKa2,
+        return {
+          twoTheta: fp.x0,
+          twoThetaErr: fp.x0Err,
+          intensity: yAtPeak,
+          fwhmDeg: fp.w,
+          fwhmErr: fp.wErr,
+          leftX: fp.x0 - fp.w / 2,
+          rightX: fp.x0 + fp.w / 2,
+          corrDeg,
+          betaRad,
+          thetaRad,
+          scherrerD,
+          hkl: assignedHkl,
+          isImpurity: assignedImpurity,
+        };
       });
 
       setMeasured((prev) => {
-        const filtered = prev.filter((p) => Math.abs(p.twoTheta - m.twoTheta) > 0.4);
-        return [...filtered, entry].sort((a, b) => a.twoTheta - b.twoTheta);
+        let next = [...prev];
+        for (const entry of newEntries) {
+          next = next.filter((p) => Math.abs(p.twoTheta - entry.twoTheta) > 0.35);
+          next.push(entry);
+        }
+        return next.sort((a, b) => a.twoTheta - b.twoTheta);
       });
     },
-    [data, primary, impurity, activeCal, isCalibration, mode, slit, stripKa2],
+    [data, primary, impurity, activeCal, isCalibration, mode, slit, stripKa2, updateCagliotiFromPeaks],
+  );
+
+  const handleChartClick = useCallback(
+    (clickX: number, isShift: boolean) => {
+      if (isShift) {
+        setFitStatusMsg(null);
+        setMarkers((prev) => [...prev, +clickX.toFixed(2)].sort((a, b) => a - b));
+      } else {
+        handleFitCenters([clickX]);
+      }
+    },
+    [handleFitCenters],
   );
 
   const handleAssignPeak = useCallback(
@@ -883,21 +982,29 @@ export default function PXRDLab() {
     setRevealed(false);
     resetStudentForm();
     setMeasured([]);
-    // Log without truth
+    setFitOverlays([]);
+    setMarkers([]);
+    setFitStatusMsg(null);
     logEvent("pxrd", "new_unknown_sample", { seed: nextSeed });
   }
 
   function switchMode(m: LabMode) {
     setMode(m);
+    setMarkers([]);
+    setFitStatusMsg(null);
     if (m === "calibration") {
       setCalPeaks([]);
+      setCalFitOverlays([]);
+      setCalError(null);
     } else if (m === "unknown") {
       setMeasured([]);
+      setFitOverlays([]);
       setRevealed(false);
       resetStudentForm();
       newUnknownSample();
     } else {
       setMeasured([]);
+      setFitOverlays([]);
       setRevealed(false);
       resetStudentForm();
     }
@@ -905,8 +1012,11 @@ export default function PXRDLab() {
 
   function switchMaterial(k: MaterialKey) {
     setMaterialKey(k);
+    setMarkers([]);
+    setFitStatusMsg(null);
     if (mode === "explore") {
       setMeasured([]);
+      setFitOverlays([]);
       setRevealed(false);
       setShowImpurityDemo(false);
     } else if (mode === "unknown") {
@@ -920,6 +1030,11 @@ export default function PXRDLab() {
     updater();
     setMeasured([]);
     setCalPeaks([]);
+    setFitOverlays([]);
+    setCalFitOverlays([]);
+    setMarkers([]);
+    setCalError(null);
+    setFitStatusMsg(null);
   }
 
   function downloadText(filename: string, text: string) {
@@ -976,6 +1091,7 @@ export default function PXRDLab() {
       student: studentStrainVal,
       studentErr: studentStrainErrVal,
       tolerancePct: 25,
+      toleranceAbs: 0.03,
     },
     {
       label: "a",
@@ -1034,9 +1150,8 @@ export default function PXRDLab() {
             </h1>
             <p className="text-[var(--text-tertiary)] text-sm mt-1 max-w-xl">
               Cu K&alpha; doublet (&lambda;&#8321; = 1.5406&nbsp;&Aring;, &lambda;&#8322; =
-              1.54439&nbsp;&Aring;). Calibrate the instrumental Caglioti curve with the LaB&#8326;
-              standard for your chosen slit, strip K&alpha;&#8322; if needed, and click peaks to
-              measure them.
+              1.54439&nbsp;&Aring;). Click a peak to fit a Gaussian profile; Shift-click multiple
+              overlapping peaks and press <em>Fit marked peaks</em> for a joint fit.
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 font-data text-xs text-[var(--text-quaternary)]">
@@ -1144,7 +1259,7 @@ export default function PXRDLab() {
           {/* Main column: chart + stick pattern + table */}
           <div className="lg:col-span-2 space-y-4">
             <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 text-[var(--text-secondary)] text-sm font-medium">
                   <Crosshair size={15} className="text-[var(--accent)]" />
                   {isCalibration
@@ -1156,23 +1271,61 @@ export default function PXRDLab() {
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => (isCalibration ? setCalPeaks([]) : setMeasured([]))}
-                  className="flex items-center gap-1 text-xs text-[var(--text-quaternary)] hover:text-[var(--text-secondary)] transition-colors"
-                >
-                  <RotateCcw size={12} /> Clear measurements
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {markers.length > 0 && (
+                    <>
+                      <button
+                        onClick={() => {
+                          const toFit = [...markers];
+                          setMarkers([]);
+                          handleFitCenters(toFit);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--accent)] text-[var(--text-on-accent)] hover:brightness-110 transition"
+                      >
+                        Fit marked peaks ({markers.length})
+                      </button>
+                      <button
+                        onClick={() => setMarkers([])}
+                        className="px-2 py-1 rounded-lg text-xs text-[var(--text-tertiary)] bg-[var(--bg-surface-2)] border border-[var(--border)] hover:text-[var(--danger)] transition-colors"
+                      >
+                        Clear markers
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (isCalibration) {
+                        setCalPeaks([]);
+                        setCalFitOverlays([]);
+                        setCalError(null);
+                      } else {
+                        setMeasured([]);
+                        setFitOverlays([]);
+                      }
+                      setMarkers([]);
+                      setFitStatusMsg(null);
+                    }}
+                    className="flex items-center gap-1 text-xs text-[var(--text-quaternary)] hover:text-[var(--text-secondary)] transition-colors"
+                  >
+                    <RotateCcw size={12} /> Clear measurements
+                  </button>
+                </div>
               </div>
+
               <ResponsiveContainer width="100%" height={340}>
                 <LineChart
                   data={data}
                   margin={{ top: 8, right: 16, bottom: 4, left: -12 }}
                   onClick={(e) => {
                     const idx = typeof e?.activeTooltipIndex === "number" ? e.activeTooltipIndex : -1;
+                    let clickX: number | null = null;
                     if (idx >= 0 && idx < data.length) {
-                      handleMeasure(data[idx].x);
+                      clickX = data[idx].x;
                     } else if (e?.activeLabel != null && Number.isFinite(Number(e.activeLabel))) {
-                      handleMeasure(Number(e.activeLabel));
+                      clickX = Number(e.activeLabel);
+                    }
+                    if (clickX !== null) {
+                      handleChartClick(clickX, shiftDownRef.current);
                     }
                   }}
                 >
@@ -1214,9 +1367,18 @@ export default function PXRDLab() {
                       x1={m.leftX}
                       x2={m.rightX}
                       fill="var(--warn-strong)"
-                      fillOpacity={0.14}
+                      fillOpacity={0.12}
                       stroke="var(--warn-strong)"
-                      strokeOpacity={0.4}
+                      strokeOpacity={0.35}
+                    />
+                  ))}
+                  {markers.map((mx, i) => (
+                    <ReferenceLine
+                      key={`mk-${i}`}
+                      x={mx}
+                      stroke="var(--danger)"
+                      strokeWidth={1.5}
+                      strokeDasharray="3 3"
                     />
                   ))}
                   {activeMeasured.map((m, i) => (
@@ -1234,16 +1396,36 @@ export default function PXRDLab() {
                     type="monotone"
                     dataKey="y"
                     stroke="var(--accent)"
-                    strokeWidth={1.6}
+                    strokeWidth={1.5}
                     dot={false}
                     isAnimationActive={stepCountN <= 2000}
-                    animationDuration={280}
+                    animationDuration={250}
                   />
+                  {activeOverlays.map((ov, idx) => (
+                    <Line
+                      key={`fit-${idx}`}
+                      data={ov.curve}
+                      dataKey="y"
+                      type="monotone"
+                      stroke="var(--warn-strong)"
+                      strokeWidth={2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  ))}
                 </LineChart>
               </ResponsiveContainer>
 
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-1 text-[11px] text-[var(--text-quaternary)]">
+                <span>
+                  Click = fit single peak &middot; Shift-click = mark peaks for joint fit (e.g.
+                  overlapping ZnO triplet or impurity shoulder).
+                </span>
+                {fitStatusMsg && <span className="text-[var(--warn)]">{fitStatusMsg}</span>}
+              </div>
+
               {/* reference stick pattern */}
-              <div className="mt-1 pt-3 border-t border-[var(--border)]">
+              <div className="mt-2 pt-3 border-t border-[var(--border)]">
                 <div className="text-[10px] text-[var(--text-quaternary)] font-data mb-1.5 uppercase tracking-wide">
                   {isCalibration ? (
                     <>Reference pattern &mdash; LaB&#8326; (NIST 660-type, schematic intensities)</>
@@ -1309,7 +1491,7 @@ export default function PXRDLab() {
                     onClick={() =>
                       downloadText(
                         `${materialKey}_${mode}_peaks.csv`,
-                        `hkl,two_theta_deg,fwhm_measured_deg,fwhm_corrected_deg,scherrer_nm,assignment\n${measured
+                        `hkl,two_theta_deg,two_theta_err_deg,fwhm_measured_deg,fwhm_err_deg,fwhm_corrected_deg,scherrer_nm,assignment\n${measured
                           .map((m) => {
                             const assignment =
                               m.isImpurity === true
@@ -1317,7 +1499,7 @@ export default function PXRDLab() {
                                 : m.hkl !== null && m.isImpurity === false
                                   ? "primary"
                                   : "unassigned";
-                            return `${m.hkl ? m.hkl.join("") : "unassigned"},${m.twoTheta.toFixed(4)},${m.fwhmDeg.toFixed(5)},${m.corrDeg.toFixed(5)},${m.scherrerD.toFixed(4)},${assignment}`;
+                            return `${m.hkl ? m.hkl.join("") : "unassigned"},${m.twoTheta.toFixed(4)},${m.twoThetaErr.toFixed(5)},${m.fwhmDeg.toFixed(5)},${m.fwhmErr.toFixed(5)},${m.corrDeg.toFixed(5)},${m.scherrerD.toFixed(4)},${assignment}`;
                           })
                           .join("\n")}\n`,
                       )
@@ -1333,7 +1515,7 @@ export default function PXRDLab() {
                 <p className="text-sm text-[var(--text-quaternary)]">
                   {isCalibration
                     ? "Click at least 4 LaB\u2086 peaks spanning low to high 2\u03B8 to fit the Caglioti instrumental broadening curve for this slit."
-                    : "No peaks measured yet \u2014 click on a peak in the trace above. The console finds the local maximum and reads the half-maximum width automatically."}
+                    : "No peaks fitted yet \u2014 click a peak on the trace above (or Shift-click multiple overlapping peaks and press Fit marked peaks)."}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -1341,8 +1523,8 @@ export default function PXRDLab() {
                     <thead>
                       <tr className="text-[var(--text-quaternary)] border-b border-[var(--border)]">
                         <th className="text-left py-1.5 pr-3">hkl</th>
-                        <th className="text-right py-1.5 pr-3">2&theta;</th>
-                        <th className="text-right py-1.5 pr-3">FWHM(meas)</th>
+                        <th className="text-right py-1.5 pr-3">2&theta; &plusmn; err</th>
+                        <th className="text-right py-1.5 pr-3">FWHM &plusmn; err</th>
                         {isCalibration ? (
                           <>
                             <th className="text-right py-1.5 pr-3">tan &theta;</th>
@@ -1401,9 +1583,19 @@ export default function PXRDLab() {
                                 "unassigned"
                               )}
                             </td>
-                            <td className="text-right py-1.5 pr-3">{m.twoTheta.toFixed(2)}&deg;</td>
-                            <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)]">
-                              {m.fwhmDeg.toFixed(3)}&deg;
+                            <td className="text-right py-1.5 pr-3 whitespace-nowrap">
+                              {m.twoTheta.toFixed(3)}
+                              <span className="text-[var(--text-quaternary)]">
+                                &plusmn;{m.twoThetaErr.toFixed(3)}
+                              </span>
+                              &deg;
+                            </td>
+                            <td className="text-right py-1.5 pr-3 text-[var(--text-tertiary)] whitespace-nowrap">
+                              {m.fwhmDeg.toFixed(3)}
+                              <span className="text-[var(--text-quaternary)]">
+                                &plusmn;{m.fwhmErr.toFixed(3)}
+                              </span>
+                              &deg;
                             </td>
                             {isCalibration ? (
                               <>
@@ -1426,11 +1618,17 @@ export default function PXRDLab() {
                             )}
                             <td className="py-1.5 text-right">
                               <button
-                                onClick={() =>
-                                  isCalibration
-                                    ? setCalPeaks((prev) => prev.filter((_, idx) => idx !== i))
-                                    : setMeasured((prev) => prev.filter((_, idx) => idx !== i))
-                                }
+                                onClick={() => {
+                                  if (isCalibration) {
+                                    setCalPeaks((prev) => {
+                                      const next = prev.filter((_, idx) => idx !== i);
+                                      updateCagliotiFromPeaks(next);
+                                      return next;
+                                    });
+                                  } else {
+                                    setMeasured((prev) => prev.filter((_, idx) => idx !== i));
+                                  }
+                                }}
                                 className="text-[var(--text-muted)] hover:text-[var(--danger)]"
                               >
                                 <X size={12} />
@@ -1545,10 +1743,14 @@ export default function PXRDLab() {
                   <Wrench size={15} className="text-[var(--accent)]" />
                   LaB&#8326; calibration ({slitSpec.label} slit)
                 </div>
-                {activeCal && (
-                  <CheckCircle2 size={14} className="text-[var(--success)]" />
-                )}
+                {activeCal && <CheckCircle2 size={14} className="text-[var(--success)]" />}
               </div>
+
+              {calError && (
+                <div className="text-xs text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-lg px-2.5 py-1.5">
+                  {calError}
+                </div>
+              )}
 
               {activeCal ? (
                 <div className="space-y-1 text-xs font-data">
@@ -1591,7 +1793,10 @@ export default function PXRDLab() {
                           return next;
                         });
                         setCalPeaks([]);
+                        setCalFitOverlays([]);
+                        setCalError(null);
                         setMeasured([]);
+                        setFitOverlays([]);
                       }}
                       className="px-2.5 text-xs font-body py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-tertiary)] hover:text-[var(--danger)] transition-colors"
                     >
@@ -1605,8 +1810,8 @@ export default function PXRDLab() {
                     Uncalibrated: FWHM not corrected for the {slitSpec.label} slit.
                   </p>
                   <p className="text-[11px] text-[var(--text-tertiary)]">
-                    Scan the LaB&#8326; standard (NIST 660-type, schematic intensities) and measure
-                    at least 4 peaks to fit FWHM&sup2; = U tan&sup2;&theta; + V tan&theta; + W.
+                    Scan the LaB&#8326; standard (NIST 660-type, schematic intensities) and fit at
+                    least 4 peaks across 20&deg;&ndash;80&deg; to determine U, V, W.
                   </p>
                   {!isCalibration && (
                     <button
@@ -1693,8 +1898,8 @@ export default function PXRDLab() {
                       Unknown sample
                     </div>
                     <p className="text-xs text-[var(--text-tertiary)] mb-3">
-                      Calibrate with LaB&#8326;, compare reference patterns, index the peaks, and
-                      enter your answers with &plusmn; uncertainties below.
+                      Calibrate with LaB&#8326;, compare reference patterns, fit and index the
+                      peaks, and enter your answers with &plusmn; uncertainties below.
                     </p>
 
                     <div className="space-y-2.5 mb-3">

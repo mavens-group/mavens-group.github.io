@@ -177,7 +177,7 @@ function AppShell() {
       <main>
         {activeApp && ActiveComponent ? (
           /* Render Active Virtual Lab, wrapped with shared Docs/Record tabs */
-          <LabShell docs={activeApp.docs} docsPdf={activeApp.docsPdf} record={activeApp.record} media={activeApp.media}>
+          <LabShell labId={activeApp.id} docs={activeApp.docs} docsPdf={activeApp.docsPdf} record={activeApp.record} media={activeApp.media}>
             <ActiveComponent />
           </LabShell>
         ) : (

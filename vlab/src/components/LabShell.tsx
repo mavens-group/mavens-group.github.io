@@ -5,6 +5,8 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import RecordSheet from "./RecordSheet";
+import { RECORD_SCHEMAS } from "../content/recordSchemas";
 
 type TabId = "sim" | "docs" | "record" | "media";
 
@@ -16,6 +18,7 @@ const TABS: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
 ];
 
 export interface LabShellProps {
+  labId?: string;
   docs?: string;
   docsPdf?: string;
   record?: string;
@@ -28,7 +31,7 @@ export interface LabShellProps {
  * Book, and Media tabs. The simulation itself never needs to know these
  * tabs exist.
  */
-export default function LabShell({ docs, docsPdf, record, media = [], children }: LabShellProps) {
+export default function LabShell({ labId, docs, docsPdf, record, media = [], children }: LabShellProps) {
   const [tab, setTab] = useState<TabId>("sim");
 
   return (
@@ -61,7 +64,20 @@ export default function LabShell({ docs, docsPdf, record, media = [], children }
           <MarkdownPanel content={docs} fallback="Documentation for this lab is coming soon." />
         )
       )}
-      {tab === "record" && <MarkdownPanel content={record} fallback="A sample record book for this lab is coming soon." />}
+      {tab === "record" && (
+        <>
+          <MarkdownPanel content={record} fallback="A sample record book for this lab is coming soon." />
+          {labId && RECORD_SCHEMAS[labId] && (
+            <div className="max-w-4xl mx-auto px-6 md:px-10 pb-10">
+              <RecordSheet
+                schema={RECORD_SCHEMAS[labId]}
+                storageKey={`vlab:record:${labId}`}
+                logKey={`vlab:log:${labId}`}
+              />
+            </div>
+          )}
+        </>
+      )}
       {tab === "media" && <MediaPanel files={media} />}
     </div>
   );

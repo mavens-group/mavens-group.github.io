@@ -7,7 +7,7 @@ export interface LabLogEntry {
 const MAX_ENTRIES = 500;
 
 function storageKey(lab: string): string {
-  return `vlab:log:${lab}`;
+  return lab.startsWith("vlab:log:") ? lab : `vlab:log:${lab}`;
 }
 
 export function readLog(lab: string): LabLogEntry[] {

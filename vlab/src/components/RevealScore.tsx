@@ -8,6 +8,7 @@ export interface ScoreRow {
   student: number | string | null;
   studentErr?: number | null;
   tolerancePct?: number;  // numeric rows only; default 5
+  toleranceAbs?: number;  // optional absolute floor for numeric rows near 0
 }
 
 interface EvaluatedRow {
@@ -70,7 +71,8 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
           : Infinity
         : (absDiff / Math.abs(row.truth)) * 100;
 
-    const pass = errPct <= tol;
+    const tolFloor = Math.max((tol / 100) * Math.abs(row.truth), row.toleranceAbs ?? 0);
+    const pass = absDiff <= tolFloor;
 
     let honest: boolean | null = null;
     if (scoresUncertainty) {
@@ -79,13 +81,7 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
       } else {
         const sErr = row.studentErr as number;
         const within2Sigma = absDiff <= 2 * sErr;
-        const relErrPct =
-          Math.abs(row.truth) < 1e-12
-            ? sErr <= (2 * tol) / 100
-              ? 0
-              : Infinity
-            : (sErr / Math.abs(row.truth)) * 100;
-        const notInflated = relErrPct <= 2 * tol;
+        const notInflated = sErr <= 2 * tolFloor;
         honest = within2Sigma && notInflated;
       }
     }
