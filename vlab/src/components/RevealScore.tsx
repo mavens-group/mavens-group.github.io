@@ -6,15 +6,20 @@ export interface ScoreRow {
   unit: string;           // e.g. "m⁻³"
   truth: number | string; // true value, or a category such as "n-type"
   student: number | string | null;
+  studentErr?: number | null;
   tolerancePct?: number;  // numeric rows only; default 5
 }
 
 interface EvaluatedRow {
   quantity: string;
   studentDisplay: string;
+  errDisplay: string;
   truthDisplay: string;
-  errorDisplay: string;
+  errorPctDisplay: string;
   pass: boolean;
+  honest: boolean | null; // null when row does not score uncertainty
+  points: number;
+  maxPoints: number;
 }
 
 function evaluateRow(row: ScoreRow): EvaluatedRow {
@@ -23,31 +28,80 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
   if (typeof row.truth === "number") {
     const tol = row.tolerancePct ?? 5;
     const truthDisplay = row.truth.toPrecision(4);
+    const scoresUncertainty = row.studentErr !== undefined;
+    const maxPoints = scoresUncertainty ? 2 : 1;
 
-    if (row.student === null || typeof row.student !== "number" || !Number.isFinite(row.student)) {
+    const hasValidStudent =
+      row.student !== null &&
+      typeof row.student === "number" &&
+      Number.isFinite(row.student);
+    const hasValidErr =
+      scoresUncertainty &&
+      row.studentErr !== null &&
+      typeof row.studentErr === "number" &&
+      Number.isFinite(row.studentErr) &&
+      row.studentErr > 0;
+
+    const errDisplay = hasValidErr
+      ? (row.studentErr as number).toPrecision(3)
+      : "—";
+
+    if (!hasValidStudent) {
       return {
         quantity,
         studentDisplay: "—",
+        errDisplay,
         truthDisplay,
-        errorDisplay: "—",
+        errorPctDisplay: "—",
         pass: false,
+        honest: scoresUncertainty ? false : null,
+        points: 0,
+        maxPoints,
       };
     }
 
-    const studentDisplay = row.student.toPrecision(4);
+    const studentVal = row.student as number;
+    const studentDisplay = studentVal.toPrecision(4);
+    const absDiff = Math.abs(studentVal - row.truth);
     const errPct =
       Math.abs(row.truth) < 1e-12
-        ? Math.abs(row.student - row.truth) < 1e-12
+        ? absDiff < 1e-12
           ? 0
           : Infinity
-        : (Math.abs(row.student - row.truth) / Math.abs(row.truth)) * 100;
+        : (absDiff / Math.abs(row.truth)) * 100;
+
+    const pass = errPct <= tol;
+
+    let honest: boolean | null = null;
+    if (scoresUncertainty) {
+      if (!hasValidErr) {
+        honest = false;
+      } else {
+        const sErr = row.studentErr as number;
+        const within2Sigma = absDiff <= 2 * sErr;
+        const relErrPct =
+          Math.abs(row.truth) < 1e-12
+            ? sErr <= (2 * tol) / 100
+              ? 0
+              : Infinity
+            : (sErr / Math.abs(row.truth)) * 100;
+        const notInflated = relErrPct <= 2 * tol;
+        honest = within2Sigma && notInflated;
+      }
+    }
+
+    const points = (pass ? 1 : 0) + (honest === true ? 1 : 0);
 
     return {
       quantity,
       studentDisplay,
+      errDisplay,
       truthDisplay,
-      errorDisplay: Number.isFinite(errPct) ? `${errPct.toFixed(1)}%` : "—",
-      pass: errPct <= tol,
+      errorPctDisplay: Number.isFinite(errPct) ? `${errPct.toFixed(1)}%` : "—",
+      pass,
+      honest,
+      points,
+      maxPoints,
     };
   }
 
@@ -56,9 +110,13 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
     return {
       quantity,
       studentDisplay: "—",
+      errDisplay: "—",
       truthDisplay: truthStr,
-      errorDisplay: "—",
+      errorPctDisplay: "—",
       pass: false,
+      honest: null,
+      points: 0,
+      maxPoints: 1,
     };
   }
 
@@ -67,9 +125,13 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
   return {
     quantity,
     studentDisplay: studentStr,
+    errDisplay: "—",
     truthDisplay: truthStr,
-    errorDisplay: "—",
+    errorPctDisplay: "—",
     pass,
+    honest: null,
+    points: pass ? 1 : 0,
+    maxPoints: 1,
   };
 }
 
@@ -78,8 +140,8 @@ export default function RevealScore(props: {
   onReset: () => void;
 }): JSX.Element {
   const evaluated = props.rows.map(evaluateRow);
-  const passedCount = evaluated.filter((r) => r.pass).length;
-  const totalCount = evaluated.length;
+  const totalPoints = evaluated.reduce((s, r) => s + r.points, 0);
+  const maxPoints = evaluated.reduce((s, r) => s + r.maxPoints, 0);
 
   return (
     <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
@@ -89,24 +151,48 @@ export default function RevealScore(props: {
             <tr className="text-[var(--text-quaternary)] border-b border-[var(--border)]">
               <th className="text-left py-1.5 pr-2 font-body">Quantity</th>
               <th className="text-right py-1.5 pr-2">Your value</th>
+              <th className="text-right py-1.5 pr-2">&plusmn; yours</th>
               <th className="text-right py-1.5 pr-2">True value</th>
               <th className="text-right py-1.5 pr-2">Error %</th>
-              <th className="text-center py-1.5">✓/✗</th>
+              <th className="text-center py-1.5 pr-2">✓/✗</th>
+              <th className="text-center py-1.5">Honest?</th>
             </tr>
           </thead>
           <tbody>
             {evaluated.map((r, idx) => (
               <tr key={idx} className="border-b border-[var(--border-soft)]">
-                <td className="py-1.5 pr-2 font-body text-[var(--text-secondary)]">{r.quantity}</td>
-                <td className="text-right py-1.5 pr-2 text-[var(--text-primary)]">{r.studentDisplay}</td>
-                <td className="text-right py-1.5 pr-2 text-[var(--accent-soft)]">{r.truthDisplay}</td>
-                <td className="text-right py-1.5 pr-2 text-[var(--text-tertiary)]">{r.errorDisplay}</td>
+                <td className="py-1.5 pr-2 font-body text-[var(--text-secondary)]">
+                  {r.quantity}
+                </td>
+                <td className="text-right py-1.5 pr-2 text-[var(--text-primary)]">
+                  {r.studentDisplay}
+                </td>
+                <td className="text-right py-1.5 pr-2 text-[var(--text-tertiary)]">
+                  {r.errDisplay}
+                </td>
+                <td className="text-right py-1.5 pr-2 text-[var(--accent-soft)]">
+                  {r.truthDisplay}
+                </td>
+                <td className="text-right py-1.5 pr-2 text-[var(--text-tertiary)]">
+                  {r.errorPctDisplay}
+                </td>
                 <td
-                  className={`text-center py-1.5 font-semibold ${
+                  className={`text-center py-1.5 pr-2 font-semibold ${
                     r.pass ? "text-[var(--success)]" : "text-[var(--danger)]"
                   }`}
                 >
                   {r.pass ? "✓" : "✗"}
+                </td>
+                <td
+                  className={`text-center py-1.5 font-semibold ${
+                    r.honest === null
+                      ? "text-[var(--text-quaternary)]"
+                      : r.honest
+                        ? "text-[var(--success)]"
+                        : "text-[var(--danger)]"
+                  }`}
+                >
+                  {r.honest === null ? "—" : r.honest ? "✓" : "✗"}
                 </td>
               </tr>
             ))}
@@ -116,7 +202,7 @@ export default function RevealScore(props: {
 
       <div className="flex items-center justify-between gap-3 pt-1">
         <span className="text-sm font-medium text-[var(--text-primary)] font-data">
-          Score: {passedCount} / {totalCount}
+          Score: {totalPoints} / {maxPoints}
         </span>
         <button
           type="button"

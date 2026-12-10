@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Download, RotateCcw, Check } from "lucide-react";
 import type { RecordField, RecordSchema } from "../content/recordSchemas";
+import { readLog } from "../utils/labLog";
 
 interface RecordState {
   meta: Record<string, string>;
@@ -11,6 +12,7 @@ interface RecordState {
 export interface RecordSheetProps {
   schema: RecordSchema;
   storageKey: string;
+  logKey?: string;
 }
 
 function emptyRow(columns: RecordField[]): Record<string, string> {
@@ -45,7 +47,7 @@ function loadInitial(storageKey: string | null, schema: RecordSchema): RecordSta
   return base;
 }
 
-function toMarkdown(schema: RecordSchema, state: RecordState): string {
+function toMarkdown(schema: RecordSchema, state: RecordState, logKey?: string): string {
   const lines = [`# ${schema.title}`, ""];
   schema.meta.forEach((m) => {
     lines.push(`**${m.label}:** ${state.meta[m.key] || "—"}`);
@@ -60,6 +62,17 @@ function toMarkdown(schema: RecordSchema, state: RecordState): string {
   schema.sections.forEach((s) => {
     lines.push("", `## ${s.label}`, "", state.sections[s.key] || "_(not filled in)_");
   });
+  if (logKey) {
+    const entries = readLog(logKey);
+    lines.push("", "## Run log", "");
+    if (entries.length === 0) {
+      lines.push("_(no events logged)_");
+    } else {
+      for (const entry of entries) {
+        lines.push(`- \`${entry.t}\` **${entry.type}** ${JSON.stringify(entry.payload)}`);
+      }
+    }
+  }
   return lines.join("\n");
 }
 
@@ -67,7 +80,7 @@ function toMarkdown(schema: RecordSchema, state: RecordState): string {
  * Fillable lab record worksheet. State autosaves to localStorage under
  * `storageKey` so a student's entries survive a page reload.
  */
-export default function RecordSheet({ schema, storageKey }: RecordSheetProps) {
+export default function RecordSheet({ schema, storageKey, logKey }: RecordSheetProps) {
   const [state, setState] = useState<RecordState>(() => loadInitial(storageKey, schema));
   const [savedFlash, setSavedFlash] = useState(false);
 
@@ -97,7 +110,7 @@ export default function RecordSheet({ schema, storageKey }: RecordSheetProps) {
     setState(loadInitial(null, schema));
   };
   const download = () => {
-    const blob = new Blob([toMarkdown(schema, state)], { type: "text/markdown" });
+    const blob = new Blob([toMarkdown(schema, state, logKey)], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
