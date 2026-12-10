@@ -57,6 +57,14 @@ Modern laboratory diffractometers utilize Bragg–Brentano geometry. Electrons a
 
 **Measurement Parameters:** A typical scan ranges from 10° to 90° 2θ, with a step size of ~0.01° and counting times of 1–3 hours.
 
+### Acquisition choice
+
+Every powder scan balances angular resolution, counting statistics, and beam-time budget across three goniometer controls:
+
+*   **Step size** ($0.01^\circ, 0.02^\circ, 0.04^\circ, 0.08^\circ$): sets the angular grid spacing across $20^\circ \le 2\theta \le 80^\circ$ ($N = 60/\text{step}$ points). A coarse step ($0.08^\circ$) shortens the scan but undersamples sharp reflections ($D \gtrsim 50\text{ nm}$), artificially broadening the measured FWHM and shifting peak centroids. Maintain at least 5–8 data points across the FWHM of the narrowest reflection.
+*   **Count time per step** ($0.5, 1, 2, 5\text{ s}$): X-ray photon arrival is a Poisson process whose standard deviation scales as $\sqrt{I}$. Increasing dwell time $t$ multiplies both peak and background counts by $t$ while noise grows only as $\sqrt{t}$, so the signal-to-noise ratio improves as $\sqrt{t}$. Total scan time is $N \times t / 60\text{ min}$: longer dwell times are essential when hunting weak secondary-phase peaks near the background floor.
+*   **Divergence slit** ($\tfrac{1}{4}^\circ, \tfrac{1}{2}^\circ, 1^\circ$): opening the incident divergence slit illuminates a wider footprint on the powder bed, increasing intensity ($0.5\times, 1\times, 2\times$) at the cost of a wider instrumental line profile ($\beta_{\text{inst}} = 0.06^\circ, 0.09^\circ, 0.14^\circ$). Always read $\beta_{\text{inst}}$ for the chosen slit from the **Instrument certificate** card so the quadrature deconvolution removes the right instrumental width.
+
 ## Quantitative Line-Profile Analysis (LPA)
 
 A real diffraction peak is a convolution of several physical and instrumental contributions:
@@ -101,12 +109,12 @@ Extracting high-precision lattice parameters is confounded by angle-dependent sy
 
 ### Evidence-first workflow in this lab
 
-1. Measure at least three well-separated primary reflections and export the peak table.
-2. Check the individual Scherrer sizes before fitting: a large peak-to-peak spread warns that a single-size model is inadequate.
-3. Use the Williamson–Hall intercept for size and slope for microstrain; record the displayed $R^2$ rather than treating any two-point line as proof.
-4. Exclude assigned secondary-phase peaks from the Williamson–Hall and lattice fits.
-5. In an unknown, state a **phase-pure** or **secondary-phase present** hypothesis before revealing the result. Support it using unmatched/reflection evidence, not only peak broadening.
-6. Report the Cu K$\alpha_1$ wavelength, instrumental FWHM correction, measured peaks, fit quality, and limitations with every result.
+1. **Acquisition choice:** Select step size, count time per step, and divergence slit to resolve peak profiles cleanly and expose any trace reflections above counting noise while keeping total scan time reasonable; note $\beta_{\text{inst}}$ from the instrument certificate.
+2. **Indexing:** Click at least three well-separated reflections on the diffractogram. In **unknown mode**, peaks begin as `unassigned` — switch through the candidate reference stick patterns ($\text{ZnO}$, $\text{CeO}_2$, $\text{TiO}_2$, $\text{Fe}_3\text{O}_4$) until a reference card matches the major reflections, then assign each measured peak's $(hkl)$ index from the dropdown and flag any unmatched reflection as `impurity`.
+3. **Consistency check:** Inspect the individual Scherrer sizes of your assigned primary peaks before fitting; a systematic decrease with $2\theta$ or large spread warns that microstrain or peak overlap is present.
+4. **Line-profile and lattice fits:** Only reflections explicitly indexed to the primary phase (`hkl` assigned, non-impurity) enter the Scherrer summary, Williamson–Hall regression (requires at least 3 assigned peaks in unknown mode), and unit-cell refinement. Use the Williamson–Hall intercept for $D$ and slope for $\varepsilon$, recording $R^2$ and degrees of freedom.
+5. **Phase & parameter submission:** In unknown mode, enter the identified primary phase, any secondary impurity phase (or `none`), crystallite size $D$ (nm), and microstrain $\varepsilon$ (%), then reveal and check your scored comparison against ground truth.
+6. **Reporting:** Export the peak-table CSV and report the Cu K$\alpha_1$ wavelength, acquisition settings, certified $\beta_{\text{inst}}$, indexed reflections, fit uncertainties, and detection-limit caveats.
 
 The CSV export is intended as the raw-data attachment for the record book. A plausible numerical answer without the measurement trail is not a defensible diffraction result.
 

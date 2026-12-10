@@ -12,11 +12,30 @@ from the raw table.*
 
 ## 1. Objective
 
-Determine the crystallite size, microstrain, and phase purity of an
-unlabelled ZnO nanopowder from its simulated diffractogram, and state the
-uncertainty of each.
+Determine the primary phase, any secondary impurity phase, crystallite size,
+and microstrain of an unlabelled nanopowder from its simulated diffractogram,
+and state the uncertainty of each.
 
-## 2. Raw peak measurements
+## 2. Acquisition choice
+
+| Parameter | Chosen setting | Rationale |
+|---|---|---|
+| Step size | 0.04° ($N = 1500$ steps over 20–80°) | Gives ~20 points across a ~0.8° nanocrystal FWHM — well-sampled without overspending scan time |
+| Count time per step | 2.0 s (Scan time = $1500 \times 2 / 60 = 50.0\text{ min}$) | Doubles counts relative to a 1 s scout scan ($\sqrt{2}\times$ SNR improvement) so trace-impurity peaks down to ~3 % relative intensity stand clear of Poisson noise |
+| Divergence slit | ½° (Instrument certificate: $\beta_{\text{inst}} = 0.09^\circ$, $1\times$ flux) | Balanced flux and resolution; $\beta_{\text{inst}} = 0.09^\circ \ll \beta_{\text{meas}} \approx 0.8^\circ$, so instrumental broadening is a minor (< 1 %) quadrature correction |
+
+## 3. Indexing
+
+Comparing the measured peak positions (31.77°, 34.42°, 36.25°, 47.54°, 56.60°)
+against the four candidate oxide reference stick patterns rules out cubic
+$\text{CeO}_2$ (first line 28.55°), tetragonal anatase $\text{TiO}_2$ (25.28°),
+and spinel $\text{Fe}_3\text{O}_4$ (30.09°). Every observed reflection matches
+hexagonal wurtzite **ZnO** ($a = 3.2495\text{ Å}, c = 5.2069\text{ Å}$) within
+$\pm 0.02^\circ$. In the measured-peaks table each reflection was assigned its
+ZnO $(hkl)$ index — $(100)$, $(002)$, $(101)$, and $(102)$ — and no unassigned
+or `impurity` reflections remained above the noise floor.
+
+## 4. Raw peak measurements
 
 Instrumental broadening β_inst = 0.09° is removed in quadrature:
 β_corr = √(β_meas² − β_inst²). Scherrer constant K = 0.9.
@@ -35,7 +54,7 @@ The Scherrer sizes **fall steadily with 2θ** (10.5 → 9.4 nm; mean 10.1 nm,
 standard deviation 0.5 nm). A single-size model would give the same D for
 every peak, so this trend already signals a second broadening mechanism.
 
-## 3. Williamson–Hall analysis
+## 5. Williamson–Hall analysis
 
 | # | 4 sin θ | β_corr cos θ (rad) |
 |---|---------|--------------------|
@@ -55,7 +74,7 @@ Ordinary least squares of β cosθ against 4 sinθ (n = 4, 2 degrees of freedom)
 - **Size:** D = Kλ/intercept = 0.9 × 0.15406 / 0.01017 = **13.6 nm**
 - **Microstrain:** ε = slope = **0.28 %**
 
-## 4. Uncertainty analysis
+## 6. Uncertainty analysis
 
 **Statistical (fit).** The relative error of D equals the relative error of
 the intercept: u_D/D = 0.00019/0.01017 = 1.9 %, so u_D = 0.3 nm. With only
@@ -79,14 +98,14 @@ assumes all broadening is size broadening, so strain broadening is
 mistakenly read as extra size broadening and D is underestimated. The
 Williamson–Hall intercept separates the two contributions.
 
-## 5. Phase identification
+## 7. Phase identification
 
 No secondary reflections were observed above the noise floor across the
 scanned range (20–80° 2θ) → sample assessed as **phase-pure ZnO** *within
 the detection limit of this scan* (a few per cent for a laboratory
 instrument; a lower-level impurity would not be seen).
 
-## 6. Conclusion
+## 8. Conclusion
 
 The unknown sample is consistent with phase-pure ZnO with crystallite size
 D = 13.6 ± 1.1 nm and microstrain ε = 0.28 ± 0.06 % (95 % confidence, fit
@@ -94,7 +113,7 @@ only; D carries an additional systematic uncertainty from K). On revealing
 the ground truth (D = 14 nm, ε = 0.30 %) both values lie inside the stated
 intervals.
 
-## 7. Reflection
+## 9. Reflection
 
 Reading the Scherrer sizes alone would have given ≈ 10 nm, about 30 %
 too small. The downward trend of D with 2θ was the clue that strain was
@@ -103,8 +122,10 @@ the fit has two degrees of freedom, which is why the 95 % interval is
 more than four times the standard error — a larger peak set would
 tighten it considerably.
 
-## 8. Submission quality check
+## 10. Submission quality check
 
+- State and justify your acquisition settings (step size, count time, divergence slit, scan time, and certified $\beta_{\text{inst}}$).
+- Document the indexing step showing how the primary phase and any impurity peaks were assigned.
 - Attach the exported peak-table CSV.
 - Show one worked Scherrer calculation and the Williamson–Hall regression, with standard errors.
 - State the fit's degrees of freedom and use the matching *t* factor for the interval.
