@@ -535,26 +535,7 @@ export default function PXRDLab() {
   const [calFitOverlays, setCalFitOverlays] = useState<FitCurveOverlay[]>([]);
   const [fitStatusMsg, setFitStatusMsg] = useState<string | null>(null);
 
-  const shiftDownRef = useRef(false);
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Shift") shiftDownRef.current = true;
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Shift") shiftDownRef.current = false;
-    };
-    const onBlur = () => {
-      shiftDownRef.current = false;
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
-    };
-  }, []);
+  const chartBoxRef = useRef<HTMLDivElement>(null);
 
   // Student submission form with ± uncertainties (unknown mode)
   const [studentPhase, setStudentPhase] = useState<MaterialKey | "">("");
@@ -654,6 +635,34 @@ export default function PXRDLab() {
   const activeMeasured = isCalibration ? calPeaks : measured;
   const activeOverlays = isCalibration ? calFitOverlays : fitOverlays;
 
+  // One data array for the chart: fitted curves are interpolated onto the pattern grid so
+  // Recharts never mixes indices from separate per-line datasets.
+  const chartData = useMemo(() => {
+    const interp = (curve: XYPoint[], x: number): number | null => {
+      if (curve.length < 2 || x < curve[0].x || x > curve[curve.length - 1].x) return null;
+      let lo = 0;
+      let hi = curve.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (curve[mid].x <= x) lo = mid;
+        else hi = mid;
+      }
+      const a = curve[lo];
+      const b = curve[hi];
+      return b.x === a.x ? a.y : a.y + ((x - a.x) * (b.y - a.y)) / (b.x - a.x);
+    };
+    return data.map((p) => {
+      let fit: number | null = null;
+      for (const ov of activeOverlays) {
+        if (p.x >= ov.window[0] && p.x <= ov.window[1]) {
+          fit = interp(ov.curve, p.x);
+          if (fit !== null) break;
+        }
+      }
+      return { x: p.x, y: p.y, fit };
+    });
+  }, [data, activeOverlays]);
+
   const updateCagliotiFromPeaks = useCallback(
     (peaksList: MeasuredPeak[]) => {
       if (peaksList.length < 4) {
@@ -667,7 +676,12 @@ export default function PXRDLab() {
         })),
       );
       if (!fit) {
-        setCalError("Calibration unphysical: measure more standard peaks");
+        setCalError("Calibration unphysical: measure more standard peaks. If Kα₂ is not stripped, low-angle doublets are unresolved (look broader) while high-angle ones split, which distorts the fit.");
+        setCalibrations((cPrev) => {
+          const next = { ...cPrev };
+          delete next[slit];
+          return next;
+        });
         return;
       }
       const candidate: CagliotiParams = {
@@ -678,7 +692,12 @@ export default function PXRDLab() {
         nPeaks: peaksList.length,
       };
       if (!isPhysicalCaglioti(candidate)) {
-        setCalError("Calibration unphysical: measure more standard peaks");
+        setCalError("Calibration unphysical: measure more standard peaks. If Kα₂ is not stripped, low-angle doublets are unresolved (look broader) while high-angle ones split, which distorts the fit.");
+        setCalibrations((cPrev) => {
+          const next = { ...cPrev };
+          delete next[slit];
+          return next;
+        });
         return;
       }
       setCalError(null);
@@ -700,6 +719,24 @@ export default function PXRDLab() {
       if (centers.length === 0) return;
       const result = fitPeaks(data, centers);
       if (!result) {
+        setFitStatusMsg("Profile fit did not converge — click closer to a peak or add markers for overlaps.");
+        return;
+      }
+      const implausible = result.peaks.some((fp) => {
+        const bg = result.b0 + result.b1 * fp.x0;
+        return (
+          !Number.isFinite(fp.x0) ||
+          !Number.isFinite(fp.w) ||
+          fp.x0 < result.window[0] ||
+          fp.x0 > result.window[1] ||
+          fp.w < stepDeg ||
+          fp.w > 3 ||
+          !(fp.wErr <= 0.5 * fp.w) ||
+          !(fp.x0Err <= 0.5 * fp.w) ||
+          fp.A < 3 * Math.sqrt(Math.max(bg, 1))
+        );
+      });
+      if (implausible) {
         setFitStatusMsg("Profile fit did not converge — click closer to a peak or add markers for overlaps.");
         return;
       }
@@ -835,7 +872,7 @@ export default function PXRDLab() {
         return next.sort((a, b) => a.twoTheta - b.twoTheta);
       });
     },
-    [data, primary, impurity, activeCal, isCalibration, mode, slit, stripKa2, updateCagliotiFromPeaks],
+    [data, primary, impurity, activeCal, isCalibration, mode, slit, stripKa2, updateCagliotiFromPeaks, stepDeg],
   );
 
   const handleChartClick = useCallback(
@@ -1312,22 +1349,22 @@ export default function PXRDLab() {
                 </div>
               </div>
 
+              <div
+                ref={chartBoxRef}
+                className="cursor-crosshair"
+                onClick={(event) => {
+                  const grid = chartBoxRef.current?.querySelector(".recharts-cartesian-grid");
+                  if (!grid) return;
+                  const rect = grid.getBoundingClientRect();
+                  if (rect.width <= 0 || event.clientX < rect.left || event.clientX > rect.right) return;
+                  const clickX = 20 + ((event.clientX - rect.left) / rect.width) * 60;
+                  handleChartClick(clickX, event.shiftKey);
+                }}
+              >
               <ResponsiveContainer width="100%" height={340}>
                 <LineChart
-                  data={data}
+                  data={chartData}
                   margin={{ top: 8, right: 16, bottom: 4, left: -12 }}
-                  onClick={(e) => {
-                    const idx = typeof e?.activeTooltipIndex === "number" ? e.activeTooltipIndex : -1;
-                    let clickX: number | null = null;
-                    if (idx >= 0 && idx < data.length) {
-                      clickX = data[idx].x;
-                    } else if (e?.activeLabel != null && Number.isFinite(Number(e.activeLabel))) {
-                      clickX = Number(e.activeLabel);
-                    }
-                    if (clickX !== null) {
-                      handleChartClick(clickX, shiftDownRef.current);
-                    }
-                  }}
                 >
                   <CartesianGrid stroke="var(--border)" vertical={false} />
                   <XAxis
@@ -1401,20 +1438,18 @@ export default function PXRDLab() {
                     isAnimationActive={stepCountN <= 2000}
                     animationDuration={250}
                   />
-                  {activeOverlays.map((ov, idx) => (
-                    <Line
-                      key={`fit-${idx}`}
-                      data={ov.curve}
-                      dataKey="y"
-                      type="monotone"
-                      stroke="var(--warn-strong)"
-                      strokeWidth={2}
-                      dot={false}
-                      isAnimationActive={false}
-                    />
-                  ))}
+                  <Line
+                    dataKey="fit"
+                    type="monotone"
+                    stroke="var(--warn-strong)"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
                 </LineChart>
               </ResponsiveContainer>
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 mt-1 text-[11px] text-[var(--text-quaternary)]">
                 <span>
@@ -2132,7 +2167,7 @@ export default function PXRDLab() {
                     </div>
                     <div className="text-[10px] leading-relaxed text-[var(--text-quaternary)]">
                       {whFit.dof > 0
-                        ? `\u00B1 = 1\u03C3 standard error, ${whFit.dof} degree${whFit.dof > 1 ? "s" : ""} of freedom. For a 95 % interval multiply by Student's t (4.30 for 2 dof), not 2.`
+                        ? `\u00B1 = 1\u03C3 standard error, ${whFit.dof} degree${whFit.dof > 1 ? "s" : ""} of freedom. For a 95 % interval multiply by Student's t${whFit.dof <= 10 ? ` (${[12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23][whFit.dof - 1]} for ${whFit.dof} dof)` : ""}, not 2.`
                         : "Two points fit any line exactly: no residual degrees of freedom, so no uncertainty can be estimated. Measure a third peak."}
                     </div>
                     <div className="flex justify-between">

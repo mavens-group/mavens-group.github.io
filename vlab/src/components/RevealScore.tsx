@@ -72,7 +72,7 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
         : (absDiff / Math.abs(row.truth)) * 100;
 
     const tolFloor = Math.max((tol / 100) * Math.abs(row.truth), row.toleranceAbs ?? 0);
-    const pass = absDiff <= tolFloor;
+    const pass = absDiff <= tolFloor * (1 + 1e-9);
 
     let honest: boolean | null = null;
     if (scoresUncertainty) {
@@ -80,8 +80,8 @@ function evaluateRow(row: ScoreRow): EvaluatedRow {
         honest = false;
       } else {
         const sErr = row.studentErr as number;
-        const within2Sigma = absDiff <= 2 * sErr;
-        const notInflated = sErr <= 2 * tolFloor;
+        const within2Sigma = absDiff <= 2 * sErr * (1 + 1e-9);
+        const notInflated = sErr <= 2 * tolFloor * (1 + 1e-9);
         honest = within2Sigma && notInflated;
       }
     }
