@@ -1,13 +1,12 @@
-// Every lab, in the order shown on the home page. A converted lab gives `useLab`,
-// a plain description drawn by the framework. The others still bring their own page.
-import type { ComponentType } from "react";
+// Every lab, in the order shown on the home page. Each gives `useLab`, a plain
+// description drawn by the framework.
 import type { LabView } from "../framework/types";
 import { MEDIA_MANIFEST } from "../content/media";
-import QuantumEspressoLab from "../components/QuantumEspresso";
-import NonlinearBVPLab from "../components/NonlinearBVP";
 import { useFtirLab } from "./ftir";
 import { useHallLab } from "./hall";
+import { useNonlinearLab } from "./nonlinear";
 import { usePxrdLab } from "./pxrd";
+import { useQeLab } from "./qe";
 import { useSchrodingerLab } from "./schrodinger";
 import { useUvvisLab } from "./uvvis";
 import { ftirPicture, hallPicture, lorenzPicture, pxrdPicture, qePicture, schrodingerPicture, uvvisPicture } from "./pictures";
@@ -36,8 +35,7 @@ export interface LabEntry {
   docs: string;
   record: string;
   media: string[];
-  useLab?: () => LabView;
-  page?: ComponentType;
+  useLab: () => LabView;
 }
 
 export const LABS: LabEntry[] = [
@@ -45,7 +43,7 @@ export const LABS: LabEntry[] = [
   { id: "hall-effect", name: "Hall effect", description: "Find the doping, mobility and band gap of a semiconductor.", picture: hallPicture, docs: hallDocs, record: hallRecord, media: MEDIA_MANIFEST.hallEffect, useLab: useHallLab },
   { id: "uvvis", name: "UV-Vis spectroscopy", description: "Band gap and particle size of a nanoparticle film.", picture: uvvisPicture, docs: uvvisDocs, record: uvvisRecord, media: MEDIA_MANIFEST.uvvis, useLab: useUvvisLab },
   { id: "ftir", name: "ATR-FTIR spectroscopy", description: "Identify the molecule on a nanoparticle and measure its coverage.", picture: ftirPicture, docs: ftirDocs, record: ftirRecord, media: MEDIA_MANIFEST.ftir, useLab: useFtirLab },
-  { id: "qe", name: "Quantum ESPRESSO", description: "Converge a DFT calculation of a molecule.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, page: QuantumEspressoLab },
+  { id: "qe", name: "Quantum ESPRESSO", description: "Converge DFT runs of silicon, iron and two molecules, then run your own in Colab.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, useLab: useQeLab },
   { id: "schrodinger", name: "Schrödinger equation", description: "Energy levels and wavefunctions of a well, an oscillator and the hydrogen atom.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, useLab: useSchrodingerLab },
-  { id: "nonlinear-ode", name: "Non-linear ODE", description: "From the large-angle pendulum to the chaos of the Lorenz attractor.", picture: lorenzPicture, docs: nonlinearBvpDocs, record: nonlinearBvpRecord, media: MEDIA_MANIFEST.nonlinearOde, page: NonlinearBVPLab },
+  { id: "nonlinear-ode", name: "Non-linear ODE", description: "A large-angle pendulum, numerical methods and the chaos of the Lorenz system.", picture: lorenzPicture, docs: nonlinearBvpDocs, record: nonlinearBvpRecord, media: MEDIA_MANIFEST.nonlinearOde, useLab: useNonlinearLab },
 ];

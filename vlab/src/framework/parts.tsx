@@ -4,7 +4,7 @@ import type { RunScore } from "../utils/runStore";
 
 /** Plain text in which "V_H" gets a subscript and "x^2" a superscript. */
 export function Rich({ text }: { text: string }) {
-  const parts = text.split(/((?<=[A-Za-zρμν])_[A-Za-z0-9]+|\^[0-9½−]+)/g);
+  const parts = text.split(/((?<=[A-Za-zρμνθ])_[A-Za-z0-9]+|\^[0-9½−]+)/g);
   return <>{parts.map((part, i) => (i % 2 === 0 ? part : part[0] === "_" ? <sub key={i}>{part.slice(1)}</sub> : <sup key={i}>{part.slice(1)}</sup>))}</>;
 }
 
@@ -59,6 +59,22 @@ export function ControlView({ control }: { control: Control }) {
         {control.options.map((o) => (
           <button key={o.value} type="button" aria-pressed={o.value === control.value} onClick={() => control.onChange(o.value)}><Rich text={o.label} /></button>
         ))}
+      </div>
+    );
+  }
+  if (control.kind === "fixed") {
+    return (
+      <div className="fw-control fw-control-inline">
+        <span><Rich text={control.label} /></span>
+        <output className="fw-field fw-field-fixed"><Rich text={control.value} /></output>
+      </div>
+    );
+  }
+  if (control.kind === "file") {
+    return (
+      <div className="fw-control fw-control-inline">
+        <label htmlFor={id}>{control.label}</label>
+        <input id={id} type="file" className="fw-small" accept={control.accept} onChange={(e) => { const file = e.target.files?.[0]; if (file) void file.text().then((text) => control.onText(file.name, text)); }} />
       </div>
     );
   }
@@ -196,8 +212,11 @@ export function Diagram({ diagram }: { diagram: DiagramView }) {
       {diagram.shapes.map((s, i) => {
         switch (s.shape) {
           case "body": return <rect key={i} className="fw-body" x={s.x} y={s.y} width={s.w} height={s.h} rx="4" />;
-          case "wire": return <polyline key={i} className="fw-wire" points={s.points.map((p) => p.join()).join(" ")} />;
+          case "wire": return <polyline key={i} className={s.tone ? `fw-wire-${s.tone}` : "fw-wire"} points={s.points.map((p) => p.join()).join(" ")} />;
+          case "atom": return <g key={i}><circle className={`fw-atom fw-atom-${s.element}`} cx={s.x} cy={s.y} r={s.r} /><text className={`fw-atom-name fw-atom-name-${s.element}`} x={s.x} y={s.y} dy="0.35em" textAnchor="middle">{s.element}</text></g>;
           case "arrow": return <line key={i} className="fw-arrow" x1={s.from[0]} y1={s.from[1]} x2={s.to[0]} y2={s.to[1]} markerEnd={`url(#${arrow})`} />;
+          case "bob": return <circle key={i} className={`fw-bob-${s.tone ?? "data"}`} cx={s.x} cy={s.y} r={s.r} />;
+          case "trace": return <polyline key={i} className={`fw-trace-${s.tone}`} points={s.points.map((p) => p.join()).join(" ")} />;
           case "label": {
             const [head, sub, ...tail] = s.text.split(/_([A-Za-z0-9]+)/);
             return <text key={i} className={s.strong ? "fw-label-strong" : "fw-label"} x={s.x} y={s.y} textAnchor={s.align ?? "middle"}>{head}{sub && <tspan dy="3" fontSize="75%">{sub}</tspan>}{sub && <tspan dy="-3">{tail.join("")}</tspan>}</text>;

@@ -10,29 +10,13 @@
 
 `npm run lint` fails if a lab file contains markup, colours or styles. If a lab needs something new, add it to the framework so that every lab gets it.
 
-Labs still in `src/components` have not been converted yet.
+## The Quantum ESPRESSO lab
 
-## Running the Quantum ESPRESSO lab
+The lab is fully static: it plays back real `pw.x` 7.5 runs stored in `src/data/qe/runs.json`, so it works in GitLab Pages without `pw.x` on the web host. `scripts/generate-qe-data.py` rebuilds that file in a few minutes.
 
-The Quantum ESPRESSO demonstration is fully static and includes precomputed Quantum ESPRESSO 7.5 SCF eigenvalues, DOS curves, and portable input files for all four molecules. Clicking Run loads the matching stored data, so it works in GitLab Pages without `pw.x` or pseudopotentials on the web host.
+Students can run their own calculations with the input the page downloads, or with the Google Colab notebook in `public/qe/qe-lab.ipynb`, and open the output file in the page.
 
-The normal development command starts the static Vite application:
-
-```bash
-npm run dev
-```
-
-The current classroom demonstration does not call the execution bridge. For bridge development, use `npm run dev:full`, or run `npm run qe-server` and `npm run dev:vite` separately.
-
-The bridge listens only on `127.0.0.1:8787`. It discovers executable `pw.x` files on `PATH`; additional trusted executables can be exposed with the platform path separator:
-
-```bash
-QE_PW_PATHS=/opt/qe/bin/pw.x npm run qe-server
-```
-
-Set `ESPRESSO_PSEUDO` or `QE_PSEUDO_DIR` to make a pseudopotential directory appear automatically. The lab also accepts an existing Quantum ESPRESSO `.out` file and parses it entirely in the browser.
-
-Real jobs run in isolated temporary directories, use one OpenMP thread by default, have an execution timeout, and can be cancelled from the interface. The selected pseudopotential files must match the filenames shown in the generated input.
+`server/qe-server.mjs` (`npm run qe-server`) is a local bridge to `pw.x` that the lab does not use.
 
 # React + Vite
 

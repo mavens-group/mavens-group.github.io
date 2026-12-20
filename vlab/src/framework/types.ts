@@ -5,9 +5,11 @@ import type { RunScore } from "../utils/runStore";
 
 export type Control =
   | { kind: "slider"; label: string; unit: string; min: number; max: number; step: number; digits: number; value: number; onChange: (value: number) => void }
-  | { kind: "menu"; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void }
+  | { kind: "menu"; aside?: boolean /* about the result, not a setting of the graph */; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void }
   | { kind: "switch"; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void }
-  | { kind: "entry"; label: string; unit?: string; placeholder?: string; value: string; onChange: (value: string) => void };
+  | { kind: "entry"; label: string; unit?: string; placeholder?: string; value: string; onChange: (value: string) => void }
+  | { kind: "fixed"; label: string; value: string } // an input the student can see but not change
+  | { kind: "file"; label: string; accept: string; onText: (name: string, text: string) => void }; // read in the browser, never uploaded
 
 export interface Action {
   label: string;
@@ -26,9 +28,12 @@ export interface Meter {
 
 export type Shape =
   | { shape: "body"; x: number; y: number; w: number; h: number }
-  | { shape: "wire"; points: Array<[number, number]> }
+  | { shape: "wire"; points: Array<[number, number]>; tone?: "faint" | "bond" }
+  | { shape: "atom"; x: number; y: number; r: number; element: "H" | "C" | "N" | "Si" | "Fe" }
   | { shape: "arrow"; from: [number, number]; to: [number, number] }
   | { shape: "fieldOut" | "fieldIn"; x: number; y: number; strength: number }
+  | { shape: "bob"; x: number; y: number; r: number; tone?: "data" | "fit" }
+  | { shape: "trace"; points: Array<[number, number]>; tone: "data" | "fit" }
   | { shape: "label"; x: number; y: number; text: string; align?: "start" | "middle" | "end"; strong?: boolean };
 
 export interface DiagramView {
@@ -36,6 +41,7 @@ export interface DiagramView {
   height: number;
   description: string;
   shapes: Shape[];
+  look?: Control[]; // how the picture is seen (rotation and the like); never an input of the experiment
 }
 
 export interface PlotView {
@@ -84,6 +90,7 @@ export interface RunView {
 export interface StageView {
   name: string;
   visual: { kind: "diagram"; diagram: DiagramView } | { kind: "plot"; plot: PlotView } | { kind: "empty"; text: string };
+  trace?: PlotView; // a second live graph under the instrument
   meters?: Meter[];
   run: RunView;
   result?: Result; // what was just read off the plot; the actions then sit beside it
@@ -133,6 +140,8 @@ export interface SamplesView {
   onMode: (unknown: boolean) => void;
   known: { options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void };
   onNew: () => void;
+  record?: { lab: string; runId: string }; // where this experiment is being recorded
+  knownOnly?: boolean; // a demonstration, with no unknown to solve
 }
 
 export interface LabView {
@@ -142,6 +151,8 @@ export interface LabView {
   readings: { title: string; note?: string; empty: string; table: Table };
   analysis: AnalysisView;
   facts: FactGroup[];
+  /** Taking the experiment outside this page: files to download and to bring back. */
+  own?: { title: string; note: string; actions: Action[]; control: Control; result?: { name: string; facts: Array<[string, string]> } };
   answers?: AnswersView;
   score?: RunScore;
 }

@@ -201,6 +201,7 @@ export function useFtirLab(): LabView {
         { kind: "switch", label: "Bands to fit", value: together, options: [{ value: "one", label: "One band" }, { value: "two", label: "Two overlapping" }], onChange: reset(setTogether) },
         ...(fit?.bands ?? []).map((b, i): Control => ({
           kind: "menu",
+          aside: true,
           label: `Band at ${b.centre.toFixed(0)}`,
           value: groups[i] ?? GROUPS[0],
           options: plain(GROUPS),
@@ -210,7 +211,7 @@ export function useFtirLab(): LabView {
       hint: wanted === 1 ? "Choose a region and click the top of a band to fit it." : "Click the tops of two neighbouring bands to fit them together.",
       plot: {
         mode: "line",
-        description: "Absorbance spectrum",
+        description: `Absorbance spectrum${region === "all" ? "" : `, ${REGIONS[region].label} cm⁻¹`}`,
         xLabel: "Wavenumber (cm⁻¹)",
         yLabel: "Absorbance",
         xRange: REGIONS[region].range,

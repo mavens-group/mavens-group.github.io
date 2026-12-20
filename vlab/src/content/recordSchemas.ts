@@ -132,6 +132,43 @@ export const RUN_SCHEMAS: Record<string, RunSchema> = {
       { key: "conclusion", label: "6. Conclusion", placeholder: "What sets the spacing of the levels in this system?" },
     ],
   },
+  qe: {
+    title: "Quantum ESPRESSO Record Book",
+    columns: [
+      { key: "cutoff", label: "Cutoff (Ry)", digits: 0 },
+      { key: "size", label: "Cell or k-points" },
+      { key: "energy", label: "E per atom (Ry)", digits: 5 },
+      { key: "gap", label: "Gap (eV)", digits: 3 },
+      { key: "moment", label: "Moment (μB)", digits: 2 },
+    ],
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "Which system, and which quantity?" },
+      { key: "convergence", label: "2. Convergence", placeholder: "How the energy and the gap or moment change with the cutoff, and with the k-points or cell size." },
+      { key: "own", label: "3. Your own run", placeholder: "What you ran in Colab, and how it compares with the stored run." },
+      { key: "conclusion", label: "4. Conclusion", placeholder: "The settings you would use, and the result." },
+    ],
+  },
+  "nonlinear-ode": {
+    title: "Non-linear ODE Record Book",
+    columns: [
+      { key: "experiment", label: "Experiment" },
+      { key: "angle", label: "θ₀ (°)", digits: 0 },
+      { key: "length", label: "L (m)", digits: 1 },
+      { key: "period", label: "T (s)", digits: 4 },
+      { key: "method", label: "Method" },
+      { key: "dt", label: "Step (s)", digits: 3 },
+      { key: "error", label: "Error (rad)", digits: 8 },
+      { key: "rho", label: "ρ" },
+      { key: "lambda", label: "λ (1/s)", digits: 3 },
+    ],
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "Which experiment, and what did you want to find out?" },
+      { key: "method", label: "2. Method", placeholder: "What you varied, how you measured it, and why that integrator and step." },
+      { key: "analysis", label: "3. Analysis", placeholder: "Your plot and what its shape or slope means." },
+      { key: "uncertainty", label: "4. Uncertainty", placeholder: "Timing scatter, fit error or run-to-run spread." },
+      { key: "conclusion", label: "5. Conclusion", placeholder: "Result with its uncertainty, compared with theory." },
+    ],
+  },
   ftir: {
     title: "ATR-FTIR Record Book",
     columns: [

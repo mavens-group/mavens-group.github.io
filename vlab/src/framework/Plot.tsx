@@ -2,16 +2,7 @@ import { useRef, type MouseEvent } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PlotView } from "./types";
 import { Rich } from "./parts";
-
-/** Round tick values (1, 2 or 5 times a power of ten) covering a range. */
-function ticksFor(lo: number, hi: number, count: number): number[] {
-  const raw = (hi - lo) / count || 1;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? raw;
-  const out: number[] = [];
-  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k += 1) out.push(Number((k * step).toPrecision(12)));
-  return out;
-}
+import { rangesOf, showNumber as show, ticksFor } from "../utils/plotScale";
 
 const AXIS = { stroke: "var(--plot-axis)", tickLine: false, tick: { fill: "var(--text-tertiary)", fontSize: 12 } } as const;
 const TONES = {
@@ -20,7 +11,6 @@ const TONES = {
   faint: { stroke: "var(--plot-axis)", width: 1, opacity: 1 },
   under: { stroke: "var(--plot-fit)", width: 7, opacity: 0.35 },
 } as const;
-const show = (v: number) => (Math.abs(v) >= 10000 ? Math.round(v).toLocaleString("en") : String(Number(v.toPrecision(5)))).replace("-", "−");
 
 interface TipProps {
   active?: boolean;
@@ -30,14 +20,7 @@ interface TipProps {
 
 export default function Plot({ plot }: { plot: PlotView }) {
   const box = useRef<HTMLDivElement>(null);
-  const xs = plot.points.map((p) => p.x);
-  const pad = (lo: number, hi: number, part: number): [number, number] => {
-    const gap = (hi - lo || Math.abs(hi) || 1) * part;
-    return [lo - gap, hi + gap];
-  };
-  const xRange = plot.xRange ?? pad(Math.min(...xs), Math.max(...xs), 0.05);
-  const inView = [plot.points.map((p) => p.y), ...(plot.layers ?? []).map((l) => l.values)].flatMap((ys) => ys.filter((y, i): y is number => y !== null && xs[i] >= xRange[0] && xs[i] <= xRange[1]));
-  const yRange = plot.yRange ?? (inView.length ? pad(Math.min(...inView), Math.max(...inView), 0.08) : [0, 1]);
+  const { xRange, yRange } = rangesOf(plot);
   const names = plot.names ?? { data: "Data", fit: "Fit" };
   const { fit } = plot;
   const onLine = (x: number) => (fit ? fit.at(x) : null);

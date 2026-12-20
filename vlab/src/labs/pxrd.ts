@@ -329,7 +329,7 @@ export function usePxrdLab(): LabView {
         kind: "plot",
         plot: {
           mode: "line",
-          description: "Diffraction pattern",
+          description: `Diffraction pattern, ${standard ? "LaB₆ standard" : name}`,
           xLabel: "2θ (degrees)",
           yLabel: "Counts",
           xRange: RANGE,

@@ -50,6 +50,7 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
     },
     known: { options: presets, value: state.preset, onChange: (preset) => open({ unknown: false, preset }) },
     onNew: openNew,
+    record: run ? { lab, runId: run.id } : undefined,
   };
 
   return {

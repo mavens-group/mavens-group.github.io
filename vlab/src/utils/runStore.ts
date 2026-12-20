@@ -2,6 +2,7 @@
 // student clicks "Record", and the Record Book displays it. Readings can be excluded
 // (with a reason) but never edited, as in a real laboratory notebook.
 import { useCallback, useSyncExternalStore } from "react";
+import type { SavedPlot } from "./savedPlot";
 import type { EvaluatedRow } from "./score";
 
 export type RunValues = Record<string, number | string>;
@@ -24,6 +25,7 @@ export interface RunAnalysis {
   t: string;
   title: string;
   items: RunFact[];
+  plot?: SavedPlot; // the graph the result was read from
 }
 
 export interface RunScore {
@@ -42,6 +44,7 @@ export interface LabRun {
   config: Record<string, string | number>; // what the simulation needs to resume this run
   readings: RunReading[];
   analyses: RunAnalysis[];
+  plots?: SavedPlot[]; // kept by the page, newest version of each graph
   notes: Record<string, string>;
   submittedAt?: string;
   score?: RunScore;
@@ -168,6 +171,35 @@ export function setExcluded(lab: string, runId: string, readingId: number, exclu
 
 export function addAnalysis(lab: string, runId: string, title: string, items: RunFact[]): void {
   updateOpen(lab, runId, (run) => ({ ...run, analyses: [...run.analyses, { t: new Date().toISOString(), title, items }] }));
+}
+
+const INSTRUMENT_PLOTS = 6; // only the latest few, as every run of the instrument makes one
+
+/** Keep the graphs now on the screen. A graph with the same key is replaced by its newer version. */
+export function keepPlots(lab: string, runId: string, plots: SavedPlot[]): void {
+  const old = getRunBook(lab).runs.find((r) => r.id === runId)?.plots ?? [];
+  const changed = plots.filter((p) => {
+    const before = old.find((o) => o.key === p.key);
+    if (!before) return true;
+    if (before.removed) return false;
+    if (before.fit && !p.fit && JSON.stringify([before.x, before.y]) === JSON.stringify([p.x, p.y])) return false; // the fit was only cleared from the screen
+    return JSON.stringify(before) !== JSON.stringify(p);
+  });
+  if (!changed.length) return;
+  updateOpen(lab, runId, (run) => {
+    const all = [...old.map((o) => changed.find((c) => c.key === o.key) ?? o), ...changed.filter((c) => !old.some((o) => o.key === c.key))];
+    const extra = all.filter((p) => p.source === "instrument").slice(0, -INSTRUMENT_PLOTS);
+    return { ...run, plots: all.filter((p) => !extra.includes(p)) };
+  });
+}
+
+export function removePlot(lab: string, runId: string, key: string): void {
+  update(lab, runId, (run) => ({ ...run, plots: run.plots?.map((p) => (p.key === key ? { ...p, x: [], y: [], layers: undefined, fit: undefined, removed: true as const } : p)) }));
+}
+
+/** Give the analysis saved last the graph it came from. */
+export function attachPlot(lab: string, runId: string, plot: SavedPlot): void {
+  updateOpen(lab, runId, (run) => ({ ...run, analyses: run.analyses.map((a, i) => (i === run.analyses.length - 1 ? { ...a, plot } : a)) }));
 }
 
 export function submitRun(lab: string, runId: string, score: RunScore): void {

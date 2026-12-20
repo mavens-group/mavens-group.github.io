@@ -1,6 +1,7 @@
 // Turns one recorded run into files a student can hand in.
 import type { RunColumn, RunSchema, SeriesSchema } from "../content/recordSchemas";
 import type { LabRun, RunFact, RunReading } from "./runStore";
+import { plotSvg, sameGraph, type SavedPlot } from "./savedPlot";
 
 export interface StudentInfo {
   name: string;
@@ -79,8 +80,13 @@ export function toSeriesCsv(schema: SeriesSchema, run: LabRun): string {
   return `${lines.join("\n")}\n`;
 }
 
+/** Graphs for the record, without those already shown beside a saved analysis or among the recorded spectra. */
+export const graphsOf = (schema: RunSchema, run: LabRun): SavedPlot[] =>
+  (run.plots ?? []).filter((p) => !p.removed && !(schema.series && p.source === "instrument") && !run.analyses.some((a) => a.plot && sameGraph(a.plot, p)));
+
 type Block =
-  | { kind: "facts"; title: string; facts: RunFact[] }
+  | { kind: "facts"; title: string; facts: RunFact[]; plot?: SavedPlot }
+  | { kind: "graphs"; title: string; plots: SavedPlot[] }
   | { kind: "table"; title: string; head: string[]; rows: string[][] }
   | { kind: "text"; title: string; text: string };
 
@@ -110,7 +116,8 @@ function blocks(schema: RunSchema, run: LabRun, student: StudentInfo): Block[] {
         r.excluded ? `excluded: ${r.reason || "no reason given"}` : "used",
       ]),
     },
-    ...run.analyses.map((a): Block => ({ kind: "facts", title: `Saved analysis: ${a.title}`, facts: a.items })),
+    ...(graphsOf(schema, run).length ? [{ kind: "graphs", title: "Graphs", plots: graphsOf(schema, run) } as Block] : []),
+    ...run.analyses.map((a): Block => ({ kind: "facts", title: `Saved analysis: ${a.title}`, facts: a.items, plot: a.plot })),
   ];
   if (run.score) {
     out.push({
@@ -124,13 +131,21 @@ function blocks(schema: RunSchema, run: LabRun, student: StudentInfo): Block[] {
   return out;
 }
 
+const caption = (p: SavedPlot) => [p.title, p.note].filter(Boolean).join(". ");
+
+/** The graph inside the file itself, so the report stays one file. */
+const imageOf = (p: SavedPlot) => `![${caption(p)}](data:image/svg+xml;base64,${btoa(Array.from(new TextEncoder().encode(plotSvg(p)), (c) => String.fromCharCode(c)).join(""))})`;
+
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function toMarkdown(schema: RunSchema, run: LabRun, student: StudentInfo): string {
   const lines = [`# ${schema.title}`];
   for (const b of blocks(schema, run, student)) {
     lines.push("", `## ${b.title}`, "");
-    if (b.kind === "facts") b.facts.forEach((f) => lines.push(`- **${f.label}:** ${f.value}`));
+    if (b.kind === "facts") {
+      b.facts.forEach((f) => lines.push(`- **${f.label}:** ${f.value}`));
+      if (b.plot) lines.push("", imageOf(b.plot));
+    } else if (b.kind === "graphs") b.plots.forEach((g) => lines.push(`**${caption(g)}**`, "", imageOf(g), ""));
     else if (b.kind === "text") lines.push(b.text);
     else {
       lines.push(`| ${b.head.join(" | ")} |`, `|${b.head.map(() => "---").join("|")}|`);
@@ -155,7 +170,8 @@ export function toHtml(schema: RunSchema, run: LabRun, student: StudentInfo): st
   const body = blocks(schema, run, student).map((b) => {
     const title = `<h2>${esc(b.title)}</h2>`;
     if (b.kind === "text") return `${title}<p class="text">${esc(b.text)}</p>`;
-    if (b.kind === "facts") return `${title}<table>${b.facts.map((f) => `<tr><th>${esc(f.label)}</th><td>${esc(f.value)}</td></tr>`).join("")}</table>`;
+    if (b.kind === "graphs") return `${title}<div class="graphs">${b.plots.map((g) => `<figure>${plotSvg(g)}<figcaption>${esc(caption(g)).replace(/(?<=[A-Za-zρμνθ])_([A-Za-z0-9]+)/g, "<sub>$1</sub>").replace(/\^([0-9½−]+)/g, "<sup>$1</sup>")}</figcaption></figure>`).join("")}</div>`;
+    if (b.kind === "facts") return `${title}<table>${b.facts.map((f) => `<tr><th>${esc(f.label)}</th><td>${esc(f.value)}</td></tr>`).join("")}</table>${b.plot ? `<div class="graphs"><figure>${plotSvg(b.plot)}</figure></div>` : ""}`;
     return `${title}<table><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows
       .map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`)
       .join("")}</tbody></table>`;
@@ -163,6 +179,7 @@ export function toHtml(schema: RunSchema, run: LabRun, student: StudentInfo): st
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(schema.title)}</title><style>
 body{font:11pt/1.45 Georgia,serif;margin:18mm 15mm;color:#111}h1{font-size:17pt}h2{font-size:12.5pt;margin:16pt 0 5pt;break-after:avoid}
 table{border-collapse:collapse;width:100%;font-size:9.5pt}th,td{border:1px solid #999;padding:3px 6px;text-align:left}tr{break-inside:avoid}.text{white-space:pre-wrap}
+.graphs{display:flex;flex-wrap:wrap;gap:4mm}figure{width:86mm;margin:2mm 0;break-inside:avoid}figcaption{font-size:9pt;color:#444}
 </style></head><body><h1>${esc(schema.title)}</h1>${body.slice(0, 2).join("")}${schema.series ? seriesSvg(schema.series, run.readings) : ""}${body.slice(2).join("")}</body></html>`;
 }
 

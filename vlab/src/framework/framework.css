@@ -75,8 +75,20 @@
 .fw-progress { flex: 1; min-width: 40px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .fw-progress i { display: block; height: 100%; background: var(--accent); }
 .fw-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 36px; margin-top: 24px; }
+.fw-controls-inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; }
+.fw-controls-inputs > * { min-width: 0; }
+.fw-field.fw-field-fixed { display: block; line-height: 34px; padding: 0; background: none; border-color: transparent; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+.fw-scene { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; align-items: center; }
+.fw-look { display: grid; gap: 18px; }
+@media (max-width: 760px) {
+  .fw-controls-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fw-scene { grid-template-columns: minmax(0, 1fr); }
+  .fw-look { grid-template-columns: 1fr 1fr; }
+}
 .fw-controls .fw-control-inline { display: grid; gap: 6px; justify-items: stretch; align-content: start; }
 .fw-controls .fw-field-short { width: 100%; }
+.fw-controls:empty { display: none; }
+.fw-controls > .fw-switch { grid-column: 1 / -1; justify-self: start; }
 .fw-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .fw-actions .fw-button-main { margin-left: auto; }
 .fw-stage > .fw-small, .fw-warning { margin-top: 16px; }
@@ -165,7 +177,22 @@ textarea.fw-field { padding: 8px 12px; }
 .fw-diagram { width: 100%; max-height: 260px; display: block; }
 .fw-body { fill: var(--bg-surface-2); stroke: var(--text-quaternary); stroke-width: 1; }
 .fw-wire { fill: none; stroke: var(--text-quaternary); stroke-width: 1.5; }
+.fw-wire-faint { fill: none; stroke: var(--border); stroke-width: 1; }
+.fw-wire-bond { fill: none; stroke: var(--text-quaternary); stroke-width: 3; stroke-linecap: round; }
+.fw-atom { stroke: var(--text-tertiary); stroke-width: 1; }
+.fw-atom-H { fill: #e8ecf2; }
+.fw-atom-C { fill: #505a6b; }
+.fw-atom-N { fill: #3567c9; }
+.fw-atom-Si { fill: #8a6d3b; }
+.fw-atom-Fe { fill: #b5532a; }
+.fw-atom-name { font-size: 8px; font-weight: 700; fill: #fff; }
+.fw-atom-name-H { fill: #33415c; }
 .fw-arrow { stroke: var(--accent); stroke-width: 2.5; }
+.fw-bob-data { fill: var(--plot-data); }
+.fw-bob-fit { fill: var(--plot-fit); }
+.fw-trace-data, .fw-trace-fit { fill: none; stroke-width: 1.2; stroke-linejoin: round; }
+.fw-trace-data { stroke: var(--plot-data); }
+.fw-trace-fit { stroke: var(--plot-fit); stroke-opacity: 0.7; }
 .fw-arrow-head { fill: var(--accent); }
 .fw-field-mark { fill: none; stroke: var(--text-tertiary); }
 .fw-dot { fill: var(--text-tertiary); }

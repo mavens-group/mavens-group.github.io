@@ -1,8 +1,8 @@
 // Home-page line drawings, computed from the same models and data the labs use.
-import { QE_REFERENCE_DATA } from "../data/qeReferenceData";
 import { HALL_PRESETS, transport } from "../utils/hall";
 import { solve } from "../utils/schrodinger";
 import { UV_PRESETS, scan, type Film } from "../utils/uvvis";
+import { qeDos } from "./qe";
 import type { Picture } from "./registry";
 
 const range = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
@@ -15,7 +15,7 @@ export const pxrdPicture = (): Picture => [range(28, 80, 1300).map((x) => [x, ZN
 export const ftirPicture = (): Picture => [range(4000, 400, 900).map((x, i) => [i, -PVP.reduce((a, [c, w, d]) => a + d * peak(x, c, w), 0)])];
 export const uvvisPicture = (): Picture =>
   (["medium", "thin"] as Film[]).map((specimen) => scan({ ...UV_PRESETS.ZnO, R: 3 }, { specimen, slitNm: 1, averages: 16 }, () => 0).slice(30, 400).map((a, i) => [i, a]));
-export const qePicture = (): Picture => [QE_REFERENCE_DATA.benzene.dos.map((p) => [p.energy, p.dos])];
+export const qePicture = (): Picture => [qeDos("benzene")];
 export const schrodingerPicture = (): Picture =>
   [0, 1, 2].map((n) => {
     const { psi } = solve({ system: "oscillator", value: 1, l: 0 }, n);

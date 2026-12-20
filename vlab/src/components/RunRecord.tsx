@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FlaskConical, Lock, Printer, Trash2 } from "lucide-react";
 import { Rich, ScoreTable } from "../framework/parts";
 import type { RunSchema } from "../content/recordSchemas";
-import { deleteRun, isRecordSaved, setExcluded, setNote, useRunBook, type LabRun } from "../utils/runStore";
-import { download, formatTime, formatValue, loadStudent, printHtml, saveStudent, seriesSvg, toCsv, toSeriesCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
+import { plotSvg, type SavedPlot } from "../utils/savedPlot";
+import { deleteRun, isRecordSaved, removePlot, setExcluded, setNote, useRunBook, type LabRun } from "../utils/runStore";
+import { download, formatTime, graphsOf, formatValue, loadStudent, printHtml, saveStudent, seriesSvg, toCsv, toSeriesCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
 
 const CARD = "fw-panel";
 const INPUT = "fw-field";
@@ -106,6 +107,16 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
         </div>
       )}
 
+      {run.readings.length > 0 && (
+        <div className={CARD} data-testid="record-graphs">
+          <h3 className="text-sm font-medium text-[var(--text-secondary)] mb-1">Graphs</h3>
+          <p className="text-xs text-[var(--text-tertiary)] mb-3">
+            {graphsOf(schema, run).length ? "Kept by themselves as you work. They are printed with the report." : run.analyses.some((a) => a.plot) ? "All graphs are shown with the saved analyses below." : "No graph yet. Draw one in the simulation and it appears here."}
+          </p>
+          <div className="grid sm:grid-cols-2 gap-x-6 gap-y-5">{graphsOf(schema, run).map((p) => <Graph key={p.key} plot={p} onRemove={() => removePlot(labId, run.id, p.key)} />)}</div>
+        </div>
+      )}
+
       {run.analyses.map((a) => (
         <div key={a.t} className={CARD}>
           <div className="flex flex-wrap justify-between gap-2 mb-2">
@@ -120,6 +131,7 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
               </div>
             ))}
           </dl>
+          {a.plot && <div className="mt-3 max-w-[480px]"><Graph plot={a.plot} /></div>}
         </div>
       ))}
 
@@ -138,6 +150,21 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
         </label>
       ))}
     </div>
+  );
+}
+
+function Graph({ plot, onRemove }: { plot: SavedPlot; onRemove?: () => void }) {
+  return (
+    <figure>
+      {/* Built only from stored numbers and escaped labels */}
+      <div className="text-[var(--text-tertiary)]" dangerouslySetInnerHTML={{ __html: plotSvg(plot) }} />
+      {onRemove && (
+        <figcaption className="mt-1 flex justify-between gap-3 text-xs text-[var(--text-secondary)]">
+          <span><Rich text={plot.title} />{plot.note && <span className="text-[var(--text-tertiary)]"> · {plot.note}</span>}</span>
+          <button className="fw-link self-start" aria-label={`Remove graph: ${plot.title}`} onClick={() => confirm("Remove this graph from the record?") && onRemove()}>Remove</button>
+        </figcaption>
+      )}
+    </figure>
   );
 }
 
