@@ -1,5 +1,5 @@
 import type { LabView, StageView } from "./types";
-import { Answers, Button, ControlView, DataTable, Diagram, Facts, ResultLine, Rich, ScoreTable } from "./parts";
+import { Answers, Button, ControlView, DataTable, Diagram, Facts, ResultLine, Rich, RunBar, ScoreTable } from "./parts";
 import Plot from "./Plot";
 
 function Visual({ visual }: { visual: StageView["visual"] }) {
@@ -12,32 +12,35 @@ function Visual({ visual }: { visual: StageView["visual"] }) {
 export default function LabPage({ useLab }: { useLab: () => LabView }) {
   const view = useLab();
   const { samples, stage, readings, analysis } = view;
+  const noun = samples.noun ?? "sample";
+  const busy = stage.run.status === "running" || stage.run.status === "paused"; // the instrument is locked while it works
   return (
     <div className="fw-page">
       <header className="fw-head">
         <p>{view.summary}</p>
-        <div className="fw-samples">
+        <fieldset className="fw-samples" disabled={busy}>
           <ControlView
             control={{
               kind: "switch",
               label: "Sample",
               value: samples.unknown ? "unknown" : "known",
-              options: [{ value: "known", label: "Known sample" }, { value: "unknown", label: "Unknown sample" }],
+              options: [{ value: "known", label: `Known ${noun}` }, { value: "unknown", label: `Unknown ${noun}` }],
               onChange: (v) => samples.onMode(v === "unknown"),
             }}
           />
           {samples.unknown ? (
             <Button action={{ label: "New unknown", onPress: samples.onNew }} />
           ) : (
-            <select aria-label={samples.known.label} className="fw-field" value={samples.known.value} onChange={(e) => samples.known.onChange(e.target.value)}>
+            <select aria-label={`Known ${noun}`} className="fw-field" value={samples.known.value} onChange={(e) => samples.known.onChange(e.target.value)}>
               {samples.known.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           )}
-        </div>
+        </fieldset>
       </header>
 
       <section className="fw-stage" aria-label={stage.name}>
         <p className="fw-stage-name">{stage.name}</p>
+        <RunBar run={stage.run} />
         <div className={stage.meters?.length ? "fw-stage-top" : undefined}>
           <Visual visual={stage.visual} />
           {stage.meters && stage.meters.length > 0 && (
@@ -45,15 +48,17 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
               {stage.meters.map((m) => (
                 <div key={m.id}>
                   <dt><Rich text={m.label} /></dt>
-                  <dd><span data-testid={m.id}>{m.value}</span> <small>{m.unit}</small></dd>
+                  <dd><span data-testid={m.id}><Rich text={m.value} /></span> <small>{m.unit}</small></dd>
                 </div>
               ))}
             </dl>
           )}
         </div>
+        <fieldset className="fw-lock" disabled={busy}>
         {stage.result && <ResultLine result={stage.result} actions={stage.actions} />}
         <div className="fw-controls">{stage.controls.map((c) => <ControlView key={c.label} control={c} />)}</div>
         {!stage.result && <div className="fw-actions">{stage.actions.map((a) => <Button key={a.label} action={a} />)}</div>}
+        </fieldset>
         {stage.message && <p role={stage.message.tone === "warning" ? "status" : undefined} className={stage.message.tone === "warning" ? "fw-warning" : "fw-small"}><Rich text={stage.message.text} /></p>}
       </section>
 

@@ -153,7 +153,7 @@ size via the confinement shift.*
 
 1. **Known sample.** Set a particle radius and learn how the film, the slit and the corrections change the result.
 2. **Unknown sample.** You are given the bulk gap and the effective masses of an unnamed oxide. Find the transition type, the gap and the radius.
-3. Scan the **blank substrate** and press **Record scan**. Then scan and record the films. Only recorded scans can be analysed.
+3. Put the **blank substrate** in the beam, press **Run**, then **Record scan**. Do the same for the films. If you stop a run early, only its whole sweeps are kept. Only recorded scans can be analysed.
 4. Subtract the blank, and set the spectrum to zero where the film is clear.
 5. Compare both Tauc plots. Over a window about 0.4 eV wide, only the right one is straight.
 6. Mark the straight part, and press **Save fit to record**. Repeat with a shifted window and another film.

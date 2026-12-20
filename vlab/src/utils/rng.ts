@@ -13,3 +13,12 @@ export function gaussian(rng: () => number): number {
   const u2 = rng();
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
+
+/** A number of random, independent events (such as photons) when `mean` are expected. */
+export function poisson(mean: number, rng: () => number): number {
+  if (mean > 60) return Math.max(0, Math.round(mean + Math.sqrt(mean) * gaussian(rng)));
+  const limit = Math.exp(-mean);
+  let events = 0;
+  for (let p = rng(); p > limit; p *= rng()) events += 1;
+  return events;
+}

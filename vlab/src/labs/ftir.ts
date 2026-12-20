@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import type { Control, LabView, PlotView } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
-import { AGENTS, NU_MAX, NU_MIN, NU_STEP, OXIDES, absorbance, bandStrength, fitBands, oxidePosition, singleBeam, unknownFtirSample, type Agent, type FtirSample, type FtirSettings, type Loaded, type Oxide } from "../utils/ftir";
+import { useRun } from "../framework/useRun";
+import { AGENTS, NU_MAX, NU_MIN, NU_STEP, OXIDES, absorbance, bandStrength, fitBands, loadCrystal, oxidePosition, singleBeam, unknownFtirSample, type Agent, type FtirSample, type FtirSettings, type Loaded, type Oxide } from "../utils/ftir";
 import { gaussian, makeRng } from "../utils/rng";
 import { addAnalysis, setExcluded, type RunReading } from "../utils/runStore";
 import { parseNumber, type ScoreRow } from "../utils/score";
@@ -54,15 +55,33 @@ export function useFtirLab(): LabView {
   const backgrounds = usable.filter(isClean);
   const spectra = usable.filter((r) => !isClean(r));
 
-  const scan = () =>
-    setLive({ owner, settings, data: singleBeam(sample, settings, () => gaussian(rng.current), () => rng.current()), recorded: false });
+  // Every scan gives the whole spectrum at once; adding scans up lets the noise average out
+  const normal = () => gaussian(rng.current);
+  const detector = useRef({ sum: [] as number[], scans: 0, loading: { contact: 1, air: 1 } });
+  const instrument = useRun({
+    onProgress: (done) => {
+      const d = detector.current;
+      const before = d.scans;
+      for (const target = Math.floor(done * settings.scans + 1e-9); d.scans < target; d.scans += 1) {
+        const one = singleBeam(sample, { ...settings, scans: 1 }, normal, rng.current, d.loading);
+        d.sum = d.scans ? d.sum.map((v, i) => v + one[i]) : one;
+      }
+      if (d.scans > before) setLive({ owner, settings: { ...settings, scans: d.scans }, data: d.sum.map((v) => Math.round((v / d.scans) * 1e5) / 1e5), recorded: false });
+    },
+    onEnd: () => undefined,
+  });
+  function scan() {
+    detector.current = { sum: [], scans: 0, loading: loadCrystal(normal, rng.current) };
+    setLive(null);
+    instrument.start(0.8 + (0.28 * settings.scans) / Math.sqrt(settings.resolution));
+  }
   const conditions = [
     { label: "Sample", value: name },
     { label: "Accessory", value: "Single-reflection diamond ATR" },
     { label: "Range", value: `${NU_MIN} to ${NU_MAX} cm⁻¹, every ${NU_STEP} cm⁻¹` },
   ];
   function recordScan() {
-    if (!shown || shown.recorded || locked) return;
+    if (!shown || instrument.busy || shown.recorded || locked) return;
     session.record(name, conditions, [{ what: describe(shown.settings) }], [shown.data]);
     setLive({ ...shown, recorded: true });
   }
@@ -137,7 +156,8 @@ export function useFtirLab(): LabView {
     samples: session.samples,
     stage: {
       name,
-      visual: stagePlot ? { kind: "plot", plot: stagePlot } : { kind: "empty", text: "Start with the clean crystal. Every spectrum is measured against it." },
+      visual: stagePlot ? { kind: "plot", plot: stagePlot } : { kind: "empty", text: instrument.busy ? "Collecting the first scan." : "Start with the clean crystal, and press Run. Every spectrum is measured against it." },
+      run: instrument.view({ onRun: scan, measured: Boolean(shown), note: shown ? `${shown.settings.scans}${instrument.busy ? ` of ${settings.scans}` : ""} ${shown.settings.scans === 1 && !instrument.busy ? "scan" : "scans"} added up` : undefined }),
       controls: [
         setting("loaded", "On the crystal", LOADED, (v) => v as Loaded),
         setting("resolution", "Resolution", [1, 2, 4, 8, 16].map((v) => ({ value: String(v), label: `${v} cm⁻¹` })), Number),
@@ -145,14 +165,13 @@ export function useFtirLab(): LabView {
         ...(session.unknown ? [] : [{ kind: "slider", label: "Coverage", unit: "", min: 0.35, max: 1, step: 0.05, digits: 2, value: session.params.coverage, onChange: (v: number) => session.setParam("coverage", v) } as Control]),
       ],
       actions: [
-        { label: "Scan", onPress: scan, main: !shown || shown.recorded },
-        { label: shown?.recorded ? "Scan recorded" : "Record scan", onPress: recordScan, main: Boolean(shown && !shown.recorded), disabled: !shown || shown.recorded || locked, why: "Scan first" },
+        { label: shown?.recorded ? "Scan recorded" : "Record scan", onPress: recordScan, main: Boolean(shown && !shown.recorded), disabled: !shown || shown.recorded || locked, why: "Run a scan first" },
       ],
       message: locked
         ? { tone: "warning", text: "This run is submitted. Start a new sample to keep recording." }
         : shown && shown.settings.loaded !== "clean" && !lastBackground
           ? { tone: "warning", text: "This is the raw detector signal, with the source, the diamond and the air in it. Record a scan of the clean crystal to turn it into a spectrum." }
-          : { tone: "hint", text: `Measuring time about ${Math.max(1, Math.round((settings.scans * 4) / settings.resolution))} s. Each time you load the sample it presses onto the crystal differently.` },
+          : { tone: "hint", text: "More scans and a coarser resolution lower the noise. Every run loads the sample afresh, and it presses onto the crystal differently each time." },
     },
     readings: {
       title: "Scans and bands",

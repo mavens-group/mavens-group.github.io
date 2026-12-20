@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import type { Control, LabView, PlotView } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
+import { useRun } from "../framework/useRun";
 import { gaussian, makeRng } from "../utils/rng";
 import { addAnalysis, setExcluded } from "../utils/runStore";
 import { parseNumber, type ScoreRow } from "../utils/score";
 import { linearFit } from "../utils/stats";
-import { FILMS, K0, LAMBDA_MAX, LAMBDA_MIN, UV_PRESETS, correct, crossing, scan, taucPoints, trueGap, unknownUvSample, type PresetKey, type ScanSettings, type Specimen, type UvSample } from "../utils/uvvis";
+import { FILMS, K0, LAMBDA_MAX, LAMBDA_MIN, UV_PRESETS, correct, crossing, sweep, taucPoints, toAbsorbance, trueGap, unknownUvSample, type PresetKey, type ScanSettings, type Specimen, type UvSample } from "../utils/uvvis";
 
 const LAB = "uvvis";
 const PRESETS = (Object.keys(UV_PRESETS) as PresetKey[]).map((value) => ({ value, label: UV_PRESETS[value].label }));
@@ -16,6 +17,7 @@ const SPECIMENS: Array<{ value: Specimen; label: string }> = [
   { value: "medium", label: FILMS.medium.label },
   { value: "thick", label: FILMS.thick.label },
 ];
+const COUNT = LAMBDA_MAX - LAMBDA_MIN + 1;
 const labelOf = (s: Specimen) => SPECIMENS.find((x) => x.value === s)?.label ?? s;
 const TAUC: [number, number] = [1.6, 4.9]; // eV
 
@@ -23,7 +25,7 @@ export function useUvvisLab(): LabView {
   const session = useLabSession(LAB, PRESETS, { R: 3 });
   const { run, locked, answers } = session;
   const [settings, setSettings] = useState<ScanSettings>({ specimen: "blank", slitNm: 1, averages: 4 });
-  const [live, setLive] = useState<{ owner: string; settings: ScanSettings; data: number[]; recorded: boolean } | null>(null);
+  const [live, setLive] = useState<{ owner: string; settings: ScanSettings; data: Array<number | null>; sweeps: number; recorded: boolean } | null>(null);
   const [filmPick, setFilmPick] = useState("");
   const [blankPick, setBlankPick] = useState("");
   const [zeroText, setZeroText] = useState("");
@@ -47,9 +49,38 @@ export function useUvvisLab(): LabView {
   const blanks = usable.filter((r) => r.values.specimen === BLANK);
   const films = usable.filter((r) => r.values.specimen !== BLANK);
 
-  const startScan = () => setLive({ owner, settings, data: scan(sample, settings, () => gaussian(rng.current)), recorded: false });
+  // The light sweeps from long to short wavelength, again and again, and the detector keeps a running average
+  const beam = useRef({ sum: [] as number[], hits: [] as number[], current: [] as number[], measured: 0 });
+  const showBeam = (sweeps: number) =>
+    setLive({ owner, settings, data: beam.current.sum.map((s, i) => (beam.current.hits[i] ? toAbsorbance(s / beam.current.hits[i]) : null)), sweeps, recorded: false });
+  const instrument = useRun({
+    onProgress: (done) => {
+      const b = beam.current;
+      for (const target = Math.floor(done * settings.averages * COUNT); b.measured < target; b.measured += 1) {
+        const step = b.measured % COUNT;
+        if (step === 0) b.current = sweep(sample, { ...settings, averages: 1 }, () => gaussian(rng.current));
+        const i = COUNT - 1 - step;
+        b.sum[i] += b.current[i];
+        b.hits[i] += 1;
+      }
+      showBeam(Math.floor(b.measured / COUNT));
+    },
+    onEnd: () => {
+      // Only whole sweeps count, so that every wavelength has been averaged equally
+      const b = beam.current;
+      const whole = Math.floor(b.measured / COUNT);
+      if (whole > 0) b.sum.forEach((_, i) => { if (b.hits[i] > whole) { b.sum[i] -= b.current[i]; b.hits[i] -= 1; } });
+      showBeam(whole);
+    },
+  });
+  function startScan() {
+    beam.current = { sum: new Array<number>(COUNT).fill(0), hits: new Array<number>(COUNT).fill(0), current: [], measured: 0 };
+    setLive(null);
+    instrument.start(1.6 + 0.4 * (settings.averages - 1));
+  }
+  const full = shown && shown.sweeps > 0 && !instrument.busy ? shown.data.map((v) => v ?? 0) : null;
   function recordScan() {
-    if (!shown || shown.recorded || locked) return;
+    if (!shown || !full || shown.recorded || locked) return;
     session.record(
       name,
       [
@@ -58,8 +89,8 @@ export function useUvvisLab(): LabView {
         { label: "Effective masses", value: `electron ${sample.me}, hole ${sample.mh}` },
         { label: "Range", value: `${LAMBDA_MIN} to ${LAMBDA_MAX} nm, 1 nm steps` },
       ],
-      [{ specimen: labelOf(shown.settings.specimen), slit: shown.settings.slitNm, averages: shown.settings.averages, max: Math.max(...shown.data) }],
-      [shown.data],
+      [{ specimen: labelOf(shown.settings.specimen), slit: shown.settings.slitNm, averages: shown.sweeps, max: Math.max(...full) }],
+      [full],
     );
     setLive({ ...shown, recorded: true });
   }
@@ -139,7 +170,8 @@ export function useUvvisLab(): LabView {
               points: shown.data.map((y, i) => ({ x: LAMBDA_MIN + i, y })),
             },
           }
-        : { kind: "empty", text: "Start with the blank substrate. Every film is measured against it." },
+        : { kind: "empty", text: "Start with the blank substrate, and press Run. Every film is measured against it." },
+      run: instrument.view({ onRun: startScan, measured: Boolean(shown), note: instrument.busy ? `Sweep ${Math.min((shown?.sweeps ?? 0) + 1, settings.averages)} of ${settings.averages}` : shown ? `${shown.sweeps} ${shown.sweeps === 1 ? "sweep" : "sweeps"} measured` : undefined }),
       controls: [
         { kind: "menu", label: "In the beam", value: settings.specimen, options: SPECIMENS, onChange: (v) => setSettings({ ...settings, specimen: v as Specimen }) },
         { kind: "menu", label: "Slit width", value: String(settings.slitNm), options: [0.5, 1, 2, 5].map((v) => ({ value: String(v), label: `${v} nm` })), onChange: (v) => setSettings({ ...settings, slitNm: Number(v) }) },
@@ -147,8 +179,7 @@ export function useUvvisLab(): LabView {
         ...(session.unknown ? [] : [{ kind: "slider", label: "Particle radius", unit: "nm", min: 1.5, max: 8, step: 0.1, digits: 1, value: session.params.R, onChange: (v: number) => session.setParam("R", v) } as Control]),
       ],
       actions: [
-        { label: "Scan", onPress: startScan, main: !shown || shown.recorded },
-        { label: shown?.recorded ? "Scan recorded" : "Record scan", onPress: recordScan, main: Boolean(shown && !shown.recorded), disabled: !shown || shown.recorded || locked, why: "Scan first" },
+        { label: shown?.recorded ? "Scan recorded" : "Record scan", onPress: recordScan, main: Boolean(full && !shown?.recorded), disabled: !full || shown?.recorded || locked, why: "Run at least one whole sweep first" },
       ],
       message: locked ? { tone: "warning", text: "This run is submitted. Start a new sample to keep recording." } : undefined,
     },

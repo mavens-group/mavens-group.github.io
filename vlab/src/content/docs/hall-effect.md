@@ -137,10 +137,10 @@ For the longitudinal voltage, reversing the current removes the thermal offset.
 
 1. Start with a **known sample** to learn the controls, then switch to an **unknown sample**.
 2. Go to 80 K, where the sample is extrinsic. Choose a current and a field.
-3. Press **Record reading** for all four combinations of current and field direction. After your first complete set, **Record all 4 polarities** does this for you.
+3. Set the direction of the current and of the field, and press **Record reading** for all four combinations. **Run all 4 polarities** goes through them for you.
 4. Repeat at no fewer than three fields. Plot $V_H$ against $IB$ and save the fit to your record.
 5. Check that 80 K is extrinsic: repeat one set at 90 or 100 K. The Hall signal should not change.
-6. Raise the temperature in steps up to 500 K, recording a full set each time with a small field.
+6. Raise the temperature in steps up to 500 K, recording a full set each time with a small field. Wait until the temperature has settled: the thermometer is on the stage, and the sample lags behind it.
 7. On the plot of resistance against $1/T$, choose the range that is a straight line and save the fit.
 8. Calculate $R_H$, $N$, $\rho$, $\mu$ and $E_g$ with uncertainties, and submit them.
 

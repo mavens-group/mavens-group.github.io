@@ -114,6 +114,24 @@ export const RUN_SCHEMAS: Record<string, RunSchema> = {
       { key: "conclusion", label: "6. Conclusion", placeholder: "Phase, purity, size, strain and lattice parameter, each with its uncertainty." },
     ],
   },
+  schrodinger: {
+    title: "Schrödinger Equation Record Book",
+    columns: [
+      { key: "level", label: "n", digits: 0 },
+      { key: "l", label: "l", digits: 0 },
+      { key: "energy", label: "Energy (eV)", digits: 5 },
+      { key: "exact", label: "Exact (eV)", digits: 5 },
+      { key: "nodes", label: "Nodes", digits: 0 },
+    ],
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "Which system did you solve, and what did you want to find out?" },
+      { key: "equation", label: "2. The equation", placeholder: "Write the Schrödinger equation for this potential and its boundary conditions." },
+      { key: "levels", label: "3. Energy levels", placeholder: "How does the energy depend on n? Which plot is straight, and what does its slope mean?" },
+      { key: "waves", label: "4. Wavefunctions", placeholder: "Number of nodes, symmetry, and where the electron is most likely to be found." },
+      { key: "compare", label: "5. Comparison", placeholder: "Calculated against exact energies. For an unknown system: which one is it, and how sure are you?" },
+      { key: "conclusion", label: "6. Conclusion", placeholder: "What sets the spacing of the levels in this system?" },
+    ],
+  },
   ftir: {
     title: "ATR-FTIR Record Book",
     columns: [

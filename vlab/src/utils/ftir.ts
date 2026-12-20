@@ -70,14 +70,22 @@ export function throughput(nu: number): number {
   return source * diamond;
 }
 
+/** What stays the same while scans are added up: how the sample sits, and the air in the beam. */
+export interface Loading {
+  contact: number;
+  air: number;
+}
+
+/** Every loading presses onto the crystal differently, and the air is never quite the same twice. */
+export const loadCrystal = (normal: () => number, uniform: () => number): Loading => ({ contact: 0.6 + 0.4 * uniform(), air: 1 + 0.06 * normal() });
+
 /** One detector spectrum (a "single beam") on a 2 cm^-1 grid from 400 to 4000 cm^-1. */
-export function singleBeam(s: FtirSample, set: FtirSettings, normal: () => number, uniform: () => number): number[] {
+export function singleBeam(s: FtirSample, set: FtirSettings, normal: () => number, uniform: () => number, loading = loadCrystal(normal, uniform)): number[] {
   const wide = (w: number) => Math.hypot(w, set.resolution);
   const bands: Array<[number, number, number]> = []; // centre, height, width as recorded
   const add = (centre: number, height: number, width: number) => bands.push([centre, (height * width) / wide(width), wide(width)]);
   if (set.loaded !== "clean") {
-    const contact = 0.6 + 0.4 * uniform(); // every loading presses onto the crystal differently
-    const depth = (centre: number) => (contact * 1000) / centre; // probe depth goes as 1/wavenumber
+    const depth = (centre: number) => (loading.contact * 1000) / centre; // probe depth goes as 1/wavenumber
     const oxide = OXIDES[s.oxide].band;
     add(oxidePosition(s), oxide.height * depth(oxide.centre), oxide.width);
     for (const b of AGENTS[s.agent].bands) add(b.centre + s.agentShift, s.coverage * b.height * depth(b.centre), b.width);
@@ -85,8 +93,7 @@ export function singleBeam(s: FtirSample, set: FtirSettings, normal: () => numbe
     add(3400, 0.5 * water * depth(3400), 320);
     add(1640, 0.22 * water * depth(1640), 75);
   }
-  const air = 1 + 0.06 * normal(); // the air in the spectrometer is never quite the same twice
-  for (const [c, a, w] of AIR) add(c, a * air, w);
+  for (const [c, a, w] of AIR) add(c, a * loading.air, w);
   const sigma = (NOISE * (4 / set.resolution)) / Math.sqrt(set.scans);
   const out: number[] = [];
   for (let nu = NU_MIN; nu <= NU_MAX; nu += NU_STEP) {

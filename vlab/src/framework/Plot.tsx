@@ -14,6 +14,12 @@ function ticksFor(lo: number, hi: number, count: number): number[] {
 }
 
 const AXIS = { stroke: "var(--plot-axis)", tickLine: false, tick: { fill: "var(--text-tertiary)", fontSize: 12 } } as const;
+const TONES = {
+  fit: { stroke: "var(--plot-fit)", width: 2, opacity: 1 },
+  soft: { stroke: "var(--plot-data)", width: 1.5, opacity: 0.5 },
+  faint: { stroke: "var(--plot-axis)", width: 1, opacity: 1 },
+  under: { stroke: "var(--plot-fit)", width: 7, opacity: 0.35 },
+} as const;
 const show = (v: number) => (Math.abs(v) >= 10000 ? Math.round(v).toLocaleString("en") : String(Number(v.toPrecision(5)))).replace("-", "−");
 
 interface TipProps {
@@ -25,17 +31,20 @@ interface TipProps {
 export default function Plot({ plot }: { plot: PlotView }) {
   const box = useRef<HTMLDivElement>(null);
   const xs = plot.points.map((p) => p.x);
-  const ys = plot.points.map((p) => p.y);
   const pad = (lo: number, hi: number, part: number): [number, number] => {
     const gap = (hi - lo || Math.abs(hi) || 1) * part;
     return [lo - gap, hi + gap];
   };
   const xRange = plot.xRange ?? pad(Math.min(...xs), Math.max(...xs), 0.05);
-  const inView = plot.xRange ? ys.filter((_, i) => xs[i] >= xRange[0] && xs[i] <= xRange[1]) : ys;
-  const yRange = pad(Math.min(...inView), Math.max(...inView), 0.08);
+  const inView = [plot.points.map((p) => p.y), ...(plot.layers ?? []).map((l) => l.values)].flatMap((ys) => ys.filter((y, i): y is number => y !== null && xs[i] >= xRange[0] && xs[i] <= xRange[1]));
+  const yRange = plot.yRange ?? (inView.length ? pad(Math.min(...inView), Math.max(...inView), 0.08) : [0, 1]);
+  const names = plot.names ?? { data: "Data", fit: "Fit" };
   const { fit } = plot;
   const onLine = (x: number) => (fit ? fit.at(x) : null);
-  const visible = plot.points.filter((p) => p.x >= xRange[0] && p.x <= xRange[1]);
+  const layers = plot.layers ?? [];
+  const visible = plot.points
+    .map((p, i) => ({ ...p, ...Object.fromEntries(layers.map((l, k) => [`layer${k}`, l.values[i] ?? null])) }))
+    .filter((p) => p.x >= xRange[0] && p.x <= xRange[1]);
   const data: Array<{ x: number; y: number | null; fit: number | null }> = visible.map((p) => ({ ...p, fit: fit && p.x >= fit.from - 1e-9 && p.x <= fit.to + 1e-9 ? onLine(p.x) : null }));
   if (fit && plot.mode === "points") {
     // Run the line a little past its points, or closely spaced points would hide it
@@ -54,8 +63,8 @@ export default function Plot({ plot }: { plot: PlotView }) {
   const tip = ({ active, payload, label }: TipProps) =>
     active && payload?.length ? (
       <div className="fw-tip">
-        {payload.filter((p) => p.value != null).map((p) => (
-          <div key={String(p.dataKey)}><i className={p.dataKey === "fit" ? "fw-key-fit" : "fw-key-data"} /><strong>{show(Number(p.value))}</strong> {p.dataKey === "fit" ? "fit" : ""}</div>
+        {payload.filter((p) => p.value != null && !String(p.dataKey).startsWith("layer")).map((p) => (
+          <div key={String(p.dataKey)}><i className={p.dataKey === "fit" ? "fw-key-fit" : "fw-key-data"} /><strong>{show(Number(p.value))}</strong> {p.dataKey === "fit" ? names.fit.toLowerCase() : ""}</div>
         ))}
         <span><Rich text={plot.xLabel} />: {show(Number(label))}</span>
       </div>
@@ -65,17 +74,26 @@ export default function Plot({ plot }: { plot: PlotView }) {
     <figure className="fw-plot" aria-label={plot.description}>
       <figcaption>
         <span><Rich text={plot.yLabel} /></span>
-        {fit && <span className="fw-legend"><i className="fw-key-data" /> Data <i className="fw-key-fit" /> Fit</span>}
+        {!fit && layers.some((l) => l.name) && (
+          <span className="fw-legend">
+            <i className="fw-key-line" /> {names.data}
+            {layers.filter((l) => l.name).map((l) => <span key={l.name}> <i className={l.tone === "under" ? "fw-key-under" : "fw-key-fit"} /> {l.name}</span>)}
+          </span>
+        )}
+        {fit && <span className="fw-legend"><i className="fw-key-data" /> {names.data} <i className="fw-key-fit" /> {names.fit}</span>}
       </figcaption>
       <div ref={box} className={plot.onPick ? "fw-pickable" : undefined} onClick={pick}>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--plot-grid)" vertical={false} />
-            <XAxis dataKey="x" type="number" domain={xRange} reversed={plot.xReversed} allowDataOverflow ticks={ticksFor(xRange[0], xRange[1], 7)} tickFormatter={show} {...AXIS} />
+            <XAxis dataKey="x" type="number" domain={xRange} reversed={plot.xReversed} allowDataOverflow ticks={ticksFor(xRange[0], xRange[1], 7).filter((t) => !plot.xWhole || Number.isInteger(t))} tickFormatter={show} {...AXIS} />
             <YAxis type="number" domain={yRange} allowDataOverflow ticks={ticksFor(yRange[0], yRange[1], 5)} tickFormatter={show} width={52} {...AXIS} axisLine={false} />
             <Tooltip content={tip} cursor={{ stroke: "var(--plot-axis)" }} isAnimationActive={false} />
             {plot.window && <ReferenceArea x1={plot.window[0]} x2={plot.window[1]} fill="var(--plot-fit)" fillOpacity={0.12} />}
             {plot.marks?.map((x) => <ReferenceLine key={x} x={x} stroke="var(--plot-fit)" strokeWidth={1.5} />)}
+            {layers.map((l, k) => (
+              <Line key={k} dataKey={`layer${k}`} stroke={TONES[l.tone].stroke} strokeWidth={TONES[l.tone].width} strokeOpacity={TONES[l.tone].opacity} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} />
+            ))}
             <Line
               dataKey="y"
               stroke={plot.mode === "line" ? "var(--plot-data)" : "none"}

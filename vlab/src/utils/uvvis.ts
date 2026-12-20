@@ -53,8 +53,8 @@ const edge = (hv: number, gap: number, kind: Transition): number => (hv <= gap ?
 
 const substrate = (lambda: number): number => 0.04 + 1.2 * Math.exp(-(lambda - LAMBDA_MIN) / 18);
 
-/** One spectrum, as absorbance on a 1 nm grid from 250 to 800 nm. */
-export function scan(s: UvSample, set: ScanSettings, gauss: () => number): number[] {
+/** Transmittance on a 1 nm grid from 250 to 800 nm, as the detector sees it. */
+export function sweep(s: UvSample, set: ScanSettings, gauss: () => number): number[] {
   const parts = ensemble(s);
   const film = set.specimen === "blank" ? null : FILMS[set.specimen];
   const full = 2.2 / edge(HC_EV_NM / LAMBDA_MIN, trueGap(s), s.transition);
@@ -71,11 +71,15 @@ export function scan(s: UvSample, set: ScanSettings, gauss: () => number): numbe
   for (let lambda = LAMBDA_MIN; lambda <= LAMBDA_MAX; lambda += 1) {
     let t = 0;
     for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) t += 10 ** -absorbance(lambda + u * half) / 5;
-    const seen = (t + STRAY_LIGHT) / (1 + STRAY_LIGHT) + sigma * gauss();
-    out.push(Math.round(-Math.log10(Math.max(seen, 1e-5)) * 1e4) / 1e4);
+    out.push((t + STRAY_LIGHT) / (1 + STRAY_LIGHT) + sigma * gauss());
   }
   return out;
 }
+
+export const toAbsorbance = (transmittance: number): number => Math.round(-Math.log10(Math.max(transmittance, 1e-5)) * 1e4) / 1e4;
+
+/** One finished spectrum, as absorbance. */
+export const scan = (s: UvSample, set: ScanSettings, gauss: () => number): number[] => sweep(s, set, gauss).map(toAbsorbance);
 
 export type PresetKey = "ZnO" | "TiO2" | "CeO2" | "Fe3O4";
 

@@ -1,6 +1,12 @@
 # One-Dimensional Schrödinger Equation with the Numerov Method
 
-*This lab derives the Numerov recurrence and applies the complete shooting procedure to the infinite square well and the one-dimensional harmonic oscillator. The displayed wavefunctions are generated numerically. Analytic results are retained as validation references and to provide safe eigenvalue brackets.*
+*The lab solves the Schrödinger equation for an electron in the three standard systems of a first course: the infinite square well, the harmonic oscillator and the hydrogen atom. Every energy and wavefunction is calculated numerically and shown beside the exact result.*
+
+| System | Exact energy | Lowest state |
+|---|---|---|
+| Infinite well of width $L$ | $E_n=\dfrac{n^2\pi^2\hbar^2}{2mL^2}=\dfrac{0.376\,n^2}{L^2}$ eV ($L$ in nm) | $n=1$ |
+| Harmonic oscillator | $E_n=\hbar\omega\,(n+\tfrac12)$ | $n=0$ |
+| Hydrogen atom (charge $Z$) | $E_n=-\dfrac{13.6\,Z^2}{n^2}$ eV | $n=1$ |
 
 ## 1. Aim
 
@@ -18,7 +24,7 @@ $$
 q(x;E)=\frac{2m}{\hbar^2}[V(x)-E].
 $$
 
-The simulation uses dimensionless units
+The formulas below use dimensionless units. The page converts the results to eV and nm
 
 $$
 \hbar=1,\qquad m=1,
@@ -197,7 +203,7 @@ Divide $[E_{\min},E_{\max}]$ into $M=240$ equal energy subintervals. Evaluate `S
 
 $$R(E_j)R(E_{j+1})<0.$$
 
-Each sign change brackets a zero of the shooting residual. The teaching implementation uses the known neighboring analytic levels to define a narrow safe search interval, and if more than one sign change is found, chooses the bracket whose midpoint is nearest the requested state’s reference energy. For a potential with no known spectrum, scan a wider interval in increasing energy and identify states by their node count.
+Each sign change brackets a zero of the shooting residual. The lab does not use the exact energies in its search. It counts nodes instead: the trial wave at energy $E$ has as many nodes as there are levels below $E$, so level $n$ is the energy at which the next node appears.
 
 ### 3.4 Refine the root by bisection
 
@@ -317,9 +323,7 @@ The numerical domain contains the interior of the well:
 $$
 x_i=-\frac{L}{2}+ih,
 \qquad
-h=\frac{L}{N},
-\qquad
-N=800.
+h=\frac{L}{N}.
 $$
 
 Inside the well, $V=0$, and therefore
@@ -415,14 +419,6 @@ It provides three useful checks:
 - $E_n/E_1=n^2$;
 - changing the width produces $E_n\propto L^{-2}$.
 
-The potential plot therefore uses the fixed scaled axis
-
-$$
-\frac{E}{E_1}=0\ \text{to}\ 40,
-$$
-
-placing the six displayed states near $1,4,9,16,25,$ and $36$ for every value of $L$.
-
 ---
 
 ## 5. Application II: one-dimensional harmonic oscillator
@@ -473,13 +469,13 @@ $$
 \psi(x)\rightarrow0\qquad\text{as}\qquad |x|\rightarrow\infty.
 $$
 
-A browser calculation must use a finite endpoint. The lab takes
+A calculation must use a finite endpoint. A good choice for low states is
 
 $$
-X_{\max}=\frac{7}{\sqrt{\omega}},
+X_{\max}=\frac{7}{\sqrt{\omega}}.
 $$
 
-and divides $0\le x\le X_{\max}$ into 600 intervals. The $1/\sqrt{\omega}$ scaling keeps the boundary far from the classically important region as the oscillator width changes.
+ The $1/\sqrt{\omega}$ scaling keeps the boundary far from the classically important region as the oscillator width changes.
 
 Because $V(x)$ is even, eigenfunctions have definite parity:
 
@@ -562,7 +558,7 @@ $$
 \boxed{R_{\mathrm{HO}}(E_n)=0}.
 $$
 
-The lab scans and bisects an interval around the expected state energy. After convergence, the positive-half solution is reflected:
+Bisect until the residual vanishes. After convergence, the positive-half solution is reflected:
 
 $$
 \psi(-x)=
@@ -588,86 +584,70 @@ The ground state has the nonzero zero-point energy $E_0=\omega/2$, adjacent leve
 
 ---
 
-## 6. Interpreting the numerical diagnostics
+## 6. Application III: the hydrogen atom
 
-### Numerical and analytic energy
+### 6.1 The radial equation
 
-The relative validation error is
-
-$$
-\epsilon_E
-=
-\left|
-\frac{E_{\mathrm{Numerov}}-E_{\mathrm{exact}}}
-{E_{\mathrm{exact}}}
-\right|.
-$$
-
-Agreement checks the grid, recurrence, boundary initialization, and root search simultaneously.
-
-### Boundary residual
-
-The displayed residual is the final unnormalized value at the far boundary. A small residual indicates that the numerical solution satisfies the imposed finite-domain boundary condition. It is not a probability or an energy error.
-
-### Node count
-
-Sturm–Liouville theory orders one-dimensional bound states by their nodes. The well uses the convention $n=1,2,\ldots$ and therefore has $n-1$ nodes. The oscillator uses $n=0,1,\ldots$ and has $n$ nodes. Sign changes in an exponentially tiny numerical tail are ignored.
-
-### Probability density
-
-Only
+The potential depends only on the distance $r$ from the nucleus, so $\psi=R(r)\,Y_{lm}(\theta,\phi)$. With $u(r)=r\,R(r)$ the problem becomes one-dimensional. In atomic units,
 
 $$
-|\psi(x)|^2
+\boxed{u''(r)=\left[\frac{l(l+1)}{r^2}-\frac{2Z}{r}-2E\right]u(r)},\qquad u(0)=0,\quad u(\infty)=0.
 $$
 
-is a probability density. The sign of a real wavefunction describes phase. The probability of finding the particle between $a$ and $b$ is
+The first term is the centrifugal barrier. It keeps electrons with $l>0$ away from the nucleus.
+
+### 6.2 A grid that suits the atom
+
+The wave changes quickly near the nucleus and slowly far away. With $r=e^{t}$ and $u=\sqrt r\,y$,
 
 $$
-P(a\le x\le b)=\int_a^b|\psi(x)|^2\,dx.
+y''(t)=\left[(l+\tfrac12)^2+2r^2\left(-\frac Zr-E\right)\right]y(t),
 $$
 
----
+which has no singularity and again suits Numerov's method.
 
-## 7. Reading the two plot tabs
+### 6.3 Energies and nodes
 
-- **Wavefunction $\psi(x)$:** displays the normalized signed wavefunction and $|\psi(x)|^2$ on the same position axis.
-- **Potential $V(x)$:** displays the potential, the converged eigenenergy, and a scaled wavefunction shifted vertically to that energy.
-- **Oscillator scale:** the energy axis is fixed from 0 to 6 so that different states can be compared without rescaling the graph.
-- **Well scale:** energy is divided by $E_1$ and plotted on a fixed 0–40 axis. This makes the $n^2$ spacing visible and prevents changes in $L$ from changing the vertical scale.
+$$
+\boxed{E_n=-\frac{13.6\ \text{eV}\;Z^2}{n^2}},\qquad n=1,2,3,\ldots,\qquad l=0,1,\ldots,n-1.
+$$
 
-The vertical displacement and amplitude of the wavefunction on the potential plot are visualization choices. Read numerical energies from the result panel.
+- The energy does not depend on $l$. Solve $l=0$ and then $l=1$ and compare: $E_2$ is the same in both.
+- $u(r)$ has $n-l-1$ nodes between the nucleus and infinity.
+- $u^2(r)$ is the probability of finding the electron per unit distance from the nucleus. For the ground state it peaks at the Bohr radius, $a_0=0.0529$ nm.
+- The levels crowd together towards $E=0$. Above that the electron is free.
 
----
+## 7. Reading the pictures
 
-## 8. Suggested laboratory procedure
+- **All energy levels** draws the potential and each wavefunction at the height of its energy. The waves are scaled to fit between the levels, so compare their shapes there, not their heights.
+- **Wavefunction $\psi$** shows one state, normalised, with the exact wave as a broad band underneath. If the calculation is right, the line runs along the middle of the band.
+- **Probability $|\psi|^2$** is what an experiment would find. Its total area is 1. The sign of $\psi$ has no direct meaning.
 
-### Infinite well
+For hydrogen the curves are $rR(r)$ and $(rR)^2$.
 
-1. Select $n=1$ and verify both wall boundary conditions.
-2. Record $E_{\mathrm{Numerov}}$, $E_{\mathrm{exact}}$, the residual, and the node count.
-3. Repeat through $n=6$ and verify $E_n/E_1=n^2$.
-4. Change $L$ and verify $E_nL^2$ remains constant for fixed $n$.
-5. Inspect the fixed $E/E_1$ potential plot and explain why its level positions do not move when $L$ changes.
+| System | Nodes of state $n$ | Spacing between levels |
+|---|---|---|
+| Infinite well | $n-1$ | grows with $n$ |
+| Harmonic oscillator | $n$ | always $\hbar\omega$ |
+| Hydrogen atom | $n-l-1$ | shrinks with $n$ |
 
-### Harmonic oscillator
+**Why the spacings differ.** A state with higher energy has a shorter wavelength but may also have more room. In the well the room is fixed. In the oscillator it grows just fast enough to keep the spacing equal. In the atom it grows much faster, so the levels crowd together.
 
-1. Compare $n=0$ and $n=1$ to verify even and odd parity.
-2. Repeat through $n=5$ and verify that the number of nodes equals $n$.
-3. Confirm that $E_{n+1}-E_n=\omega$.
-4. Change $\omega$ and observe the simultaneous change in energy spacing and spatial localization.
-5. Identify the classical turning points from $V(x)=E$ and compare them with the wavefunction tails.
+## 8. Using this lab
 
----
+1. Choose a system, set its size and the **highest n**, and press **Run**. The levels are solved one after another.
+2. Compare the calculated and exact energies of each state, and count its nodes.
+3. Look at $\psi$ and $|\psi|^2$ for the lowest and the highest state. For large $n$ in the well, $|\psi|^2$ is spread almost evenly, as for a classical particle.
+4. Press **Record levels**, then plot $E$ against $n$, $n^2$ and $1/n^2$. Only one is straight.
+5. Change the size of the system and see how the energies respond: $1/L^2$, $\hbar\omega$ or $Z^2$.
+6. Switch to an **unknown system**. Measure its levels, decide which of the three it is, and find its $L$, $\hbar\omega$ or $Z$ from the slope.
 
 ## 9. Numerical limitations
 
-- The oscillator boundary is finite, so $\psi(X_{\max})=0$ only approximates decay at infinity.
-- Outward shooting can accumulate a small amount of the exponentially growing nonphysical solution in the forbidden region.
-- Numerov accuracy decreases if the grid is too coarse to resolve rapid oscillations.
-- The infinite walls are displayed at finite height only for plotting.
-- The known analytic spectra guide the energy brackets in this teaching lab. A general unknown potential would instead require a wider energy scan combined with node counting.
-- The oscillator potential plot intentionally clips energies above its fixed 0–6 teaching scale rather than changing the axis between states.
+- The oscillator and the atom are cut off at a large but finite distance.
+- Integrating outwards through a forbidden region lets the growing solution creep in. The lab therefore comes in from both ends and joins the two pieces inside the well.
+- Calculated energies agree with the exact ones to better than 0.01 %.
+- Spin, relativity and the motion of the nucleus are left out.
 
 ---
 
@@ -685,9 +665,9 @@ $$
 
 A convergence check is the only way to know that the code actually achieves this. Agreement with an analytic eigenvalue at *one* grid shows that the answer is close; agreement with the correct *rate* shows that the method is implemented correctly.
 
-### 10.2 Measured convergence of this lab's solver
+### 10.2 Measured convergence
 
-Relative energy error $\epsilon_E$ against the number of grid intervals $N$, obtained by running the lab's own solver on the unit-width well ($L=1$) and on the oscillator ($\omega=1$):
+Relative energy error $\epsilon_E$ against the number of grid intervals $N$, obtained with a Numerov solver on the unit-width well ($L=1$) and on the oscillator ($\omega=1$):
 
 | Problem | $N=25$ | $N=50$ | $N=100$ | $N=200$ | $N=400$ |
 |---|---:|---:|---:|---:|---:|
@@ -704,8 +684,6 @@ Observations to be able to explain:
 1. **The ratio of successive errors is 16** for the well and for oscillator $n=3$, confirming $O(h^4)$.
 2. **Higher states need finer grids.** For $n=6$ the wavefunction has 5 nodes, so a given $h$ resolves fewer points per wavelength; at $N=25$ the error is a thousand times that of $n=1$. For the well the *absolute* error grows roughly as $n^{6}$ and the *relative* error as $n^{4}$ (the table shows a factor of about 1300 between $n=1$ and $n=6$, close to $6^4=1296$), because the neglected terms scale with the sixth derivative, $\psi^{(6)}\propto n^6$, while $E_n\propto n^2$.
 3. **The $n=0$ oscillator ratio is about 1.6 and then 10 and 14 before reaching 15.** At coarse grids a second, non-$h^4$ error is present. This is consistent with the finite domain and the finite tolerance of the root search, though the lab did not isolate which. It is a reminder not to read one run, or one ratio, as proof.
-4. The lab's default grids (800 intervals for the well, 600 half-intervals for the oscillator) place the discretisation error far below the plotting resolution, of order $10^{-9}$ or smaller for the states offered.
-
 ### 10.3 Other error sources
 
 | Source | Effect | How to test |
@@ -735,7 +713,7 @@ Quote a result as $E_n = \ldots \pm \ldots$ where the uncertainty is the Richard
 
 ## 11. Check your understanding
 
-1. In the lab's units, show that the well energies obey $E_n/E_1=n^2$ and that doubling $L$ divides every energy by 4. Which of the two is easier to see on the fixed $E/E_1$ plot, and why?
+1. In the lab's units, show that the well energies obey $E_n/E_1=n^2$ and that doubling $L$ divides every energy by 4. Check both with the lab.
 2. The harmonic-oscillator level spacing is $\omega$ for every pair of adjacent states, but the well spacing grows with $n$. What does this say about how each potential confines the particle?
 3. The measured error ratio between $N=100$ and $N=200$ is 16. What would you conclude if it were 4? If it were 1?
 4. For the well, the relative error scales as $n^{4}h^{4}$. How many more grid points does $n=6$ need than $n=1$ to reach the same relative error? Check your answer against the table.
@@ -744,3 +722,6 @@ Quote a result as $E_n = \ldots \pm \ldots$ where the uncertainty is the Richard
 7. For the $n=3$ oscillator you obtain $E(h)=3.499\,905$ (at $N=50$) and $E(h/2)=3.499\,994$ (at $N=100$). Use Richardson extrapolation to estimate the converged energy and the error in $E(h/2)$. Compare with the exact value 3.5.
 8. The oscillator ground state has $\langle x^2\rangle=1/(2\omega)$. Describe how you would verify this numerically from the lab's normalised $\psi$, and which numerical error in the integral you would expect to dominate.
 9. A node is a sign change of $\psi$. Why is the node count, rather than the energy, used to *identify* which eigenstate the root-finder has converged to?
+10. Why does the oscillator have a lowest energy of $\hbar\omega/2$ and not zero? Does the infinite well also have a zero-point energy?
+11. An electron in a well has $E_1=0.376$ eV. How wide is the well, and what photon energy takes the electron from $n=1$ to $n=2$?
+12. Calculate the photon energy for $n=3\to2$ in hydrogen from your recorded levels. Is this light visible?

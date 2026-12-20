@@ -57,7 +57,7 @@
 .fw-page { max-width: var(--fw-width); margin: 0 auto; padding: 36px 20px 96px; font-size: var(--fw-text); line-height: 1.5; color: var(--text-primary); }
 .fw-head { text-align: center; margin-bottom: 28px; }
 .fw-head > p { margin: 0 auto; max-width: 56ch; font-size: 1.0625rem; color: var(--text-tertiary); text-wrap: balance; }
-.fw-samples { margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+.fw-samples { min-width: 0; margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
 .fw-samples .fw-field { width: auto; }
 
 .fw-stage { background: var(--bg-surface); border-radius: var(--fw-radius); padding: 28px 32px 30px; }
@@ -67,8 +67,16 @@
 .fw-meters dt { font-size: var(--fw-text-small); color: var(--text-tertiary); }
 .fw-meters dd { font-size: var(--fw-text-meter); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fw-meters small { font-size: var(--fw-text); font-weight: 400; letter-spacing: 0; color: var(--text-tertiary); }
+.fw-lock { display: contents; }
+.fw-run { display: flex; align-items: center; gap: 12px; margin: 12px 0 22px; }
+.fw-run-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 22px; font-size: var(--fw-text); white-space: nowrap; }
+.fw-run-button svg { width: 10px; fill: currentColor; }
+.fw-run > .fw-small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fw-progress { flex: 1; min-width: 40px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.fw-progress i { display: block; height: 100%; background: var(--accent); }
 .fw-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 36px; margin-top: 24px; }
 .fw-controls .fw-control-inline { display: grid; gap: 6px; justify-items: stretch; align-content: start; }
+.fw-controls .fw-field-short { width: 100%; }
 .fw-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .fw-actions .fw-button-main { margin-left: auto; }
 .fw-stage > .fw-small, .fw-warning { margin-top: 16px; }
@@ -146,6 +154,8 @@ textarea.fw-field { padding: 8px 12px; }
 .fw-legend i, .fw-tip i { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .fw-legend i + i, .fw-legend .fw-key-fit { margin-left: 12px; }
 .fw-key-data { width: 8px; height: 8px; border-radius: 50%; background: var(--plot-data); }
+.fw-key-line { width: 14px; height: 2px; background: var(--plot-data); }
+.fw-key-under { width: 14px; height: 7px; border-radius: 2px; background: var(--plot-fit); opacity: 0.35; }
 .fw-key-fit { width: 14px; height: 2px; background: var(--plot-fit); }
 .fw-tip { background: var(--bg-raised); border-radius: var(--fw-radius-small); padding: 8px 12px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.18); font-size: var(--fw-text-small); color: var(--text-tertiary); }
 .fw-tip strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
@@ -181,6 +191,8 @@ textarea.fw-field { padding: 8px 12px; }
   .fw-meters dd { font-size: 1.5rem; }
   .fw-controls { grid-template-columns: 1fr 1fr; gap: 16px; }
   .fw-controls .fw-control:not(.fw-control-inline) { grid-column: 1 / -1; }
+  .fw-run { flex-wrap: wrap; }
+  .fw-progress { order: 3; flex-basis: 100%; }
   .fw-actions .fw-button { flex: 1 1 45%; }
   .fw-actions .fw-button-main { margin-left: 0; flex-basis: 100%; }
   .fw-tiles { gap: 14px; }

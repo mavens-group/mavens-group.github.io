@@ -85,7 +85,7 @@ Attenuated Total Reflectance (ATR) is a sampling technique that measures changes
 ## 7. Using This Virtual Lab
 
 1. Start with a **known sample** to learn the spectra, then switch to an **unknown sample**.
-2. Scan the **clean crystal** and press **Record scan**. This is the background. Use the same resolution for the sample.
+2. With the **clean crystal** in place press **Run**, then **Record scan**. This is the background. Use the same resolution for the sample.
 3. Scan the sample as received, then dried, and record both. Compare them near 3400 and 1640 cm⁻¹.
 4. In the analysis, choose a region and click the top of a band to fit it. Fit close neighbours, such as 2924 and 2854 cm⁻¹, together.
 5. Assign each band and press **Record band**.

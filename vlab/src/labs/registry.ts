@@ -4,11 +4,11 @@ import type { ComponentType } from "react";
 import type { LabView } from "../framework/types";
 import { MEDIA_MANIFEST } from "../content/media";
 import QuantumEspressoLab from "../components/QuantumEspresso";
-import SchrodingerLab from "../components/Schrodinger";
 import NonlinearBVPLab from "../components/NonlinearBVP";
 import { useFtirLab } from "./ftir";
 import { useHallLab } from "./hall";
 import { usePxrdLab } from "./pxrd";
+import { useSchrodingerLab } from "./schrodinger";
 import { useUvvisLab } from "./uvvis";
 import { ftirPicture, hallPicture, lorenzPicture, pxrdPicture, qePicture, schrodingerPicture, uvvisPicture } from "./pictures";
 import pxrdDocs from "../content/docs/pxrd.md?raw";
@@ -46,6 +46,6 @@ export const LABS: LabEntry[] = [
   { id: "uvvis", name: "UV-Vis spectroscopy", description: "Band gap and particle size of a nanoparticle film.", picture: uvvisPicture, docs: uvvisDocs, record: uvvisRecord, media: MEDIA_MANIFEST.uvvis, useLab: useUvvisLab },
   { id: "ftir", name: "ATR-FTIR spectroscopy", description: "Identify the molecule on a nanoparticle and measure its coverage.", picture: ftirPicture, docs: ftirDocs, record: ftirRecord, media: MEDIA_MANIFEST.ftir, useLab: useFtirLab },
   { id: "qe", name: "Quantum ESPRESSO", description: "Converge a DFT calculation of a molecule.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, page: QuantumEspressoLab },
-  { id: "schrodinger", name: "Schrödinger equation", description: "Find the energy levels of a well and an oscillator with Numerov's method.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, page: SchrodingerLab },
+  { id: "schrodinger", name: "Schrödinger equation", description: "Energy levels and wavefunctions of a well, an oscillator and the hydrogen atom.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, useLab: useSchrodingerLab },
   { id: "nonlinear-ode", name: "Non-linear ODE", description: "From the large-angle pendulum to the chaos of the Lorenz attractor.", picture: lorenzPicture, docs: nonlinearBvpDocs, record: nonlinearBvpRecord, media: MEDIA_MANIFEST.nonlinearOde, page: NonlinearBVPLab },
 ];

@@ -43,10 +43,15 @@ export interface PlotView {
   description: string;
   xLabel: string;
   yLabel: string;
-  points: Array<{ x: number; y: number }>;
+  points: Array<{ x: number; y: number | null }>; // null: not measured yet
   xRange?: [number, number]; // otherwise taken from the data
+  xWhole?: boolean; // only whole numbers make sense on this axis
   xReversed?: boolean; // large values on the left, as for wavenumbers
+  yRange?: [number, number]; // otherwise taken from the data in view
   fit?: { at: (x: number) => number; from: number; to: number };
+  /** More curves on the same x values as `points`. "under" is a broad line beneath the main one, for comparing two. */
+  layers?: Array<{ tone: "fit" | "soft" | "faint" | "under"; name?: string; values: Array<number | null> }>;
+  names?: { data: string; fit: string }; // when the two lines are not "Data" and "Fit"
   window?: [number, number];
   marks?: number[]; // places picked but not yet used
   sticks?: { label: string; items: Array<{ x: number; height: number; name: string }> }; // a reference pattern, heights from 0 to 1
@@ -61,10 +66,26 @@ export interface Table {
 
 export type Result = { lead: string; value: string; rest: string } | { missing: string };
 
+/** The instrument at work. Built by useRun. */
+export interface RunView {
+  label: string;
+  status: "ready" | "running" | "paused" | "done";
+  progress: number;
+  note?: string;
+  main?: boolean;
+  disabled?: boolean;
+  why?: string;
+  onRun: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onStop: () => void;
+}
+
 export interface StageView {
   name: string;
   visual: { kind: "diagram"; diagram: DiagramView } | { kind: "plot"; plot: PlotView } | { kind: "empty"; text: string };
   meters?: Meter[];
+  run: RunView;
   result?: Result; // what was just read off the plot; the actions then sit beside it
   controls: Control[];
   actions: Action[];
@@ -107,9 +128,10 @@ export interface AnswersView {
 }
 
 export interface SamplesView {
+  noun?: string; // what this lab calls a sample
   unknown: boolean;
   onMode: (unknown: boolean) => void;
-  known: { label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void };
+  known: { options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void };
   onNew: () => void;
 }
 

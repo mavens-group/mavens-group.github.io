@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LabView, PlotView, Shape } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
+import { useRun } from "../framework/useRun";
 import { gaussian, makeRng } from "../utils/rng";
 import { addAnalysis, setExcluded } from "../utils/runStore";
 import { parseNumber, type ScoreRow } from "../utils/score";
@@ -57,6 +58,23 @@ export function useHallLab(): LabView {
     return [gaussian(first), gaussian(first)];
   });
   const draw = (): [number, number] => [gaussian(rng.current), gaussian(rng.current)];
+  // The stage follows the set temperature, and the sample follows the stage more slowly
+  const [heat, setHeat] = useState({ stage: 300, sample: 300 });
+  const settled = Math.abs(heat.stage - T) < 0.25 && Math.abs(heat.sample - T) < 0.25;
+  useEffect(() => {
+    if (settled) return;
+    const timer = setInterval(
+      () =>
+        setHeat((h) => {
+          const stage = h.stage + (T - h.stage) * 0.3;
+          return { stage, sample: h.sample + (stage - h.sample) * 0.2 };
+        }),
+      100,
+    );
+    return () => clearInterval(timer);
+  }, [T, settled]);
+  const thermometer = settled ? T : Math.round(heat.stage);
+  const sampleT = settled ? T : heat.sample;
   useEffect(() => {
     const timer = setInterval(() => setNoise([gaussian(rng.current), gaussian(rng.current)]), 800);
     return () => clearInterval(timer);
@@ -73,7 +91,7 @@ export function useHallLab(): LabView {
     ["Probe spacing L", `${sample.Lmm.toFixed(1)} mm`],
     ["Field calibration", "± 1%"],
   ];
-  const live = measure(sample, { T, currentMa: iSign * current, fieldT: bSign * field }, noise);
+  const live = measure(sample, { T: sampleT, currentMa: iSign * current, fieldT: bSign * field }, noise);
 
   const readings = (run?.readings ?? []).map((r) => ({ ...r, values: r.values as unknown as SignedReading }));
   const sets = polaritySets(readings.filter((r) => !r.excluded).map((r) => r.values));
@@ -81,16 +99,31 @@ export function useHallLab(): LabView {
   const record = (rows: SignedReading[]) =>
     session.record(name, [{ label: "Sample", value: name }, ...geometry.map(([label, value]) => ({ label, value }))], rows.map((r) => ({ ...r })));
   function recordOne() {
-    record([{ T, I: iSign * current, B: bSign * field, VH: live.vhMv, VL: live.vlMv }]);
+    record([{ T: thermometer, I: iSign * current, B: bSign * field, VH: live.vhMv, VL: live.vlMv }]);
     setNoise(draw()); // a repeat reading must be independent of this one
   }
-  const recordAll = () =>
-    record(
-      POLARITIES.map(([si, sb]) => {
+  // One run: switch to each polarity in turn, let the voltage settle, and take the reading
+  const taken = useRef(0);
+  const polarity = (k: number) => {
+    setISign(POLARITIES[k][0]);
+    setBSign(POLARITIES[k][1]);
+  };
+  const instrument = useRun({
+    onProgress: (done) => {
+      for (const target = Math.floor(done * 4 + 1e-9); taken.current < target; taken.current += 1) {
+        const [si, sb] = POLARITIES[taken.current];
         const m = measure(sample, { T, currentMa: si * current, fieldT: sb * field }, draw());
-        return { T, I: si * current, B: sb * field, VH: m.vhMv, VL: m.vlMv };
-      }),
-    );
+        record([{ T, I: si * current, B: sb * field, VH: m.vhMv, VL: m.vlMv }]);
+      }
+      if (taken.current < 4) polarity(taken.current);
+    },
+    onEnd: () => polarity(0),
+  });
+  function runAll() {
+    taken.current = 0;
+    polarity(0);
+    instrument.start(3);
+  }
 
   const blocked = live.overCompliance
     ? `The sample needs more than ${COMPLIANCE_V} V at this current. Reduce the current.`
@@ -156,7 +189,16 @@ export function useHallLab(): LabView {
           shapes: bench(iSign, bSign, field),
         },
       },
+      run: instrument.view({
+        onRun: runAll,
+        measured: false,
+        label: "Run all 4 polarities",
+        note: instrument.busy ? `Polarity ${Math.min(taken.current + 1, 4)} of 4` : undefined,
+        disabled: Boolean(blocked) || field === 0 || !settled,
+        why: blocked || (field === 0 ? "Switch the field on first" : "Wait until the temperature has settled"),
+      }),
       meters: [
+        { id: "meter-t", label: "Stage thermometer", value: String(thermometer), unit: "K" },
         { id: "meter-vh", label: "Hall voltage V_H", value: live.overCompliance ? "Overload" : signed(live.vhMv, 4), unit: "mV" },
         { id: "meter-vl", label: "Longitudinal voltage V_L", value: live.overCompliance ? "Overload" : signed(live.vlMv, 4), unit: "mV" },
       ],
@@ -168,14 +210,15 @@ export function useHallLab(): LabView {
       actions: [
         { label: "Reverse current", onPress: () => setISign((s) => -s) },
         { label: "Reverse field", onPress: () => setBSign((s) => -s) },
-        { label: "Record all 4 polarities", onPress: recordAll, disabled: Boolean(blocked) || !sets.length || field === 0, why: "Record one full set by hand first" },
-        { label: "Record reading", main: true, onPress: recordOne, disabled: Boolean(blocked) },
+        { label: "Record reading", onPress: recordOne, disabled: Boolean(blocked) },
       ],
       message: blocked
         ? { tone: "warning", text: blocked }
-        : sets.length
-          ? undefined
-          : { tone: "hint", text: "Record the same settings with all four combinations of current and field direction. After your first full set, one button does all four." },
+        : !settled
+          ? { tone: "warning", text: "The temperature is still changing. The thermometer is on the stage, and the sample lags behind it." }
+          : sets.length
+            ? undefined
+            : { tone: "hint", text: "One run takes a reading with each combination of current and field direction. You can also set the directions and record single readings by hand." },
     },
     readings: {
       title: "Readings",

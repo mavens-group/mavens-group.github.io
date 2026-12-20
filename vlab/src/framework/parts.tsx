@@ -1,5 +1,5 @@
 import { useId, type CSSProperties } from "react";
-import type { Action, AnswersView, Control, DiagramView, FactGroup, Result, Table } from "./types";
+import type { Action, AnswersView, Control, DiagramView, FactGroup, Result, RunView, Table } from "./types";
 import type { RunScore } from "../utils/runStore";
 
 /** Plain text in which "V_H" gets a subscript and "x^2" a superscript. */
@@ -13,6 +13,29 @@ export function Button({ action }: { action: Action }) {
     <button type="button" className={`fw-button ${action.main ? "fw-button-main" : ""}`} disabled={action.disabled} title={action.disabled ? action.why : undefined} onClick={action.onPress}>
       <Rich text={action.label} />
     </button>
+  );
+}
+
+export function RunBar({ run }: { run: RunView }) {
+  const busy = run.status === "running" || run.status === "paused";
+  return (
+    <div className="fw-run">
+      {busy ? (
+        <>
+          <Button action={run.status === "running" ? { label: "Pause", onPress: run.onPause } : { label: "Resume", onPress: run.onResume, main: true }} />
+          <Button action={{ label: "Stop", onPress: run.onStop }} />
+        </>
+      ) : (
+        <button type="button" className={`fw-button fw-run-button ${run.main ? "fw-button-main" : ""}`} disabled={run.disabled} title={run.disabled ? run.why : undefined} onClick={run.onRun}>
+          <svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1l8 5-8 5z" /></svg>
+          {run.label}
+        </button>
+      )}
+      <div className="fw-progress" role="progressbar" aria-label="Progress of the run" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * (run.status === "ready" ? 0 : run.progress))}>
+        <i style={{ width: `${run.status === "ready" ? 0 : 100 * run.progress}%` }} />
+      </div>
+      {run.note && <span className="fw-small">{run.note}</span>}
+    </div>
   );
 }
 
@@ -77,7 +100,7 @@ export function DataTable({ table }: { table: Table }) {
                     <select aria-label={r.choice.label} className="fw-field fw-field-small" value={r.choice.value} onChange={(e) => r.choice?.onChange(e.target.value)}>
                       {r.choice.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
-                  ) : c}
+                  ) : <Rich text={c} />}
                 </td>
               ))}
               {r.action && <td><button type="button" className="fw-link" disabled={r.action.disabled} onClick={r.action.onPress}>{r.action.label}</button></td>}

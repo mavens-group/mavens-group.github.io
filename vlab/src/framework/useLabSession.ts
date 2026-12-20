@@ -1,5 +1,5 @@
 // The life of an experiment, the same for every lab: choose a sample, record, answer, submit.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { evaluateRow, type ScoreRow } from "../utils/score";
 import { addReadings, getRunBook, startRun, submitRun, useRunBook, type LabRun, type RunFact, type RunValues } from "../utils/runStore";
 import type { SamplesView } from "./types";
@@ -29,9 +29,12 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
   });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const run = book.runs.find((r) => r.id === state.runId);
+  const current = useRef(state.runId); // up to date even between two redraws
 
   function open(next: Partial<State>) {
-    setState({ ...state, runId: null, ...next });
+    const opened = { ...state, runId: null, ...next };
+    current.current = opened.runId;
+    setState(opened);
     setAnswers({});
   }
   const openNew = () => open({ unknown: true, seed: 1 + Math.floor(Math.random() * 99999) });
@@ -45,7 +48,7 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
       if (unfinished) open(stateOf(unfinished, state));
       else openNew();
     },
-    known: { label: "Known sample", options: presets, value: state.preset, onChange: (preset) => open({ unknown: false, preset }) },
+    known: { options: presets, value: state.preset, onChange: (preset) => open({ unknown: false, preset }) },
     onNew: openNew,
   };
 
@@ -59,9 +62,10 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
     setParam: (key: string, value: number) => open({ params: { ...state.params, [key]: value } }),
     record(label: string, conditions: RunFact[], values: RunValues[], series?: number[][]) {
       const runId =
-        run?.id ?? startRun(lab, { label, conditions, mode: state.unknown ? "unknown" : "explore", config: { preset: state.preset, seed: state.seed, ...state.params } });
+        getRunBook(lab).runs.find((r) => r.id === current.current)?.id ?? startRun(lab, { label, conditions, mode: state.unknown ? "unknown" : "explore", config: { preset: state.preset, seed: state.seed, ...state.params } });
       const ids = addReadings(lab, runId, values, series);
-      if (runId !== state.runId) setState({ ...state, runId });
+      current.current = runId;
+      if (runId !== state.runId) setState((s) => ({ ...s, runId }));
       return { runId, ids };
     },
     submit(rows: ScoreRow[]) {

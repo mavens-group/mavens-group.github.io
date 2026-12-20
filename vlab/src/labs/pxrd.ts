@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Control, LabView, PlotView, Result } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
+import { useRun } from "../framework/useRun";
 import {
   LAB6_REF_PEAKS,
   LAMBDA_NM,
@@ -27,6 +28,7 @@ import {
   type MaterialKey,
   type StepSizeDeg,
 } from "../utils/pxrd";
+import { makeRng, poisson } from "../utils/rng";
 import { addAnalysis, annotateReading, setExcluded, useRunBook, type RunFact, type RunReading } from "../utils/runStore";
 import { parseNumber, type ScoreRow } from "../utils/score";
 import { linearFit } from "../utils/stats";
@@ -113,16 +115,16 @@ export function usePxrdLab(): LabView {
   const material = MATERIALS[card];
   const trace = params.trace ? MAT_KEYS.filter((k) => k !== known)[0] : null;
 
-  // ---- the diffraction pattern on the screen
-  const pattern = useMemo(() => {
+  // ---- what the sample scatters on average at each step, and the photons actually counted so far
+  const expected = useMemo(() => {
     const { caglioti, intensityFactor } = SLIT_SPECS[settings.slit];
-    const raw = generatePattern({
+    return generatePattern({
       isCalibration: standard,
       materialKey: session.unknown ? unknown.phase : known,
       D: session.unknown ? unknown.D : params.D,
       strainPct: session.unknown ? unknown.strainPct : params.strain,
-      noiseOn: true,
-      seed: standard ? 660 : session.unknown ? unknown.noiseSeed : 7,
+      noiseOn: false,
+      seed: 1,
       impurityKey: session.unknown ? unknown.impurity : trace,
       step: settings.step,
       time: settings.time,
@@ -130,12 +132,34 @@ export function usePxrdLab(): LabView {
       intensityFactor,
       lattice: session.unknown ? { a: unknown.a, c: unknown.c } : undefined,
     });
-    return { ...raw, data: settings.ka2 === "stripped" ? stripKa2Rachinger(raw.data, settings.step) : raw.data };
-  }, [standard, session.unknown, unknown, known, params.D, params.strain, trace, settings]);
-  const patternId = `${sampleId}|${onStage}|${Object.values(settings).join("|")}`;
+  }, [standard, session.unknown, unknown, known, params.D, params.strain, trace, settings.step, settings.time, settings.slit]);
+  const scanId = `${sampleId}|${onStage}|${settings.step}|${settings.time}|${settings.slit}`;
+  const [scans, setScans] = useState<Record<string, number[]>>({});
+  const rng = useRef(makeRng(Date.now() % 1e9));
+  const counter = useRef<number[]>([]);
+  const instrument = useRun({
+    onProgress: (done) => {
+      for (const target = Math.floor(done * expected.data.length); counter.current.length < target; ) counter.current.push(poisson(expected.data[counter.current.length].y, rng.current));
+      setScans((all) => ({ ...all, [scanId]: [...counter.current] }));
+    },
+    onEnd: () => undefined,
+  });
+  const minutes = ((expected.data.length - 1) * settings.time) / 60;
+  function startScan() {
+    counter.current = [];
+    choose({});
+    setScans((all) => ({ ...all, [scanId]: [] }));
+    instrument.start(1.5 + 0.6 * Math.sqrt(minutes));
+  }
+  const counts = scans[scanId];
+  const data = useMemo(() => {
+    const raw = (counts ?? []).map((y, i) => ({ x: expected.data[i].x, y }));
+    return settings.ka2 === "stripped" ? stripKa2Rachinger(raw, settings.step) : raw;
+  }, [counts, expected, settings.ka2, settings.step]);
+  const patternId = `${scanId}|${settings.ka2}`;
   const { marks, centres } = picked.pattern === patternId ? picked : { marks: [], centres: [] };
   const choose = (next: { marks?: number[]; centres?: number[] }) => setPicked({ pattern: patternId, marks: next.marks ?? [], centres: next.centres ?? [] });
-  const fit = useMemo(() => (centres.length ? fitPattern(pattern.data, centres, settings.step) : null), [pattern, centres, settings.step]);
+  const fit = useMemo(() => (centres.length ? fitPattern(data, centres, settings.step) : null), [data, centres, settings.step]);
 
   const conditions: RunFact[] = [
     { label: "Sample", value: name },
@@ -145,7 +169,7 @@ export function usePxrdLab(): LabView {
   function record() {
     if (!fit || locked) return;
     const nearest = (x: number) => {
-      const list = standard ? LAB6_REF_PEAKS.map((p) => ({ ...p, isImpurity: false })) : [...pattern.primary, ...pattern.impurity];
+      const list = standard ? LAB6_REF_PEAKS.map((p) => ({ ...p, isImpurity: false })) : [...expected.primary, ...expected.impurity];
       const best = list.reduce((a, b) => (Math.abs(b.twoTheta - x) < Math.abs(a.twoTheta - x) ? b : a));
       return Math.abs(best.twoTheta - x) < 0.6 ? (best.isImpurity ? "impurity" : best.hkl.join(" ")) : "unassigned";
     };
@@ -309,20 +333,25 @@ export function usePxrdLab(): LabView {
           xLabel: "2θ (degrees)",
           yLabel: "Counts",
           xRange: RANGE,
-          points: pattern.data,
+          points: data,
           fit: fit ? { at: (x) => fit.b0 + fit.b1 * x + fit.peaks.reduce((a, p) => a + p.A * Math.exp(-4 * Math.LN2 * ((x - p.x0) / p.w) ** 2), 0), from: fit.window[0], to: fit.window[1] } : undefined,
           marks,
           sticks: { label: `Reference card: ${standard ? "LaB₆" : material.label}`, items: sticks.map((p) => ({ x: p.twoTheta, height: 0.3 + (0.7 * p.I) / strongest, name: `(${p.hkl.join(" ")}) ${p.twoTheta.toFixed(2)}°` })) },
-          onPick: (x) => (several ? choose({ marks: [...marks, x] }) : choose({ centres: [x] })),
+          onPick: instrument.busy || !data.length ? undefined : (x) => (several ? choose({ marks: [...marks, x] }) : choose({ centres: [x] })),
         },
       },
+      run: instrument.view({
+        onRun: startScan,
+        measured: data.length > 0,
+        note: counts && instrument.busy ? `${((counts.length * settings.time) / 60).toFixed(0)} of ${minutes.toFixed(0)} min, 2θ = ${(RANGE[0] + counts.length * settings.step).toFixed(1)}°` : `${minutes.toFixed(0)} min scan`,
+      }),
       result: fit
         ? {
             lead: fit.peaks.length > 1 ? "Peaks at" : "Peak at",
             value: `${fit.peaks.map((p) => `${p.x0.toFixed(3)} ± ${p.x0Err.toFixed(3)}`).join(", ")}°`,
             rest: `width ${fit.peaks.map((p) => `${p.w.toFixed(3)} ± ${p.wErr.toFixed(3)}`).join(", ")}°`,
           }
-        : { missing: centres.length ? "No sound fit there. Click closer to the top of a peak, or fit overlapping peaks together." : several ? "Click the top of each overlapping peak, then fit them together." : "Click the top of a peak to fit it." },
+        : { missing: !data.length ? "Press Run to scan. Photons are counted step by step, so every run is a little different." : centres.length ? "No sound fit there. Click closer to the top of a peak, or fit overlapping peaks together." : several ? "Click the top of each overlapping peak, then fit them together." : "Click the top of a peak to fit it." },
       controls: [
         { kind: "menu", label: "On the stage", value: onStage, options: [{ value: "sample", label: "Sample" }, { value: "standard", label: "LaB₆ standard" }], onChange: (v) => setOnStage(v as typeof onStage) },
         menu("step", "Step", STEP_OPTIONS.map((v) => ({ value: String(v), label: `${v}°` })), (v) => Number(v) as StepSizeDeg),
@@ -340,13 +369,13 @@ export function usePxrdLab(): LabView {
       ],
       actions: [
         ...(several ? [{ label: "Clear marks", onPress: () => choose({}), disabled: !marks.length }, { label: `Fit ${marks.length} marked ${marks.length === 1 ? "peak" : "peaks"}`, onPress: () => choose({ centres: marks }), disabled: !marks.length, main: marks.length > 0 }] : []),
-        { label: fit && fit.peaks.length > 1 ? `Record ${fit.peaks.length} peaks` : "Record peak", onPress: record, main: !marks.length, disabled: !fit || locked, why: locked ? "This run is submitted" : "Fit a peak first" },
+        { label: fit && fit.peaks.length > 1 ? `Record ${fit.peaks.length} peaks` : "Record peak", onPress: record, main: data.length > 0 && !marks.length, disabled: !fit || locked, why: locked ? "This run is submitted" : "Fit a peak first" },
       ],
       message: locked
         ? { tone: "warning", text: "This run is submitted. Start a new sample to keep recording." }
         : !standard && !calibration
           ? { tone: "warning", text: "Not calibrated for this slit and Kα₂ setting, so widths still include the instrument's own. Put the LaB₆ standard on the stage and record at least four peaks." }
-          : { tone: "hint", text: `Scan time ${((60 / settings.step) * settings.time / 60).toFixed(0)} minutes.` },
+          : undefined,
     },
     readings: {
       title: "Peaks",

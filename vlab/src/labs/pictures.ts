@@ -1,7 +1,7 @@
 // Home-page line drawings, computed from the same models and data the labs use.
 import { QE_REFERENCE_DATA } from "../data/qeReferenceData";
 import { HALL_PRESETS, transport } from "../utils/hall";
-import { solveHarmonicOscillator } from "../utils/numerov";
+import { solve } from "../utils/schrodinger";
 import { UV_PRESETS, scan, type Film } from "../utils/uvvis";
 import type { Picture } from "./registry";
 
@@ -17,7 +17,10 @@ export const uvvisPicture = (): Picture =>
   (["medium", "thin"] as Film[]).map((specimen) => scan({ ...UV_PRESETS.ZnO, R: 3 }, { specimen, slitNm: 1, averages: 16 }, () => 0).slice(30, 400).map((a, i) => [i, a]));
 export const qePicture = (): Picture => [QE_REFERENCE_DATA.benzene.dos.map((p) => [p.energy, p.dos])];
 export const schrodingerPicture = (): Picture =>
-  [0, 1, 2].map((quantumNumber) => solveHarmonicOscillator({ quantumNumber, omega: 1, halfIntervals: 240 }).points.filter((p) => Math.abs(p.x) < 5).map((p) => [p.x, 1.1 * quantumNumber + p.psi]));
+  [0, 1, 2].map((n) => {
+    const { psi } = solve({ system: "oscillator", value: 1, l: 0 }, n);
+    return range(-1.35, 1.35, 240).map((x) => [x, 2.3 * n + psi(x)]);
+  });
 export const hallPicture = (): Picture =>
   (["p-Ge", "n-Ge"] as const).map((k) => range(250, 500, 200).map((T) => [T, transport(HALL_PRESETS[k], T, 0.1).rH]));
 export function lorenzPicture(): Picture {
