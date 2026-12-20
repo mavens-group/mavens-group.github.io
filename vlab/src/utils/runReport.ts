@@ -1,5 +1,5 @@
 // Turns one recorded run into files a student can hand in.
-import type { RunSchema } from "../content/recordSchemas";
+import type { RunColumn, RunSchema } from "../content/recordSchemas";
 import type { LabRun, RunFact } from "./runStore";
 
 export interface StudentInfo {
@@ -29,6 +29,11 @@ export function saveStudent(info: StudentInfo): void {
 
 export const formatTime = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
+export function formatValue(column: RunColumn, value: number | string | undefined): string {
+  if (value === undefined) return "—";
+  return typeof value === "number" && column.digits !== undefined ? value.toFixed(column.digits) : String(value);
+}
+
 type Block =
   | { kind: "facts"; title: string; facts: RunFact[] }
   | { kind: "table"; title: string; head: string[]; rows: string[][] }
@@ -56,7 +61,7 @@ function blocks(schema: RunSchema, run: LabRun, student: StudentInfo): Block[] {
       rows: run.readings.map((r) => [
         String(r.id),
         new Date(r.t).toLocaleTimeString(),
-        ...schema.columns.map((c) => (r.values[c.key] ?? NaN).toFixed(c.digits)),
+        ...schema.columns.map((c) => formatValue(c, r.values[c.key])),
         r.excluded ? `excluded: ${r.reason || "no reason given"}` : "used",
       ]),
     },
@@ -94,7 +99,7 @@ export function toCsv(schema: RunSchema, run: LabRun): string {
   const quote = (s: string) => `"${s.replace(/"/g, '""')}"`;
   const head = ["reading", "time", ...schema.columns.map((c) => c.label), "excluded", "reason"].map(quote).join(",");
   const rows = run.readings.map((r) =>
-    [r.id, r.t, ...schema.columns.map((c) => r.values[c.key] ?? ""), r.excluded ? "yes" : "no", quote(r.reason ?? "")].join(","),
+    [r.id, r.t, ...schema.columns.map((c) => { const v = r.values[c.key] ?? ""; return typeof v === "string" ? quote(v) : v; }), r.excluded ? "yes" : "no", quote(r.reason ?? "")].join(","),
   );
   return `${[head, ...rows].join("\n")}\n`;
 }

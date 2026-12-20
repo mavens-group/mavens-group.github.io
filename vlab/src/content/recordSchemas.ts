@@ -72,7 +72,7 @@ export const RECORD_SCHEMAS: Record<string, RecordSchema> = {
 export interface RunColumn {
   key: string;
   label: string;
-  digits: number;
+  digits?: number; // numbers only
 }
 
 export interface RunSchema {
@@ -82,6 +82,29 @@ export interface RunSchema {
 }
 
 export const RUN_SCHEMAS: Record<string, RunSchema> = {
+  pxrd: {
+    title: "PXRD Record Book",
+    columns: [
+      { key: "card", label: "Card" },
+      { key: "hkl", label: "hkl" },
+      { key: "twoTheta", label: "2θ (°)", digits: 3 },
+      { key: "twoThetaErr", label: "± (°)", digits: 3 },
+      { key: "fwhm", label: "FWHM (°)", digits: 3 },
+      { key: "fwhmErr", label: "± (°) ", digits: 3 },
+      { key: "step", label: "Step (°)", digits: 2 },
+      { key: "time", label: "Time (s)", digits: 1 },
+      { key: "slit", label: "Slit (°)" },
+      { key: "ka2", label: "Kα₂" },
+    ],
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "What will you determine from this sample?" },
+      { key: "settings", label: "2. Choice of settings", placeholder: "Why this step, count time and slit? Did you strip Kα₂, and calibrate in the same way?" },
+      { key: "indexing", label: "3. Indexing", placeholder: "Which reference card matches, which were ruled out, and which peaks are left over?" },
+      { key: "calculation", label: "4. Calculation", placeholder: "One Scherrer size worked out in full, then D and strain from the Williamson–Hall intercept and slope." },
+      { key: "uncertainty", label: "5. Uncertainty", placeholder: "Standard errors, degrees of freedom and the matching t factor; effect of the Scherrer constant K." },
+      { key: "conclusion", label: "6. Conclusion", placeholder: "Phase, purity, size, strain and lattice parameter, each with its uncertainty." },
+    ],
+  },
   "hall-effect": {
     title: "Hall Effect Record Book",
     columns: [

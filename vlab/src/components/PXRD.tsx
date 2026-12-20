@@ -24,12 +24,30 @@ import {
   AlertTriangle,
   CheckCircle2,
   Wrench,
+  Save,
 } from "lucide-react";
 import { makeRng, gaussian } from "../utils/rng";
 import { quadraticFit } from "../utils/stats";
 import { fitPeaks } from "../utils/peakFit";
 import { logEvent } from "../utils/labLog";
-import RevealScore, { type ScoreRow } from "./RevealScore";
+import RevealScore from "./RevealScore";
+import { evaluateRow, type ScoreRow } from "../utils/score";
+import {
+  addAnalysis,
+  addReadings,
+  annotateReading,
+  getRunBook,
+  setExcluded,
+  startRun,
+  submitRun,
+  useRunBook,
+  type LabRun,
+  type RunFact,
+} from "../utils/runStore";
+
+const LAB = "pxrd";
+const EXPLORE_SEED = 7;
+const MIN_RECORDED = 3; // peaks needed before answers can be submitted
 
 // ---------------------------------------------------------------------------
 // Physics & instrument constants
@@ -155,6 +173,7 @@ interface MeasuredPeak {
   scherrerD: number;
   hkl: Hkl | null;
   isImpurity: boolean | null;
+  record?: { run: string; id: number }; // set once the peak is in the Record Book
 }
 
 interface FitCurveOverlay {
@@ -167,6 +186,8 @@ interface UnknownSample {
   D: number;
   strainPct: number;
   impurity: MaterialKey | null;
+  seed: number;
+  noiseSeed: number;
 }
 
 const MATERIALS: Record<MaterialKey, MaterialSpec> = {
@@ -498,36 +519,144 @@ function parseOptionalNumber(raw: string): number | null {
 
 const MAT_KEYS = Object.keys(MATERIALS) as MaterialKey[];
 
+/** The same seed always gives the same sample, so a saved run can be reopened. */
+function unknownFromSeed(seed: number): UnknownSample {
+  const rng = makeRng(seed);
+  rng(); // the first draw is strongly tied to the seed
+  const phase = MAT_KEYS[Math.floor(rng() * MAT_KEYS.length)];
+  const hasImpurity = rng() < 0.4;
+  const impurityOptions = MAT_KEYS.filter((k) => k !== phase);
+  const impurity = impurityOptions[Math.floor(rng() * impurityOptions.length)];
+  return {
+    phase,
+    D: +(8 + rng() * 55).toFixed(1),
+    strainPct: +(rng() * 0.55).toFixed(3),
+    impurity: hasImpurity ? impurity : null,
+    noiseSeed: Math.floor(rng() * 1e6),
+    seed,
+  };
+}
+
+const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
+
+/** Remove the instrumental width found with the LaB6 standard, if this slit is calibrated. */
+function withCalibration(m: MeasuredPeak, cal: CagliotiParams | null): MeasuredPeak {
+  const corrDeg = cal ? Math.sqrt(Math.max(m.fwhmDeg ** 2 - cagliotiFwhm2(m.thetaRad, cal), 1e-6)) : m.fwhmDeg;
+  const betaRad = (corrDeg * Math.PI) / 180;
+  return { ...m, corrDeg, betaRad, scherrerD: (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(m.thetaRad)) };
+}
+
+const hklText = (m: MeasuredPeak) => (m.isImpurity ? "impurity" : m.hkl ? m.hkl.join(" ") : "unassigned");
+
+interface ScanSettings {
+  step: StepSizeDeg;
+  time: CountTimeSec;
+  slit: DivergenceSlit;
+  strip: boolean;
+}
+
+const DEFAULT_SETTINGS: ScanSettings = { step: 0.02, time: 1, slit: "1/2", strip: false };
+
+/** The settings and peaks of the last scan recorded in a run. */
+function reopenRun(run: LabRun | undefined): { settings: ScanSettings; peaks: MeasuredPeak[]; card: MaterialKey } {
+  const last = run?.readings.at(-1)?.values;
+  if (!run || !last) return { settings: DEFAULT_SETTINGS, peaks: [], card: "ZnO" };
+  const settings: ScanSettings = {
+    step: STEP_OPTIONS.find((v) => v === last.step) ?? DEFAULT_SETTINGS.step,
+    time: COUNT_TIME_OPTIONS.find((v) => v === last.time) ?? DEFAULT_SETTINGS.time,
+    slit: SLIT_OPTIONS.find((v) => v === last.slit) ?? DEFAULT_SETTINGS.slit,
+    strip: last.ka2 === "stripped",
+  };
+  const peaks = run.readings
+    .filter((r) => !r.excluded && (["step", "time", "slit", "ka2"] as const).every((k) => r.values[k] === last[k]))
+    .map((r): MeasuredPeak => {
+      const twoTheta = Number(r.values.twoTheta);
+      const fwhmDeg = Number(r.values.fwhm);
+      const hkl = String(r.values.hkl).split(" ").map(Number);
+      const indexed = hkl.length === 3 && hkl.every(Number.isFinite);
+      return {
+        twoTheta,
+        twoThetaErr: Number(r.values.twoThetaErr),
+        intensity: Number(r.values.intensity),
+        fwhmDeg,
+        fwhmErr: Number(r.values.fwhmErr),
+        leftX: twoTheta - fwhmDeg / 2,
+        rightX: twoTheta + fwhmDeg / 2,
+        corrDeg: fwhmDeg,
+        betaRad: 0,
+        thetaRad: (twoTheta * Math.PI) / 360,
+        scherrerD: 0,
+        hkl: indexed ? (hkl as Hkl) : null,
+        isImpurity: indexed ? false : r.values.hkl === "impurity" ? true : null,
+        record: { run: run.id, id: r.id },
+      };
+    })
+    .sort((a, b) => a.twoTheta - b.twoTheta);
+  // The indices only mean something together with the card they were read from
+  const card = MAT_KEYS.find((k) => k === last.card) ?? "ZnO";
+  return { settings, peaks, card };
+}
+
+const openUnknownRun = () => getRunBook(LAB).runs.findLast((r) => r.mode === "unknown" && !r.submittedAt);
+
+/** An unfinished unknown sample comes back after a page reload. */
+function initialRun(): LabRun | undefined {
+  const last = getRunBook(LAB).runs.findLast((r) => r.mode !== "calibration");
+  return last?.mode === "unknown" && !last.submittedAt ? last : undefined;
+}
+
+const CALIBRATION_KEY = "vlab:pxrd:calibrations";
+
+function loadCalibrations(): Partial<Record<DivergenceSlit, CagliotiParams>> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CALIBRATION_KEY) ?? "{}") as Partial<Record<DivergenceSlit, CagliotiParams>>;
+    return Object.fromEntries(Object.entries(saved).filter(([, c]) => c && isPhysicalCaglioti(c)));
+  } catch {
+    return {};
+  }
+}
+
 export default function PXRDLab() {
-  const [materialKey, setMaterialKey] = useState<MaterialKey>("ZnO");
-  const [mode, setMode] = useState<LabMode>("explore");
+    const book = useRunBook(LAB);
+  const [resumed] = useState(() => {
+    const run = initialRun();
+    return { run, ...reopenRun(run) };
+  });
+  const [materialKey, setMaterialKey] = useState<MaterialKey>(resumed.card);
+  const [mode, setMode] = useState<LabMode>(resumed.run ? "unknown" : "explore");
+  // The sample on the stage, which stays put while the LaB6 standard is scanned
+  const [sampleMode, setSampleMode] = useState<"explore" | "unknown">(resumed.run ? "unknown" : "explore");
+  const [sampleRunId, setSampleRunId] = useState<string | null>(resumed.run?.id ?? null);
+  const [calRunId, setCalRunId] = useState<string | null>(null);
+  const [savedAnalysis, setSavedAnalysis] = useState("");
   const [D, setD] = useState(30);
   const [strainPct, setStrainPct] = useState(0.15);
   const [noiseOn, setNoiseOn] = useState(true);
   const [showImpurityDemo, setShowImpurityDemo] = useState(false);
 
   // Acquisition settings (all modes)
-  const [stepDeg, setStepDeg] = useState<StepSizeDeg>(0.02);
-  const [countTimeSec, setCountTimeSec] = useState<CountTimeSec>(1);
-  const [slit, setSlit] = useState<DivergenceSlit>("1/2");
-  const [stripKa2, setStripKa2] = useState(false);
+  const [stepDeg, setStepDeg] = useState<StepSizeDeg>(resumed.settings.step);
+  const [countTimeSec, setCountTimeSec] = useState<CountTimeSec>(resumed.settings.time);
+  const [slit, setSlit] = useState<DivergenceSlit>(resumed.settings.slit);
+  const [stripKa2, setStripKa2] = useState(resumed.settings.strip);
 
   // Student-fitted Caglioti calibration per slit (from LaB6 standard)
   const [calibrations, setCalibrations] = useState<Partial<Record<DivergenceSlit, CagliotiParams>>>(
-    {},
+    loadCalibrations,
   );
+  useEffect(() => {
+    try {
+      localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibrations));
+    } catch {
+      /* private mode: the calibration lasts until the page is closed */
+    }
+  }, [calibrations]);
   const [calPeaks, setCalPeaks] = useState<MeasuredPeak[]>([]);
   const [calError, setCalError] = useState<string | null>(null);
 
-  const [seed, setSeed] = useState(7);
-  const [unknown, setUnknown] = useState<UnknownSample>({
-    phase: "ZnO",
-    D: 18,
-    strainPct: 0.32,
-    impurity: null,
-  });
+  const [unknown, setUnknown] = useState<UnknownSample>(() => unknownFromSeed(Number(resumed.run?.config.seed) || randomSeed()));
   const [revealed, setRevealed] = useState(false);
-  const [measured, setMeasured] = useState<MeasuredPeak[]>([]);
+  const [fittedPeaks, setMeasured] = useState<MeasuredPeak[]>(resumed.peaks);
 
   // Shift-click joint-fit markers & fitted curve overlays
   const [markers, setMarkers] = useState<number[]>([]);
@@ -554,6 +683,8 @@ export default function PXRDLab() {
 
   const slitSpec = SLIT_SPECS[slit];
   const activeCal = calibrations[slit] ?? null;
+  // Corrected here rather than when fitted, so a later calibration also applies to earlier peaks
+  const measured = useMemo(() => fittedPeaks.map((m) => withCalibration(m, activeCal)), [fittedPeaks, activeCal]);
   const stepCountN = Math.round(60 / stepDeg);
   const scanTimeMin = (stepCountN * countTimeSec) / 60;
 
@@ -578,7 +709,7 @@ export default function PXRDLab() {
         D: effD,
         strainPct: effStrain,
         noiseOn: mode === "unknown" ? true : noiseOn,
-        seed: isCalibration ? 660 : seed,
+        seed: isCalibration ? 660 : mode === "unknown" ? unknown.noiseSeed : EXPLORE_SEED,
         impurityKey: effImpurity,
         step: stepDeg,
         time: countTimeSec,
@@ -592,7 +723,7 @@ export default function PXRDLab() {
       effStrain,
       noiseOn,
       mode,
-      seed,
+      unknown.noiseSeed,
       effImpurity,
       stepDeg,
       countTimeSec,
@@ -634,6 +765,16 @@ export default function PXRDLab() {
 
   const activeMeasured = isCalibration ? calPeaks : measured;
   const activeOverlays = isCalibration ? calFitOverlays : fitOverlays;
+
+  const sampleRun = book.runs.find((r) => r.id === sampleRunId);
+  const calRun = book.runs.find((r) => r.id === calRunId);
+  const activeRun = isCalibration ? calRun : sampleRun;
+  const locked = Boolean(activeRun?.submittedAt);
+  const readingOf = useCallback(
+    (m: MeasuredPeak) => book.runs.find((r) => r.id === m.record?.run)?.readings.find((r) => r.id === m.record?.id),
+    [book],
+  );
+  const unrecorded = activeMeasured.filter((m) => !readingOf(m));
 
   // One data array for the chart: fitted curves are interpolated onto the pattern grid so
   // Recharts never mixes indices from separate per-line datasets.
@@ -713,6 +854,14 @@ export default function PXRDLab() {
     },
     [slit],
   );
+
+  // A standard peak excluded in the Record Book must also leave the calibration
+  useEffect(() => {
+    const kept = calPeaks.filter((p) => !readingOf(p)?.excluded);
+    if (kept.length === calPeaks.length) return;
+    setCalPeaks(kept);
+    updateCagliotiFromPeaks(kept);
+  }, [calPeaks, readingOf, updateCagliotiFromPeaks]);
 
   const handleFitCenters = useCallback(
     (centers: number[]) => {
@@ -889,6 +1038,8 @@ export default function PXRDLab() {
 
   const handleAssignPeak = useCallback(
     (rowIdx: number, value: string) => {
+      const record = fittedPeaks[rowIdx]?.record;
+      if (record) annotateReading(LAB, record.run, record.id, "hkl", value.replace(/,/g, " "));
       setMeasured((prev) =>
         prev.map((row, idx) => {
           if (idx !== rowIdx) return row;
@@ -906,16 +1057,16 @@ export default function PXRDLab() {
         }),
       );
     },
-    [refStick],
+    [refStick, fittedPeaks],
   );
 
   const assignedPrimary = useMemo(
     () =>
       measured.filter(
         (m): m is MeasuredPeak & { hkl: Hkl; isImpurity: false } =>
-          m.isImpurity === false && m.hkl !== null,
+          m.isImpurity === false && m.hkl !== null && !readingOf(m)?.excluded,
       ),
-    [measured],
+    [measured, readingOf],
   );
 
   const minWhPeaks = mode === "unknown" ? 3 : 2;
@@ -1002,27 +1153,129 @@ export default function PXRDLab() {
   }
 
   function newUnknownSample() {
-    const rng = makeRng(Date.now() % 100000);
-    const phase = MAT_KEYS[Math.floor(rng() * MAT_KEYS.length)];
-    const hasImpurity = rng() < 0.4;
-    const impurityOptions = MAT_KEYS.filter((k) => k !== phase);
-    const nextSeed = Math.floor(rng() * 1e6);
-    setUnknown({
-      phase,
-      D: +(8 + rng() * 55).toFixed(1),
-      strainPct: +(rng() * 0.55).toFixed(3),
-      impurity: hasImpurity
-        ? impurityOptions[Math.floor(rng() * impurityOptions.length)]
-        : null,
-    });
-    setSeed(nextSeed);
+    const seed = randomSeed();
+    setUnknown(unknownFromSeed(seed));
+    clearSample();
+    logEvent("pxrd", "new_unknown_sample", { seed });
+  }
+
+  /** Take the sample off the stage: its peaks, answers and run no longer apply. */
+  function clearSample() {
+    setSampleRunId(null);
     setRevealed(false);
     resetStudentForm();
     setMeasured([]);
     setFitOverlays([]);
     setMarkers([]);
     setFitStatusMsg(null);
-    logEvent("pxrd", "new_unknown_sample", { seed: nextSeed });
+    setSavedAnalysis("");
+  }
+
+  /** Go back to an unfinished unknown sample if there is one, otherwise start a new one. */
+  function openUnknown() {
+    const run = openUnknownRun();
+    if (!run) return newUnknownSample();
+    const { settings, peaks, card } = reopenRun(run);
+    clearSample();
+    setUnknown(unknownFromSeed(Number(run.config.seed)));
+    setStepDeg(settings.step);
+    setCountTimeSec(settings.time);
+    setSlit(settings.slit);
+    setStripKa2(settings.strip);
+    setMaterialKey(card);
+    setSampleRunId(run.id);
+    setMeasured(peaks);
+  }
+
+  function changeKnownSample(update: () => void) {
+    update();
+    clearSample();
+  }
+
+  const settingValues = () => ({ step: stepDeg, time: countTimeSec, slit, ka2: stripKa2 ? "stripped" : "present" });
+
+  function runDetails(): Pick<LabRun, "label" | "mode" | "conditions" | "config"> {
+    const beam: RunFact = { label: "Radiation", value: "Cu Kα₁ 1.5406 Å, Kα₂ 1.54439 Å" };
+    if (isCalibration) {
+      const label = `LaB₆ standard, ${slitSpec.label} slit`;
+      return { label, mode: "calibration", config: {}, conditions: [{ label: "Sample", value: "LaB₆ standard, a = 4.1569 Å" }, beam] };
+    }
+    if (mode === "unknown") {
+      const label = `Unknown sample ${unknown.seed}`;
+      return { label, mode, config: { seed: unknown.seed }, conditions: [{ label: "Sample", value: label }, beam] };
+    }
+    return {
+      label: `${mat.label} (known sample)`,
+      mode,
+      config: {},
+      conditions: [
+        { label: "Sample", value: `${mat.label}${effImpurity ? ` with trace ${MATERIALS[effImpurity].label}` : ""}` },
+        { label: "True size and strain", value: `${effD} nm, ${effStrain.toFixed(2)}%` },
+        beam,
+      ],
+    };
+  }
+
+  function recordPeaks() {
+    if (!unrecorded.length || locked) return;
+    const runId = activeRun?.id ?? startRun(LAB, runDetails());
+    if (!activeRun) (isCalibration ? setCalRunId : setSampleRunId)(runId);
+    const settings = settingValues();
+    const earlier = (activeRun?.readings ?? []).filter(
+      (r) => !r.excluded && Object.entries(settings).every(([k, v]) => r.values[k] === v),
+    );
+    const ids = addReadings(
+      LAB,
+      runId,
+      unrecorded.map((m) => ({
+        card: isCalibration ? "LaB6" : materialKey,
+        hkl: hklText(m),
+        twoTheta: m.twoTheta,
+        twoThetaErr: m.twoThetaErr,
+        fwhm: m.fwhmDeg,
+        fwhmErr: m.fwhmErr,
+        intensity: m.intensity,
+        ...settings,
+      })),
+    );
+    unrecorded.forEach((m, i) => {
+      earlier
+        .filter((r) => Math.abs(Number(r.values.twoTheta) - m.twoTheta) < 0.35)
+        .forEach((r) => setExcluded(LAB, runId, r.id, true, `Refitted as reading ${ids[i]}`));
+    });
+    const idOf = new Map(unrecorded.map((m, i) => [m.twoTheta, ids[i]]));
+    (isCalibration ? setCalPeaks : setMeasured)((prev) =>
+      prev.map((p) => {
+        const id = idOf.get(p.twoTheta);
+        return id === undefined ? p : { ...p, record: { run: runId, id } };
+      }),
+    );
+  }
+
+  const analysisUnrecorded = assignedPrimary.some((m) => !readingOf(m));
+  const analysisKey = whFit ? `${sampleRunId}|${whFit.intercept}|${whFit.slope}|${assignedPrimary.length}` : "";
+
+  function saveAnalysis() {
+    if (!whFit || !sampleRun || analysisUnrecorded) return;
+    const pm = (value: number, err: number | null, digits: number) => `${value.toFixed(digits)}${err === null ? "" : ` ± ${err.toFixed(digits)}`}`;
+    const interceptErr = whFit.dErr === null ? null : (whFit.dErr / whFit.D) * whFit.intercept;
+    addAnalysis(LAB, sampleRun.id, "Williamson–Hall and lattice fit", [
+      { label: "Peaks used", value: assignedPrimary.map((m) => `#${m.record?.id} (${m.hkl.join("")})`).join(", ") },
+      {
+        label: "Instrument correction",
+        value: activeCal ? `${slitSpec.label} slit: U ${activeCal.U.toFixed(5)}, V ${activeCal.V.toFixed(5)}, W ${activeCal.W.toFixed(5)}` : "none (not calibrated)",
+      },
+      { label: "Intercept", value: pm(whFit.intercept, interceptErr, 6) },
+      { label: "Slope", value: pm(whFit.slope, whFit.strainErrPct === null ? null : whFit.strainErrPct / 100, 6) },
+      { label: "R² and degrees of freedom", value: `${whFit.r2.toFixed(4)}, ${whFit.dof}` },
+      { label: "Size D (1σ)", value: `${pm(whFit.D, whFit.dErr, 1)} nm` },
+      { label: "Strain (1σ)", value: `${pm(whFit.strainPct, whFit.strainErrPct, 3)} %` },
+      ...(scherrerStats ? [{ label: "Mean Scherrer size (spread)", value: `${pm(scherrerStats.mean, scherrerStats.std, 1)} nm` }] : []),
+      ...(latticeFit
+        ? [{ label: "Lattice", value: `a = ${(latticeFit.aNm * 10).toFixed(4)} Å${latticeFit.cNm ? `, c = ${(latticeFit.cNm * 10).toFixed(4)} Å` : ""}` }]
+        : []),
+    ]);
+    setSavedAnalysis(analysisKey);
   }
 
   function switchMode(m: LabMode) {
@@ -1033,18 +1286,13 @@ export default function PXRDLab() {
       setCalPeaks([]);
       setCalFitOverlays([]);
       setCalError(null);
-    } else if (m === "unknown") {
-      setMeasured([]);
-      setFitOverlays([]);
-      setRevealed(false);
-      resetStudentForm();
-      newUnknownSample();
-    } else {
-      setMeasured([]);
-      setFitOverlays([]);
-      setRevealed(false);
-      resetStudentForm();
+      setCalRunId(null);
+      return;
     }
+    if (m === sampleMode) return; // back from the standard: same sample, same peaks
+    setSampleMode(m);
+    if (m === "unknown") openUnknown();
+    else clearSample();
   }
 
   function switchMaterial(k: MaterialKey) {
@@ -1052,11 +1300,14 @@ export default function PXRDLab() {
     setMarkers([]);
     setFitStatusMsg(null);
     if (mode === "explore") {
-      setMeasured([]);
-      setFitOverlays([]);
-      setRevealed(false);
+      clearSample();
       setShowImpurityDemo(false);
-    } else if (mode === "unknown") {
+    } else if (mode === "unknown" && !revealed) {
+      for (const { record, hkl } of fittedPeaks) {
+        if (!record) continue;
+        annotateReading(LAB, record.run, record.id, "card", k);
+        if (hkl) annotateReading(LAB, record.run, record.id, "hkl", "unassigned");
+      }
       setMeasured((prev) =>
         prev.map((row) => (row.hkl !== null ? { ...row, hkl: null, isImpurity: null } : row)),
       );
@@ -1071,6 +1322,7 @@ export default function PXRDLab() {
     setCalFitOverlays([]);
     setMarkers([]);
     setCalError(null);
+    setCalRunId(null);
     setFitStatusMsg(null);
   }
 
@@ -1152,7 +1404,13 @@ export default function PXRDLab() {
       : []),
   ];
 
+  const canSubmit = (sampleRun?.readings.filter((r) => !r.excluded).length ?? 0) >= MIN_RECORDED;
+
   function handleReveal() {
+    if (!sampleRun || !canSubmit) return;
+    if (!confirm("Submit your answers? Your readings will be locked and the true values shown.")) return;
+    const rows = scoreRows.map(evaluateRow);
+    submitRun(LAB, sampleRun.id, { rows, points: rows.reduce((a, r) => a + r.points, 0), max: rows.reduce((a, r) => a + r.maxPoints, 0) });
     setRevealed(true);
     logEvent("pxrd", "reveal", { rows: scoreRows });
   }
@@ -1193,7 +1451,7 @@ export default function PXRDLab() {
           </div>
           <div className="flex flex-col items-end gap-1 font-data text-xs text-[var(--text-quaternary)]">
             <span>
-              {isCalibration ? "SRM 660-TYPE" : `SAMPLE #${seed.toString().padStart(5, "0")}`}
+              {isCalibration ? "SRM 660-TYPE" : mode === "unknown" ? `SAMPLE #${unknown.seed.toString().padStart(5, "0")}` : "KNOWN SAMPLE"}
             </span>
             <span
               className={
@@ -1521,6 +1779,16 @@ export default function PXRDLab() {
                     ? `LaB\u2086 calibration peaks (${calPeaks.length} / 4 min)`
                     : `Measured peaks (${measured.length})`}
                 </div>
+                {activeMeasured.length > 0 && (
+                  <button
+                    onClick={recordPeaks}
+                    disabled={!unrecorded.length || locked}
+                    className="ml-auto flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--text-on-accent)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  >
+                    <Save size={13} />
+                    {locked ? "Submitted" : unrecorded.length ? `Record ${unrecorded.length} ${unrecorded.length === 1 ? "peak" : "peaks"}` : "All peaks recorded"}
+                  </button>
+                )}
                 {!isCalibration && measured.length > 0 && (
                   <button
                     onClick={() =>
@@ -1582,8 +1850,9 @@ export default function PXRDLab() {
                             : m.hkl !== null && m.isImpurity === false
                               ? m.hkl.join(",")
                               : "unassigned";
+                        const reading = readingOf(m);
                         return (
-                          <tr key={i} className="border-b border-[var(--border-soft)]">
+                          <tr key={i} className={`border-b border-[var(--border-soft)] ${reading?.excluded ? "line-through opacity-50" : ""}`}>
                             <td
                               className={`py-1.5 pr-3 ${
                                 m.isImpurity === true
@@ -1595,6 +1864,7 @@ export default function PXRDLab() {
                             >
                               {mode === "unknown" ? (
                                 <select
+                                  disabled={locked}
                                   value={selectVal}
                                   onChange={(e) => handleAssignPeak(i, e.target.value)}
                                   aria-label={`Assign reflection for peak at ${m.twoTheta.toFixed(2)} degrees`}
@@ -1651,10 +1921,15 @@ export default function PXRDLab() {
                                 </td>
                               </>
                             )}
-                            <td className="py-1.5 text-right">
+                            <td className="py-1.5 text-right whitespace-nowrap">
+                              {reading && <span className="mr-2 text-[var(--text-tertiary)]">#{reading.id}</span>}
                               <button
+                                disabled={locked}
+                                aria-label={reading ? (reading.excluded ? `Use reading ${reading.id} again` : `Exclude reading ${reading.id}`) : "Remove this fit"}
                                 onClick={() => {
-                                  if (isCalibration) {
+                                  if (reading && m.record) {
+                                    setExcluded(LAB, m.record.run, reading.id, !reading.excluded);
+                                  } else if (isCalibration) {
                                     setCalPeaks((prev) => {
                                       const next = prev.filter((_, idx) => idx !== i);
                                       updateCagliotiFromPeaks(next);
@@ -1664,9 +1939,9 @@ export default function PXRDLab() {
                                     setMeasured((prev) => prev.filter((_, idx) => idx !== i));
                                   }
                                 }}
-                                className="text-[var(--text-muted)] hover:text-[var(--danger)]"
+                                className="text-[var(--text-muted)] hover:text-[var(--danger)] disabled:opacity-40"
                               >
-                                <X size={12} />
+                                {reading?.excluded ? <RotateCcw size={12} /> : <X size={12} />}
                               </button>
                             </td>
                           </tr>
@@ -1830,8 +2105,6 @@ export default function PXRDLab() {
                         setCalPeaks([]);
                         setCalFitOverlays([]);
                         setCalError(null);
-                        setMeasured([]);
-                        setFitOverlays([]);
                       }}
                       className="px-2.5 text-xs font-body py-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-tertiary)] hover:text-[var(--danger)] transition-colors"
                     >
@@ -1879,7 +2152,7 @@ export default function PXRDLab() {
                       max={80}
                       step={1}
                       value={D}
-                      onChange={(e) => setD(+e.target.value)}
+                      onChange={(e) => changeKnownSample(() => setD(+e.target.value))}
                       className="w-full mb-4 accent-[var(--accent)]"
                     />
                     <label className="text-xs text-[var(--text-tertiary)] flex justify-between mb-1">
@@ -1894,13 +2167,13 @@ export default function PXRDLab() {
                       max={1}
                       step={0.01}
                       value={strainPct}
-                      onChange={(e) => setStrainPct(+e.target.value)}
+                      onChange={(e) => changeKnownSample(() => setStrainPct(+e.target.value))}
                       className="w-full mb-4 accent-[var(--accent)]"
                     />
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs text-[var(--text-tertiary)]">Counting noise</span>
                       <button
-                        onClick={() => setNoiseOn((v) => !v)}
+                        onClick={() => changeKnownSample(() => setNoiseOn((v) => !v))}
                         className={`text-xs px-2 py-1 rounded-md font-data ${
                           noiseOn
                             ? "bg-[var(--accent)]/15 text-[var(--accent-soft)]"
@@ -1915,7 +2188,7 @@ export default function PXRDLab() {
                         Demo: trace impurity
                       </span>
                       <button
-                        onClick={() => setShowImpurityDemo((v) => !v)}
+                        onClick={() => changeKnownSample(() => setShowImpurityDemo((v) => !v))}
                         className={`text-xs px-2 py-1 rounded-md font-data ${
                           showImpurityDemo
                             ? "bg-[var(--danger)]/15 text-[var(--danger)]"
@@ -2108,12 +2381,19 @@ export default function PXRDLab() {
 
                     {!revealed ? (
                       <div className="space-y-2">
+                        <p className="text-xs text-[var(--text-tertiary)]">
+                          Give each &plusmn; as one standard error (1&sigma;). It earns its mark if the true value lies within two of them and it is not needlessly large.
+                        </p>
                         <button
                           onClick={handleReveal}
-                          className="w-full flex items-center justify-center gap-2 text-sm font-medium rounded-lg py-2 transition-colors bg-[var(--surface-inverse)] text-[var(--text-on-inverse)] hover:bg-[var(--surface-inverse-hover)]"
+                          disabled={!canSubmit}
+                          className="w-full flex items-center justify-center gap-2 text-sm font-medium rounded-lg py-2 transition-colors bg-[var(--surface-inverse)] text-[var(--text-on-inverse)] hover:bg-[var(--surface-inverse-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <Eye size={14} /> Reveal &amp; score
+                          <Eye size={14} /> Submit and show true values
                         </button>
+                        {!canSubmit && (
+                          <p className="text-xs text-[var(--text-tertiary)]">Record at least {MIN_RECORDED} peaks first.</p>
+                        )}
                         <button
                           onClick={newUnknownSample}
                           className="w-full flex items-center justify-center gap-2 bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] text-xs font-medium rounded-lg py-1.5 hover:border-[var(--warn)] transition-colors"
@@ -2190,6 +2470,18 @@ export default function PXRDLab() {
                           <span>ground truth &epsilon;</span>
                           <span className="text-[var(--success)]">{effStrain.toFixed(3)}%</span>
                         </div>
+                      </div>
+                    )}
+                    {!locked && (
+                      <div className="pt-2">
+                        <button
+                          onClick={saveAnalysis}
+                          disabled={analysisUnrecorded || !sampleRun || savedAnalysis === analysisKey}
+                          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface-2)] py-1.5 text-xs font-body font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <Save size={13} /> {savedAnalysis === analysisKey ? "Saved to record" : "Save analysis to record"}
+                        </button>
+                        {analysisUnrecorded && <p className="mt-1 text-xs font-body text-[var(--text-tertiary)]">Record the peaks used here first.</p>}
                       </div>
                     )}
                   </div>

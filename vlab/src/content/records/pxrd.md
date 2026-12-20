@@ -1,133 +1,100 @@
-# Sample Record Book — PXRD
+# Writing your PXRD record
 
-*This is a worked example of a completed record. Use it as a reference for
-the level of detail and layout expected in your own submitted record. All
-numbers are internally consistent: you can reproduce every derived value
-from the raw table.*
+Your recorded peaks, saved analysis and score go into **My record** by themselves. This guide covers what you add, and shows a worked example.
 
-**Sample ID:** ZnO-unknown-07
-**Operator:** P. Sarvanan
-**Instrument (simulated):** Cu Kα₁, λ = 0.15406 nm
-**Mode:** Unknown sample
+## What to add
 
-## 1. Objective
+| Section | What to write |
+|---|---|
+| Aim | What you will determine from the sample |
+| Choice of settings | Why you chose the step, count time and slit, and how you calibrated |
+| Indexing | Which card matches, which were ruled out, and what any leftover peaks mean |
+| Calculation | One Scherrer size in full, then size and strain from your Williamson–Hall fit |
+| Uncertainty | Standard errors, degrees of freedom, the matching $t$ factor, and the effect of $K$ |
+| Conclusion | Each result as value ± uncertainty, and the limit on phase purity |
 
-Determine the primary phase, any secondary impurity phase, crystallite size,
-and microstrain of an unlabelled nanopowder from its simulated diffractogram,
-and state the uncertainty of each.
+Exclude a bad peak with a reason. Never leave it out silently.
 
-## 2. Acquisition choice
+## Worked example: an unknown that turns out to be ZnO
 
-| Parameter | Chosen setting | Rationale |
+You can reproduce every derived value below from the measured widths.
+
+### Settings
+
+| Setting | Choice | Reason |
 |---|---|---|
-| Step size | 0.04° ($N = 1500$ steps over 20–80°) | Gives ~20 points across a ~0.8° nanocrystal FWHM — well-sampled without overspending scan time |
-| Count time per step | 2.0 s (Scan time = $1500 \times 2 / 60 = 50.0\text{ min}$) | Doubles counts relative to a 1 s scout scan ($\sqrt{2}\times$ SNR improvement) so trace-impurity peaks down to ~3 % relative intensity stand clear of Poisson noise |
-| Divergence slit | ½° (Instrument certificate: $\beta_{\text{inst}} = 0.09^\circ$, $1\times$ flux) | Balanced flux and resolution; $\beta_{\text{inst}} = 0.09^\circ \ll \beta_{\text{meas}} \approx 0.8^\circ$, so instrumental broadening is a minor (< 1 %) quadrature correction |
+| Step | 0.04° (1500 steps) | About 20 points across a 0.8° wide peak |
+| Count time | 2 s per step (50 min) | $\sqrt2$ better signal-to-noise than 1 s |
+| Slit | ½° | Enough intensity, and an instrumental width far below the peak width |
+| Calibration | LaB₆, same slit | Gives the instrumental width at each angle |
 
-## 3. Indexing
+### Indexing
 
-Comparing the measured peak positions (31.77°, 34.42°, 36.25°, 47.54°, 56.60°)
-against the four candidate oxide reference stick patterns rules out cubic
-$\text{CeO}_2$ (first line 28.55°), tetragonal anatase $\text{TiO}_2$ (25.28°),
-and spinel $\text{Fe}_3\text{O}_4$ (30.09°). Every observed reflection matches
-hexagonal wurtzite **ZnO** ($a = 3.2495\text{ Å}, c = 5.2069\text{ Å}$) within
-$\pm 0.02^\circ$. In the measured-peaks table each reflection was assigned its
-ZnO $(hkl)$ index — $(100)$, $(002)$, $(101)$, and $(102)$ — and no unassigned
-or `impurity` reflections remained above the noise floor.
+The peaks at 31.77°, 34.42°, 36.25° and 47.54° match hexagonal ZnO within 0.02°. They rule out CeO₂ (first line 28.55°), anatase TiO₂ (25.28°) and Fe₃O₄ (30.09°). No peaks are left over.
 
-## 4. Raw peak measurements
+### Peak widths
 
-Instrumental broadening β_inst = 0.09° is removed in quadrature:
-β_corr = √(β_meas² − β_inst²). Scherrer constant K = 0.9.
+The instrumental width from the LaB₆ calibration is removed in quadrature, $\beta=\sqrt{\beta_{meas}^2-\beta_{inst}^2}$, with $K=0.9$.
 
-| # | hkl | 2θ (°) | FWHM meas. (°) | FWHM corr. (°) | D (Scherrer, nm) |
-|---|-----|--------|----------------|----------------|-------------------|
-| 1 | (100) | 31.77 | 0.795 | 0.790 | 10.5 |
-| 2 | (002) | 34.42 | 0.809 | 0.804 | 10.3 |
-| 3 | (101) | 36.25 | 0.829 | 0.824 | 10.1 |
-| 4 | (102) | 47.54 | 0.923 | 0.919 | 9.4 |
+| # | hkl | 2θ (°) | FWHM measured (°) | FWHM instrument (°) | FWHM corrected (°) | Scherrer D (nm) |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | (100) | 31.77 | 0.795 | 0.076 | 0.791 | 10.4 |
+| 2 | (002) | 34.42 | 0.809 | 0.076 | 0.805 | 10.3 |
+| 3 | (101) | 36.25 | 0.829 | 0.076 | 0.826 | 10.1 |
+| 4 | (102) | 47.54 | 0.923 | 0.077 | 0.920 | 9.4 |
 
-Sample calculation, peak 1: β_corr = √(0.795² − 0.09²) = 0.790° = 0.01379 rad;
-D = Kλ/(β cosθ) = (0.9 × 0.15406)/(0.01379 × cos 15.885°) = 10.5 nm.
+For peak 1, $\beta=0.791^\circ=0.01381$ rad, so $D=K\lambda/(\beta\cos\theta)=(0.9\times0.15406)/(0.01381\times\cos15.885^\circ)=10.4$ nm.
 
-The Scherrer sizes **fall steadily with 2θ** (10.5 → 9.4 nm; mean 10.1 nm,
-standard deviation 0.5 nm). A single-size model would give the same D for
-every peak, so this trend already signals a second broadening mechanism.
+The size falls steadily with angle (mean 10.1 nm, spread 0.4 nm). One size cannot explain that, so strain must be present.
 
-## 5. Williamson–Hall analysis
+### Williamson–Hall fit
 
-| # | 4 sin θ | β_corr cos θ (rad) |
-|---|---------|--------------------|
-| 1 | 1.0948 | 0.01326 |
-| 2 | 1.1835 | 0.01340 |
-| 3 | 1.2444 | 0.01367 |
-| 4 | 1.6123 | 0.01467 |
-
-Ordinary least squares of β cosθ against 4 sinθ (n = 4, 2 degrees of freedom):
+| # | $4\sin\theta$ | $\beta\cos\theta$ (rad) |
+|---|---:|---:|
+| 1 | 1.0948 | 0.01328 |
+| 2 | 1.1835 | 0.01343 |
+| 3 | 1.2444 | 0.01369 |
+| 4 | 1.6123 | 0.01469 |
 
 | Quantity | Value | Standard error |
 |---|---:|---:|
-| Slope (= ε) | 0.00279 | 0.00015 |
-| Intercept (= Kλ/D) | 0.01017 | 0.00019 |
-| R² | 0.995 | — |
+| Slope ($=\varepsilon$) | 0.00278 | 0.00015 |
+| Intercept ($=K\lambda/D$) | 0.01020 | 0.00019 |
+| $R^2$ | 0.995 | |
 
-- **Size:** D = Kλ/intercept = 0.9 × 0.15406 / 0.01017 = **13.6 nm**
-- **Microstrain:** ε = slope = **0.28 %**
+This gives $D=13.6$ nm and $\varepsilon=0.28$ %.
 
-## 6. Uncertainty analysis
+### Uncertainty
 
-**Statistical (fit).** The relative error of D equals the relative error of
-the intercept: u_D/D = 0.00019/0.01017 = 1.9 %, so u_D = 0.3 nm. With only
-2 degrees of freedom the 95 % interval needs Student's *t* = 4.30, not 2:
+Four peaks leave only 2 degrees of freedom, so the 95 % interval uses $t=4.30$, not 2:
 
-- D = 13.6 ± 1.1 nm (95 %)
-- ε = 0.28 ± 0.06 % (95 %)
+- $D=13.6\pm1.1$ nm
+- $\varepsilon=0.28\pm0.06$ %
 
-**Systematic.** These are *not* in the fit error and are usually larger.
+In the answer form, enter the standard error (1σ) instead. Give the 95 % interval in your written record.
 
-| Source | Effect | Size |
-|---|---|---|
-| Scherrer constant K | D ∝ K; K lies in 0.62–2.08 depending on shape and hkl | the dominant systematic; the value 0.9 assumes near-spherical crystallites |
-| Instrument width | β_inst uncertain by, say, ±0.01° changes β_corr by ≈ 0.001° | negligible here since β ≫ β_inst |
-| Peak-position / FWHM reading | ±0.005° FWHM scatter is already reflected in the fit residuals | included in the statistical error |
-| Strain model | uniform-deformation (isotropic) model assumed | not tested with 4 peaks |
+More peaks would narrow both. The Scherrer constant adds a systematic error that the fit cannot show, because $D\propto K$.
 
-**Why the two size estimates disagree.** The Scherrer sizes (≈ 10 nm) lie
-well below the Williamson–Hall size (13.6 nm). This is expected: Scherrer
-assumes all broadening is size broadening, so strain broadening is
-mistakenly read as extra size broadening and D is underestimated. The
-Williamson–Hall intercept separates the two contributions.
+The Scherrer sizes (about 10 nm) are smaller than the Williamson–Hall size because Scherrer counts strain broadening as size broadening.
 
-## 7. Phase identification
+### Conclusion
 
-No secondary reflections were observed above the noise floor across the
-scanned range (20–80° 2θ) → sample assessed as **phase-pure ZnO** *within
-the detection limit of this scan* (a few per cent for a laboratory
-instrument; a lower-level impurity would not be seen).
+The sample is ZnO with $D=13.6\pm1.1$ nm and $\varepsilon=0.28\pm0.06$ % (95 %). No second phase was seen, but a few per cent could be present below the detection limit. The true values were 14 nm and 0.30 %, inside both intervals.
 
-## 8. Conclusion
+## Blank template
 
-The unknown sample is consistent with phase-pure ZnO with crystallite size
-D = 13.6 ± 1.1 nm and microstrain ε = 0.28 ± 0.06 % (95 % confidence, fit
-only; D carries an additional systematic uncertainty from K). On revealing
-the ground truth (D = 14 nm, ε = 0.30 %) both values lie inside the stated
-intervals.
+| # | hkl | 2θ (°) | FWHM measured (°) | FWHM corrected (°) | Scherrer D (nm) |
+|---|---|---:|---:|---:|---:|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+| 4 | | | | | |
 
-## 9. Reflection
-
-Reading the Scherrer sizes alone would have given ≈ 10 nm, about 30 %
-too small. The downward trend of D with 2θ was the clue that strain was
-present; Williamson–Hall recovered the true size. With only four peaks
-the fit has two degrees of freedom, which is why the 95 % interval is
-more than four times the standard error — a larger peak set would
-tighten it considerably.
-
-## 10. Submission quality check
-
-- State and justify your acquisition settings (step size, count time, divergence slit, scan time, and certified $\beta_{\text{inst}}$).
-- Document the indexing step showing how the primary phase and any impurity peaks were assigned.
-- Attach the exported peak-table CSV.
-- Show one worked Scherrer calculation and the Williamson–Hall regression, with standard errors.
-- State the fit's degrees of freedom and use the matching *t* factor for the interval.
-- Name the Scherrer constant used and its effect on D.
-- Say what the phase-purity statement does and does not exclude.
+| Quantity | Value | Uncertainty |
+|---|---:|---:|
+| Primary phase | | — |
+| Impurity | | — |
+| $D$ (nm) | | |
+| $\varepsilon$ (%) | | |
+| $a$ (Å) | | |
+| $c$ (Å) | | |

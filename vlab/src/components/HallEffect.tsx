@@ -84,7 +84,10 @@ export default function HallEffectLab() {
   const [answers, setAnswers] = useState<Answers>(BLANK);
 
   const rng = useRef(makeRng(Date.now() % 1e9));
-  const [noise, setNoise] = useState<[number, number]>([0, 0]);
+  const [noise, setNoise] = useState<[number, number]>(() => {
+    const first = makeRng((Date.now() + 1) % 1e9);
+    return [gaussian(first), gaussian(first)];
+  });
   const draw = (): [number, number] => [gaussian(rng.current), gaussian(rng.current)];
   useEffect(() => {
     const timer = setInterval(() => setNoise([gaussian(rng.current), gaussian(rng.current)]), 800);
@@ -403,7 +406,7 @@ function ReadingsCard({ run }: { run: LabRun | undefined }) {
               </tr>
             </thead>
             <tbody>
-              {[...readings].reverse().map((r) => (
+              {[...readings].reverse().map((r) => ({ ...r, values: r.values as unknown as SignedReading })).map((r) => (
                 <tr key={r.id} className={`text-right border-b border-[var(--border-soft)] ${r.excluded ? "line-through text-[var(--text-muted)]" : ""}`}>
                   <td className="py-1.5 pr-3">{r.id}</td>
                   <td className="py-1.5 pr-3">{r.values.T}</td>

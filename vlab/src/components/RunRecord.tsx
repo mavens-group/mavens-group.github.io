@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FlaskConical, Lock, Printer, Trash2 } from "lucide-react";
 import type { RunSchema } from "../content/recordSchemas";
 import { deleteRun, isRecordSaved, setExcluded, setNote, useRunBook, type LabRun } from "../utils/runStore";
-import { download, formatTime, loadStudent, printHtml, saveStudent, toCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
+import { download, formatTime, formatValue, loadStudent, printHtml, saveStudent, toCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
 
 const CARD = "bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4";
 const INPUT =
@@ -21,7 +21,8 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
   const { runs } = useRunBook(labId);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [student, setStudent] = useState<StudentInfo>(loadStudent);
-  const run = runs.find((r) => r.id === pickedId) ?? runs.at(-1);
+  const lastActive = (r: LabRun) => r.readings.at(-1)?.t ?? r.startedAt;
+  const run = runs.find((r) => r.id === pickedId) ?? [...runs].sort((a, b) => lastActive(a).localeCompare(lastActive(b))).at(-1);
 
   useEffect(() => saveStudent(student), [student]);
 
@@ -30,7 +31,7 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
       <div className={`${CARD} text-center py-12`} data-testid="empty-record">
         <FlaskConical size={26} className="mx-auto text-[var(--accent)]" />
         <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">No readings recorded yet</p>
-        <p className="mt-1 text-xs text-[var(--text-tertiary)]">Take a reading in the simulation and press “Record reading”. It appears here by itself.</p>
+        <p className="mt-1 text-xs text-[var(--text-tertiary)]">Take a reading in the simulation and press Record. It appears here by itself.</p>
         <button onClick={onGoToSimulation} className="mt-4 text-xs font-medium px-3 py-1.5 rounded-md bg-[var(--accent)] text-[var(--text-on-accent)]">
           Go to the simulation
         </button>
@@ -51,7 +52,7 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
           Run
-          <select value={run.id} onChange={(e) => setPickedId(e.target.value)} className={`${INPUT} w-auto`}>
+          <select aria-label="Run" value={run.id} onChange={(e) => setPickedId(e.target.value)} className={`${INPUT} w-auto`}>
             {[...runs].reverse().map((r) => (
               <option key={r.id} value={r.id}>
                 {r.number}. {r.label}, {r.readings.length} readings{r.score ? `, scored ${r.score.points}/${r.score.max}` : ""}
@@ -161,7 +162,7 @@ function ReadingsTable({ labId, schema, run }: { labId: string; schema: RunSchem
                 <td className="py-1.5 pr-3">{r.id}</td>
                 <td className="py-1.5 pr-3 whitespace-nowrap">{new Date(r.t).toLocaleTimeString()}</td>
                 {schema.columns.map((c) => (
-                  <td key={c.key} className={`py-1.5 pr-3 text-right ${r.excluded ? "line-through" : ""}`}>{(r.values[c.key] ?? NaN).toFixed(c.digits)}</td>
+                  <td key={c.key} className={`py-1.5 pr-3 text-right ${r.excluded ? "line-through" : ""}`}>{formatValue(c, r.values[c.key])}</td>
                 ))}
                 <td className="py-1 pl-3">
                   <div className="flex items-center gap-2">

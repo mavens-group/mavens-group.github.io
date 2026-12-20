@@ -75,17 +75,30 @@ export default function LabShell({ labId, docs, docsPdf, record, media = [], chi
  * Two parts: the student's own record, and the guide that says how to write one.
  * Labs that don't record their readings yet keep the hand-filled sheet.
  */
+function hasTypedSheet(labId: string): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`vlab:record:${labId}`) ?? "{}") as { meta?: object; rows?: object[]; sections?: object };
+    return [saved.meta, saved.sections, ...(saved.rows ?? [])].some((part) => Object.values(part ?? {}).some((v) => String(v).trim() !== ""));
+  } catch {
+    return false;
+  }
+}
+
 function RecordTab({ labId, guide, onGoToSimulation }: { labId?: string; guide?: string; onGoToSimulation: () => void }) {
-  const [part, setPart] = useState<"mine" | "guide">("mine");
+  const [part, setPart] = useState<"mine" | "guide" | "old">("mine");
   const runSchema = labId ? RUN_SCHEMAS[labId] : undefined;
   const sheetSchema = labId ? RECORD_SCHEMAS[labId] : undefined;
   const guidePanel = <MarkdownPanel content={guide} fallback="A record guide for this lab is coming soon." />;
   if (!labId || (!runSchema && !sheetSchema)) return guidePanel;
 
+  const parts: Array<["mine" | "guide" | "old", string]> = [["mine", "My record"], ["guide", "Guide and blank template"]];
+  if (runSchema && sheetSchema && hasTypedSheet(labId)) parts.push(["old", "Earlier typed sheet"]);
+  const sheet = sheetSchema && <RecordSheet schema={sheetSchema} storageKey={`vlab:record:${labId}`} logKey={`vlab:log:${labId}`} />;
+
   return (
     <>
       <div className="max-w-5xl mx-auto px-4 md:px-6 pt-6 flex gap-5 border-b border-[var(--border)]" role="tablist" aria-label="Record Book">
-        {([["mine", "My record"], ["guide", "Guide and blank template"]] as const).map(([id, label]) => (
+        {parts.map(([id, label]) => (
           <button
             key={id}
             role="tab"
@@ -103,11 +116,7 @@ function RecordTab({ labId, guide, onGoToSimulation }: { labId?: string; guide?:
         guidePanel
       ) : (
         <div className="max-w-5xl mx-auto px-4 md:px-6 py-6">
-          {runSchema ? (
-            <RunRecord labId={labId} schema={runSchema} onGoToSimulation={onGoToSimulation} />
-          ) : (
-            sheetSchema && <RecordSheet schema={sheetSchema} storageKey={`vlab:record:${labId}`} logKey={`vlab:log:${labId}`} />
-          )}
+          {runSchema && part === "mine" ? <RunRecord labId={labId} schema={runSchema} onGoToSimulation={onGoToSimulation} /> : sheet}
         </div>
       )}
     </>

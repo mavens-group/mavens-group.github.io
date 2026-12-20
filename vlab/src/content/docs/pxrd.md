@@ -131,14 +131,14 @@ Extracting high-precision lattice parameters is confounded by angle-dependent sy
 
 ### Evidence-first workflow in this lab
 
-1. **Acquisition choice:** Select step size, count time per step, and divergence slit to resolve peak profiles cleanly and expose any trace reflections above counting noise while keeping total scan time reasonable; note $\beta_{\text{inst}}$ from the instrument certificate.
+1. **Acquisition choice:** Select step size, count time per step, and divergence slit to resolve peak profiles cleanly and expose any trace reflections above counting noise while keeping total scan time reasonable. Scan the LaB$_6$ standard with the same slit and the same K$\alpha_2$ setting, and fit at least four of its peaks. Your unknown sample stays in place while you do this.
 2. **Indexing:** Click at least three well-separated reflections on the diffractogram. In **unknown mode**, peaks begin as `unassigned` — switch through the candidate reference stick patterns ($\text{ZnO}$, $\text{CeO}_2$, $\text{TiO}_2$, $\text{Fe}_3\text{O}_4$) until a reference card matches the major reflections, then assign each measured peak's $(hkl)$ index from the dropdown and flag any unmatched reflection as `impurity`.
 3. **Consistency check:** Inspect the individual Scherrer sizes of your assigned primary peaks before fitting; a systematic decrease with $2\theta$ or large spread warns that microstrain or peak overlap is present.
 4. **Line-profile and lattice fits:** Only reflections explicitly indexed to the primary phase (`hkl` assigned, non-impurity) enter the Scherrer summary, Williamson–Hall regression (requires at least 3 assigned peaks in unknown mode), and unit-cell refinement. Use the Williamson–Hall intercept for $D$ and slope for $\varepsilon$, recording $R^2$ and degrees of freedom.
-5. **Phase & parameter submission:** In unknown mode, enter the identified primary phase, any secondary impurity phase (or `none`), crystallite size $D$ (nm), and microstrain $\varepsilon$ (%), then reveal and check your scored comparison against ground truth.
-6. **Reporting:** Export the peak-table CSV and report the Cu K$\alpha_1$ wavelength, acquisition settings, certified $\beta_{\text{inst}}$, indexed reflections, fit uncertainties, and detection-limit caveats.
+5. **Phase & parameter submission:** In unknown mode, enter the identified primary phase, any secondary impurity phase (or `none`), crystallite size $D$ (nm), and microstrain $\varepsilon$ (%), the lattice parameters, and an uncertainty for each number. Submitting locks your readings and shows the true values.
+6. **Recording:** Press **Record peaks** to write your fitted peaks, with the scan settings, to **Record Book → My record**, and **Save analysis to record** for the Williamson–Hall fit you rely on. Measured values can't be edited. Exclude a bad peak and say why.
 
-The CSV export is intended as the raw-data attachment for the record book. A plausible numerical answer without the measurement trail is not a defensible diffraction result.
+Hand in the report or PDF from **My record**. A plausible numerical answer without the measurement trail is not a defensible diffraction result.
 
 ## Indexing and Peak Positions
 
