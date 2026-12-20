@@ -2,7 +2,7 @@
 
 ## 1. Aim
 
-To determine the Hall coefficient $R_H$, the sign and concentration of the dominant charge carriers, the resistivity $\rho$, and the carrier mobility $\mu$ of a semiconductor wafer.
+To determine the Hall coefficient $R_H$, the doping type and density, the resistivity $\rho$, the carrier mobility $\mu$ and the band gap $E_g$ of a semiconductor sample.
 
 ## 2. Learning outcomes
 
@@ -11,8 +11,9 @@ After completing this experiment, you should be able to:
 1. derive the Hall field from the semiclassical equation of motion;
 2. distinguish the sign convention for electron and hole conduction;
 3. determine $R_H$, carrier density, resistivity, and mobility from four-probe measurements;
-4. separate the odd-in-field Hall signal from even-in-field contact and thermoelectric offsets;
-5. identify the limitations of the single-carrier Hall model.
+4. remove misalignment and thermoelectric offsets by reversing both the current and the field;
+5. recognise extrinsic and intrinsic conduction, and obtain a band gap from the intrinsic region;
+6. explain why the Hall coefficient of a p-type sample can change sign on heating.
 
 ## 3. Physical background
 
@@ -81,101 +82,121 @@ $$
 
 Use $R_H$ in $\mathrm{m^3\,C^{-1}}$, $N$ in $\mathrm{m^{-3}}$, $\rho$ in $\Omega\,\mathrm m$, and $\mu_H$ in $\mathrm{m^2\,V^{-1}\,s^{-1}}$. To report mobility in $\mathrm{cm^2\,V^{-1}\,s^{-1}}$, multiply the SI value by $10^4$.
 
-## 6. Experimental arrangement
+## 6. Two carriers, temperature and the band gap
 
-Use a four-contact geometry:
-
-- outer contacts source and sink $I$;
-- inner longitudinal contacts measure $V_L$;
-- transverse contacts measure $V_H$;
-- an electromagnet produces $B$ normal to the wafer.
-
-The transverse voltmeter should have high input impedance. The wafer should be uniform in thickness, and the field should be uniform over the active region.
-
-## 7. Measurement procedure
-
-1. Measure $t$, $w$, and $L$, including instrument resolution.
-2. Set a small constant current and allow the reading to stabilise.
-3. Measure $V_L(+B)$ and $V_H(+B)$.
-4. Reverse the field without changing the wiring, then measure $V_L(-B)$ and $V_H(-B)$.
-5. Repeat at additional current values if a linearity check is required.
-6. Remove offsets using
+At any temperature both electrons and holes are present, with
 
 $$
-V_H^{\mathrm{odd}}=\frac{V_H(+B)-V_H(-B)}{2}.
+np=n_i^2,\qquad n_i\propto T^{3/2}\exp\!\left(-\frac{E_g}{2k_BT}\right).
 $$
 
-For the longitudinal voltage, use the field-even component
+At low field the Hall coefficient of the mixture is
 
 $$
-V_L^{\mathrm{even}}=\frac{V_L(+B)+V_L(-B)}{2}.
+R_H=\frac{p\mu_h^2-n\mu_e^2}{e(p\mu_h+n\mu_e)^2},\qquad
+\frac1\rho=e(n\mu_e+p\mu_h).
 $$
 
-7. Substitute SI values and compare the sign of $R_H$ with the expected carrier type.
+**Extrinsic region (low temperature).** Doping $N\gg n_i$ fixes the carrier density, so $R_H$ does not change with temperature and $N=1/(e|R_H|)$.
 
-## 8. Worked example
-
-Let $I=8.0\ \mathrm{mA}$, $B=0.42\ \mathrm T$, $t=0.50\ \mathrm{mm}$, $w=5.0\ \mathrm{mm}$, $L=10.0\ \mathrm{mm}$, $V_H=13.1\ \mathrm{\mu V}$, and $V_L=42.0\ \mathrm{mV}$. Then
+**Intrinsic region (high temperature).** Here $n\approx p\approx n_i\gg N$. Lattice scattering gives $\mu\propto T^{-3/2}$, which cancels the $T^{3/2}$ in $n_i$, leaving
 
 $$
-R_H=\frac{(13.1\times10^{-6})(0.50\times10^{-3})}
-{(8.0\times10^{-3})(0.42)}
-\approx1.95\times10^{-6}\ \mathrm{m^3\,C^{-1}}.
+\ln\rho=\text{const}+\frac{E_g}{2k_B}\frac1T .
 $$
 
-The carrier density is approximately $3.20\times10^{24}\ \mathrm{m^{-3}}$. The resistivity is approximately $1.31\times10^{-3}\ \Omega\,\mathrm m$, giving $\mu_H\approx1.49\times10^{-3}\ \mathrm{m^2\,V^{-1}\,s^{-1}}$, or $14.9\ \mathrm{cm^2\,V^{-1}\,s^{-1}}$. The sign depends on the terminal polarity and field direction.
+A plot of $\ln(V_L/I)$ against $1000/T$ is therefore a straight line of slope $E_g/(2000\,k_B)$, with $k_B=8.617\times10^{-5}\ \mathrm{eV\,K^{-1}}$. The geometry only shifts the line; it does not change its slope.
 
-## 9. Uncertainty and error analysis
+**Sign reversal.** Electrons are more mobile than holes, so they dominate $R_H$ as soon as $n\mu_e^2>p\mu_h^2$. A p-type sample then shows a *negative* Hall coefficient although holes are still the majority. Always decide the doping type in the extrinsic region.
 
-For $R_H=V_Ht/(IB)$, the approximate independent uncertainty is
+## 7. What the voltmeters really read
 
-$$
-\left(\frac{u_{R_H}}{|R_H|}\right)^2
-=\left(\frac{u_{V_H}}{|V_H|}\right)^2+
-\left(\frac{u_t}{t}\right)^2+
-\left(\frac{u_I}{I}\right)^2+
-\left(\frac{u_B}{B}\right)^2.
-$$
-
-Because $N=1/(e|R_H|)$, the relative uncertainty in $N$ is approximately that in $R_H$. For mobility,
+The Hall probes are never exactly opposite each other, and each contact acts as a small thermocouple:
 
 $$
-\left(\frac{u_\mu}{\mu}\right)^2
-\approx
-\left(\frac{u_{R_H}}{|R_H|}\right)^2+
-\left(\frac{u_\rho}{\rho}\right)^2.
+V_H^{\text{meas}}=\underbrace{\frac{R_HIB}{t}}_{\text{Hall}}+\underbrace{\alpha V_L}_{\text{misalignment}}+\underbrace{V_{th}}_{\text{thermal}} .
 $$
 
-Important practical errors include nanovoltmeter resolution, contact misalignment, thermoelectric offsets, thickness uncertainty, field calibration, and Joule heating. A non-zero $V_H$ at $B=0$ is an offset, not a Hall signal.
+| Term | Reverse $I$ | Reverse $B$ |
+|---|---|---|
+| Hall voltage | changes sign | changes sign |
+| Misalignment | changes sign | unchanged |
+| Thermal offset | unchanged | unchanged |
 
-## 10. Limitations and discussion
-
-The single-carrier expression assumes one dominant band and field-independent mobility. In compensated or multiband semiconductors,
+Only the Hall term survives the combination
 
 $$
-R_H=\frac{p\mu_h^2-n\mu_e^2}{e(p\mu_h+n\mu_e)^2}.
+V_H=\frac{V(+I,+B)-V(+I,-B)-V(-I,+B)+V(-I,-B)}{4} .
 $$
 
-Therefore, the sign may depend on temperature and magnetic field. A p-n junction depletion region is a separate electrostatic phenomenon; it is not required for a bulk Hall measurement.
+For the longitudinal voltage, reversing the current removes the thermal offset.
 
-## 11. Precautions
+**Sign convention on this bench.** Positive current flows to the right ($+x$), a positive field points out of the page ($+z$), and $V_H=E_yw$ is the voltage of the *bottom* probe relative to the *top* probe. Electrons collect at the bottom, so an n-type sample gives a negative Hall voltage.
 
-- Keep current low enough to avoid self-heating.
-- Reverse the magnetic field rather than swapping leads during offset correction.
-- Do not trust a Hall voltage comparable to the instrument offset without symmetrisation.
-- Convert millimetres, millivolts, and microvolts to SI units before calculation.
-- Report sign convention, temperature, field direction, and uncertainty with the final result.
+## 8. Procedure
+
+1. Start with a **known sample** to learn the controls, then switch to an **unknown sample**.
+2. Go to 80 K, where the sample is extrinsic. Choose a current and a field.
+3. Press **Record reading** for all four combinations of current and field direction. After your first complete set, **Record all 4 polarities** does this for you.
+4. Repeat at no fewer than three fields. Plot $V_H$ against $IB$ and save the fit to your record.
+5. Check that 80 K is extrinsic: repeat one set at 90 or 100 K. The Hall signal should not change.
+6. Raise the temperature in steps up to 500 K, recording a full set each time with a small field.
+7. On the plot of resistance against $1/T$, choose the range that is a straight line and save the fit.
+8. Calculate $R_H$, $N$, $\rho$, $\mu$ and $E_g$ with uncertainties, and submit them.
+
+Every reading you record goes to **Record Book → My record**. It can't be edited. If one is wrong, exclude it and give the reason.
+
+### Choosing the settings
+
+- **Current.** More current gives a larger signal but heats the sample above the stage temperature, by about 0.15 K for each milliwatt $I\,V_L$. The thermometer reads the stage, not the sample.
+- **Field.** A large field gives a larger Hall voltage. When electrons and holes are both present it also raises the resistance (magnetoresistance), so use a small field when you want $\rho$.
+- **Temperature range for $E_g$.** Too low, and the doping still contributes and the slope is wrong.
+
+## 9. Worked example
+
+Known sample n-Ge at 300 K, $I=1.0\ \mathrm{mA}$, $B=0.20\ \mathrm T$, $t=0.50\ \mathrm{mm}$:
+
+| $I$ | $B$ | $V_H$ reading (mV) |
+|:---:|:---:|---:|
+| + | + | +1.53 |
+| + | − | +11.47 |
+| − | + | -1.29 |
+| − | − | -11.23 |
+
+The combination gives $V_H=-4.97\ \mathrm{mV}$, so
+
+$$
+R_H=\frac{V_Ht}{IB}=-1.24\times10^{-2}\ \mathrm{m^3\,C^{-1}},\qquad N=\frac1{e|R_H|}=5.03\times10^{20}\ \mathrm{m^{-3}} .
+$$
+
+With $V_L=127.6\ \mathrm{mV}$, $\rho=3.19\times10^{-2}\ \Omega\,\mathrm m$ and $\mu_H=0.39\ \mathrm{m^2\,V^{-1}\,s^{-1}}$.
+
+**Look at the first reading alone.** It is *positive*, so one reading would have told you this n-type sample is p-type.
+
+## 10. Uncertainty
+
+For $R_H=(\text{slope})\,t$,
+
+$$
+\left(\frac{u_{R_H}}{R_H}\right)^2=\left(\frac{u_{\text{slope}}}{\text{slope}}\right)^2+\left(\frac{u_t}{t}\right)^2+\left(\frac{u_B}{B}\right)^2 .
+$$
+
+The thickness and the field calibration are each known to 1%. Repeating readings reduces the first term only.
+
+In $\mu_H=|R_H|/\rho$ the thickness cancels, because both $R_H$ and $\rho$ are proportional to $t$. For $E_g$, also ask how much the slope changes when you move the start of the fit: that is often larger than the error of the fit itself.
+
+## 11. Limits of this model
+
+- Values for each material are rounded and typical, for teaching.
+- The Hall factor is taken as 1, and lattice scattering ($\mu\propto T^{-3/2}$) is the only scattering.
+- Dopants stay fully ionised down to 80 K (no freeze-out), and the gap does not change with temperature.
 
 ## 12. Check your understanding
 
-1. Starting from $q(\mathbf E_H+\mathbf v_d\times\mathbf B)=0$, derive $R_H=1/(qN)$. Why does the sign of $R_H$ identify the carrier type?
-2. A wafer gives $V_H(+B)=+18\ \mu$V and $V_H(-B)=-8\ \mu$V. What are the Hall voltage and the offset? What would the result be if the offset were not removed?
-3. Which of the following changes sign when $B$ is reversed: the Hall voltage, the magnetoresistance, a thermoelectric offset, the contact-misalignment voltage? Which are removed by symmetrisation?
-4. Using the worked example, compute the relative uncertainty of $R_H$ if $u_{V_H}=0.3\ \mu$V, $u_t=0.01$ mm, $u_I=0.05$ mA and $u_B=0.01$ T. Which term dominates?
-5. Why is a fit of $V_H$ against $I$ better than a single measurement? What does a non-zero intercept tell you?
-6. A p-type sample is heated and its Hall coefficient changes sign at high temperature. Use the two-carrier expression to explain.
-7. The Hall mobility $\mu_H=|R_H|/\rho$ differs from the drift mobility by a factor $r_H$ of order 1. What physical effect does $r_H$ represent?
-8. A Hall voltage of 13 µV is measured on a nanovoltmeter with 1 µV offset drift per minute. What measurement strategy limits the error?
-9. Why must the transverse voltmeter have a high input impedance?
-10. How would the measurement change for a sample whose carrier density is $10^{3}$ times lower, with the same geometry and current?
-
+1. Starting from $q(\mathbf E_H+\mathbf v_d\times\mathbf B)=0$, derive $R_H=1/(qN)$.
+2. Use the table in section 7 to show that the four-way combination removes both offsets. What is left if you reverse only the field?
+3. A p-type sample has $R_H<0$ at 450 K. Is it still p-type? Explain using the two-carrier expression.
+4. Why does the mobility not affect the slope of $\ln\rho$ against $1/T$ in the intrinsic region? What would change if $\mu\propto T^{-5/2}$?
+5. Why can thickness be wrong by 1% without affecting $\mu_H$?
+6. At 80 K you double the current and $V_L/I$ falls or rises by 2%. What happened?
+7. Why can the band gap of silicon not be measured on this bench, which stops at 500 K?

@@ -66,3 +66,38 @@ export const RECORD_SCHEMAS: Record<string, RecordSchema> = {
     ],
   },
 };
+
+// Labs whose simulation records real readings. The Record Book shows these
+// columns from the student's own run instead of a table typed in by hand.
+export interface RunColumn {
+  key: string;
+  label: string;
+  digits: number;
+}
+
+export interface RunSchema {
+  title: string;
+  columns: RunColumn[];
+  sections: RecordField[];
+}
+
+export const RUN_SCHEMAS: Record<string, RunSchema> = {
+  "hall-effect": {
+    title: "Hall Effect Record Book",
+    columns: [
+      { key: "T", label: "T (K)", digits: 0 },
+      { key: "I", label: "I (mA)", digits: 2 },
+      { key: "B", label: "B (T)", digits: 2 },
+      { key: "VH", label: "V_H (mV)", digits: 4 },
+      { key: "VL", label: "V_L (mV)", digits: 4 },
+    ],
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "What will you determine, and how well do you need to know it?" },
+      { key: "plan", label: "2. Choice of settings", placeholder: "Why these currents, fields and temperatures? How did you limit heating and cancel the offsets?" },
+      { key: "calculation", label: "3. Calculation", placeholder: "Show R_H, N, resistivity, mobility and band gap worked out from your own slopes, with units." },
+      { key: "uncertainty", label: "4. Uncertainty", placeholder: "Combine the slope error with the thickness and field calibration. Which term dominates?" },
+      { key: "discussion", label: "5. Discussion", placeholder: "Where does conduction become intrinsic? Did the Hall sign change, and why?" },
+      { key: "conclusion", label: "6. Conclusion", placeholder: "State each result with its uncertainty." },
+    ],
+  },
+};

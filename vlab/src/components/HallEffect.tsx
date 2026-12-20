@@ -1,281 +1,621 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Activity, AlertTriangle, ArrowLeftRight, CircleDot, ClipboardCheck, Magnet, RefreshCw, Repeat, Save } from "lucide-react";
+import RevealScore from "./RevealScore";
+import { evaluateRow, type ScoreRow } from "../utils/score";
+import { gaussian, makeRng } from "../utils/rng";
+import { linearFit } from "../utils/stats";
+import { addAnalysis, addReadings, getRunBook, setExcluded, startRun, submitRun, useRunBook, type LabRun } from "../utils/runStore";
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  Activity,
-  CheckCircle2,
-  Download,
-  Gauge,
-  Magnet,
-  RotateCcw,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+  COMPLIANCE_V,
+  HALL_MATERIALS,
+  HALL_PRESETS,
+  T_MAX,
+  T_MIN,
+  UNKNOWN_MATERIALS,
+  majorityMobility,
+  measure,
+  polaritySets,
+  unknownSample,
+  type HallSample,
+  type PresetKey,
+  type SignedReading,
+} from "../utils/hall";
 
-const E = 1.602176634e-19;
+const LAB = "hall-effect";
+const PRESET_KEYS = Object.keys(HALL_PRESETS) as PresetKey[];
+const CARD = "bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5";
+const FIELD =
+  "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]";
+const SECONDARY =
+  "flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface-2)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-50 disabled:hover:text-[var(--text-secondary)] disabled:cursor-not-allowed transition-colors";
+const PRIMARY =
+  "flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--text-on-accent)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition";
 
-interface HallValues {
-  current: number;
-  field: number;
-  thickness: number;
-  width: number;
-  probeSpacing: number;
-  hallVoltage: number;
-  longitudinalVoltage: number;
+type Mode = "explore" | "unknown";
+type PlotKind = "field" | "gap" | "sign";
+
+interface Session {
+  mode: Mode;
+  preset: PresetKey;
+  seed: number;
+  runId: string | null;
 }
 
-const DEFAULTS: HallValues = {
-  current: 8.0,
-  field: 0.42,
-  thickness: 0.50,
-  width: 5.0,
-  probeSpacing: 10.0,
-  hallVoltage: 13.1,
-  longitudinalVoltage: 42.0,
-};
+interface Answers {
+  material: string;
+  type: string;
+  N: string;
+  NErr: string;
+  mu: string;
+  muErr: string;
+  Eg: string;
+  EgErr: string;
+}
 
-type SampleType = "n" | "p";
-type Polarity = "positive" | "negative";
-type SweepVariable = "field" | "current" | "thickness";
+const BLANK: Answers = { material: "", type: "", N: "", NErr: "", mu: "", muErr: "", Eg: "", EgErr: "" };
 
-function Metric({
-  label,
-  value,
-  unit,
-  tone = "accent",
-  hint,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  tone?: string;
-  hint?: string;
-}) {
+const signed = (v: number, digits: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(digits)}`;
+const sci = (v: number) => v.toExponential(3);
+
+function parseNumber(raw: string): number | null {
+  const n = Number(raw.trim());
+  return raw.trim() !== "" && Number.isFinite(n) ? n : null;
+}
+
+/** Pick up an unfinished run, so a page reload does not lose the sample. */
+function initialSession(): Session {
+  const last = getRunBook(LAB).runs.at(-1);
+  if (last && !last.submittedAt) {
+    const preset = PRESET_KEYS.find((k) => k === last.config.preset) ?? "n-Ge";
+    return { mode: last.mode === "unknown" ? "unknown" : "explore", preset, seed: Number(last.config.seed) || 0, runId: last.id };
+  }
+  return { mode: "explore", preset: "n-Ge", seed: 0, runId: null };
+}
+
+export default function HallEffectLab() {
+  const book = useRunBook(LAB);
+  const [session, setSession] = useState<Session>(initialSession);
+  const [T, setT] = useState(300);
+  const [current, setCurrent] = useState(1);
+  const [field, setField] = useState(0.2);
+  const [iSign, setISign] = useState<1 | -1>(1);
+  const [bSign, setBSign] = useState<1 | -1>(1);
+  const [answers, setAnswers] = useState<Answers>(BLANK);
+
+  const rng = useRef(makeRng(Date.now() % 1e9));
+  const [noise, setNoise] = useState<[number, number]>([0, 0]);
+  const draw = (): [number, number] => [gaussian(rng.current), gaussian(rng.current)];
+  useEffect(() => {
+    const timer = setInterval(() => setNoise([gaussian(rng.current), gaussian(rng.current)]), 800);
+    return () => clearInterval(timer);
+  }, []);
+
+  const sample: HallSample = useMemo(
+    () => (session.mode === "explore" ? HALL_PRESETS[session.preset] : unknownSample(makeRng(session.seed), gaussian)),
+    [session.mode, session.preset, session.seed],
+  );
+  const sampleName = session.mode === "explore" ? `${session.preset} (known sample)` : `Unknown sample ${session.seed}`;
+
+  const run: LabRun | undefined = book.runs.find((r) => r.id === session.runId);
+  const locked = Boolean(run?.submittedAt);
+  const live = measure(sample, { T, currentMa: iSign * current, fieldT: bSign * field }, noise);
+
+  const sets = useMemo(
+    () => polaritySets((run?.readings ?? []).filter((r) => !r.excluded).map((r) => r.values as unknown as SignedReading)),
+    [run?.readings],
+  );
+
+  function record(readings: Array<Record<string, number>>) {
+    let id = run?.id;
+    if (!id) {
+      id = startRun(LAB, {
+        label: sampleName,
+        mode: session.mode,
+        config: { preset: session.preset, seed: session.seed },
+        conditions: [
+          { label: "Sample", value: sampleName },
+          { label: "Thickness t", value: `${sample.tMm.toFixed(2)} mm ± 1%` },
+          { label: "Width w", value: `${sample.wMm.toFixed(1)} mm` },
+          { label: "Voltage probe spacing L", value: `${sample.Lmm.toFixed(1)} mm` },
+          { label: "Field calibration", value: "± 1%" },
+        ],
+      });
+      setSession((s) => ({ ...s, runId: id ?? null }));
+    }
+    addReadings(LAB, id, readings);
+  }
+
+  function recordOne() {
+    record([{ T, I: iSign * current, B: bSign * field, VH: live.vhMv, VL: live.vlMv }]);
+    setNoise(draw()); // a repeat reading must be independent of this one
+  }
+
+  const recordSet = () =>
+    record(
+      ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([si, sb]) => {
+        const m = measure(sample, { T, currentMa: si * current, fieldT: sb * field }, draw());
+        return { T, I: si * current, B: sb * field, VH: m.vhMv, VL: m.vlMv };
+      }),
+    );
+
+  function openSample(next: Pick<Session, "mode" | "preset" | "seed">) {
+    setSession({ ...next, runId: null });
+    setAnswers(BLANK);
+  }
+  /** Go back to an unfinished unknown sample if there is one, otherwise start a new one. */
+  function openUnknown() {
+    const open = book.runs.findLast((r) => r.mode === "unknown" && !r.submittedAt);
+    if (!open) return newUnknown();
+    setSession({ mode: "unknown", preset: session.preset, seed: Number(open.config.seed) || 0, runId: open.id });
+    setAnswers(BLANK);
+  }
+  const newUnknown = () => openSample({ mode: "unknown", preset: session.preset, seed: 1 + Math.floor(Math.random() * 99999) });
+
+  const scoreRows: ScoreRow[] = [
+    { label: "Material", unit: "", truth: HALL_MATERIALS[sample.material].label, student: answers.material || null },
+    { label: "Doping type", unit: "", truth: `${sample.type}-type`, student: answers.type || null },
+    { label: "Doping N", unit: "m⁻³", truth: sample.N, student: parseNumber(answers.N), studentErr: parseNumber(answers.NErr), tolerancePct: 5 },
+    { label: "Mobility at 80 K", unit: "m²/V·s", truth: majorityMobility(sample, 80), student: parseNumber(answers.mu), studentErr: parseNumber(answers.muErr), tolerancePct: 8 },
+    { label: "Band gap", unit: "eV", truth: HALL_MATERIALS[sample.material].Eg, student: parseNumber(answers.Eg), studentErr: parseNumber(answers.EgErr), tolerancePct: 6 },
+  ];
+
+  function submit() {
+    if (!run) return;
+    if (!confirm("Submit your answers? Your readings will be locked and the true values shown.")) return;
+    const rows = scoreRows.map(evaluateRow);
+    submitRun(LAB, run.id, { rows, points: rows.reduce((a, r) => a + r.points, 0), max: rows.reduce((a, r) => a + r.maxPoints, 0) });
+  }
+
+  const blocked = live.overCompliance
+    ? `The sample needs more than ${COMPLIANCE_V} V at this current. Reduce I.`
+    : locked
+      ? "This run is submitted. Start a new sample to keep measuring."
+      : null;
+
   return (
-    <div className="bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-xl p-3">
-      <div className="text-[10px] uppercase tracking-widest text-[var(--text-quaternary)] font-data">{label}</div>
-      <div className={`mt-1 text-xl font-semibold font-data text-[var(--${tone})]`}>{value}</div>
-      <div className="text-[11px] text-[var(--text-tertiary)]">{unit}</div>
-      {hint && <div className="text-[10px] text-[var(--text-quaternary)] mt-1">{hint}</div>}
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="max-w-6xl mx-auto p-4 md:p-8">
+        <header className="flex flex-wrap items-end justify-between gap-4 mb-5">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Hall effect in a semiconductor</h1>
+            <p className="text-sm text-[var(--text-tertiary)] mt-1 max-w-2xl">
+              Find the doping, mobility and band gap of a sample from its Hall voltage and resistance between {T_MIN} and {T_MAX}&nbsp;K.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Mode"
+              options={[["explore", "Known sample"], ["unknown", "Unknown sample"]]}
+              value={session.mode}
+              onChange={(mode) => {
+                if (mode === session.mode) return;
+                if (mode === "unknown") openUnknown();
+                else openSample({ mode, preset: session.preset, seed: 0 });
+              }}
+            />
+            {session.mode === "explore" ? (
+              <select aria-label="Known sample" className={`${FIELD} w-auto`} value={session.preset} onChange={(e) => openSample({ mode: "explore", preset: e.target.value as PresetKey, seed: 0 })}>
+                {PRESET_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+              </select>
+            ) : (
+              <button className={SECONDARY} onClick={newUnknown}><RefreshCw size={13} /> New unknown</button>
+            )}
+          </div>
+        </header>
+
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
+          <div className="space-y-5 min-w-0">
+            <section className={CARD}>
+              <SectionTitle icon={<Magnet size={16} />} title="Bench" note={sampleName} />
+              <div className="grid md:grid-cols-[minmax(0,1fr)_230px] gap-4">
+                <Schematic iSign={iSign} bSign={bSign} field={field} />
+                <div className="space-y-2">
+                  <Meter label="Hall voltage V_H" value={live.overCompliance ? "OVERLOAD" : signed(live.vhMv, 4)} testId="meter-vh" />
+                  <Meter label="Longitudinal voltage V_L" value={live.overCompliance ? "OVERLOAD" : signed(live.vlMv, 4)} testId="meter-vl" />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-3 gap-4 mt-4">
+                <Slider label="Stage temperature" unit="K" min={T_MIN} max={T_MAX} step={5} value={T} digits={0} onChange={setT} />
+                <Slider label="Current" unit="mA" min={0.1} max={10} step={0.1} value={current} digits={1} onChange={setCurrent} />
+                <Slider label="Magnetic field" unit="T" min={0} max={0.5} step={0.01} value={field} digits={2} onChange={setField} />
+              </div>
+
+              <div className="flex flex-wrap gap-2 mt-4">
+                <button className={SECONDARY} onClick={() => setISign((s) => (s === 1 ? -1 : 1))}><ArrowLeftRight size={13} /> Reverse current ({iSign > 0 ? "+" : "−"})</button>
+                <button className={SECONDARY} onClick={() => setBSign((s) => (s === 1 ? -1 : 1))}><Repeat size={13} /> Reverse field ({bSign > 0 ? "+" : "−"})</button>
+                <span className="flex-1" />
+                <button className={SECONDARY} disabled={Boolean(blocked) || !sets.length || field === 0} onClick={recordSet} title={sets.length ? undefined : "Record one full set by hand first"}>
+                  <Save size={13} /> Record all 4 polarities
+                </button>
+                <button className={PRIMARY} disabled={Boolean(blocked)} onClick={recordOne}><CircleDot size={13} /> Record reading</button>
+              </div>
+              {blocked ? (
+                <p role="status" className="mt-3 flex items-center gap-2 text-xs text-[var(--warn)]"><AlertTriangle size={14} /> {blocked}</p>
+              ) : !sets.length ? (
+                <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+                  Record the same T, I and B with all four combinations of current and field direction. After your first full set, one button can do all four.
+                </p>
+              ) : null}
+            </section>
+
+            <ReadingsCard run={run} />
+            <AnalysisCard sets={sets} run={run} sample={sample} />
+          </div>
+
+          <aside className="space-y-5">
+            <section className={CARD}>
+              <h2 className="text-sm font-semibold mb-3">Sample details</h2>
+              <Facts items={[["Thickness t", `${sample.tMm.toFixed(2)} mm ± 1%`], ["Width w", `${sample.wMm.toFixed(1)} mm`], ["Probe spacing L", `${sample.Lmm.toFixed(1)} mm`], ["Field calibration", "± 1%"]]} />
+            </section>
+
+            {session.mode === "explore" ? (
+              <section className={CARD}>
+                <h2 className="text-sm font-semibold mb-3">True values</h2>
+                <Facts
+                  items={[
+                    ["Material", HALL_MATERIALS[sample.material].label],
+                    ["Doping", `${sample.type}-type, ${sci(sample.N)} m⁻³`],
+                    ["Mobility at 80 K", `${majorityMobility(sample, 80).toPrecision(3)} m²/V·s`],
+                    ["Band gap", `${HALL_MATERIALS[sample.material].Eg} eV`],
+                    ["Probe misalignment", `${(sample.misFrac * 100).toFixed(0)}% of V_L`],
+                    ["Thermal offset in V_H", `${sample.thermalHallMv} mV`],
+                    ["Heating by the current", `${live.heatingK.toFixed(2)} K`],
+                  ]}
+                />
+                <p className="text-xs text-[var(--text-tertiary)] mt-3">Practise here, then switch to an unknown sample, where these are hidden.</p>
+              </section>
+            ) : locked ? (
+              <section className={CARD}>
+                <h2 className="text-sm font-semibold">Submitted</h2>
+                <p className="text-xs text-[var(--text-tertiary)] mt-1">Your score is below and in the Record Book.</p>
+              </section>
+            ) : (
+              <AnswerForm answers={answers} onChange={setAnswers} canSubmit={sets.length > 0} onSubmit={submit} />
+            )}
+          </aside>
+        </div>
+
+        {locked && session.mode === "unknown" && (
+          <div className="mt-5" data-testid="score">
+            <SubmittedScore run={run} rows={scoreRows} onReset={newUnknown} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function NumberField({
-  label,
-  value,
-  onChange,
-  unit,
-  step = "any",
-  min = 0,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  unit: string;
-  step?: number | string;
-  min?: number;
-}) {
+function SubmittedScore({ run, rows, onReset }: { run: LabRun | undefined; rows: ScoreRow[]; onReset: () => void }) {
+  if (!run?.score) return null;
+  return <RevealScore rows={rows} onReset={onReset} />;
+}
+
+function SectionTitle({ icon, title, note }: { icon: ReactNode; title: string; note?: string }) {
   return (
-    <label className="block">
-      <span className="flex justify-between gap-2 text-xs text-[var(--text-secondary)] mb-1">
-        <span>{label}</span><span className="text-[var(--text-quaternary)] font-data">{unit}</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <h2 className="flex items-center gap-2 text-sm font-semibold"><span className="text-[var(--accent)]">{icon}</span>{title}</h2>
+      {note && <span className="text-xs text-[var(--text-tertiary)]">{note}</span>}
+    </div>
+  );
+}
+
+function Facts({ items }: { items: Array<[string, string]> }) {
+  return (
+    <dl className="text-xs">
+      {items.map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[var(--border-soft)] last:border-0">
+          <dt className="text-[var(--text-tertiary)]">{k}</dt>
+          <dd className="text-right tabular-nums">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Array<[K, string]>; value: K; onChange: (key: K) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] p-1">
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${value === key ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Meter({ label, value, testId }: { label: string; value: string; testId: string }) {
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface-2)] px-3 py-2.5">
+      <div className="text-xs text-[var(--text-tertiary)]">{label}</div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-2">
+        <span data-testid={testId} className="text-xl font-semibold tabular-nums">{value}</span>
+        <span className="text-xs text-[var(--text-tertiary)]">mV</span>
+      </div>
+    </div>
+  );
+}
+
+function Slider({ label, unit, min, max, step, value, digits, onChange }: { label: string; unit: string; min: number; max: number; step: number; value: number; digits: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block text-xs">
+      <span className="flex justify-between mb-1.5">
+        <span className="text-[var(--text-secondary)]">{label}</span>
+        <span className="tabular-nums font-medium">{value.toFixed(digits)} {unit}</span>
       </span>
-      <input
-        type="number" min={min} step={step} value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-data text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-      />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
     </label>
   );
 }
 
-export default function HallEffectLab() {
-  const [sampleType, setSampleType] = useState<SampleType>("n");
-  const [values, setValues] = useState<HallValues>(DEFAULTS);
-  const [polarity, setPolarity] = useState<Polarity>("positive");
-  const [showFormula, setShowFormula] = useState(false);
-  const [sweepVariable, setSweepVariable] = useState<SweepVariable>("field");
+function Schematic({ iSign, bSign, field }: { iSign: 1 | -1; bSign: 1 | -1; field: number }) {
+  const marks = [70, 130, 190, 250, 310];
+  return (
+    <svg viewBox="0 0 380 170" role="img" aria-label={`Sample with current ${iSign > 0 ? "left to right" : "right to left"} and field ${field === 0 ? "off" : bSign > 0 ? "out of the page" : "into the page"}`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]">
+      <defs>
+        <marker id="hall-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--accent)" /></marker>
+      </defs>
+      <rect x="50" y="52" width="280" height="64" rx="3" fill="var(--bg-surface-2)" stroke="var(--text-tertiary)" />
+      {field > 0 && marks.map((x) => (
+        <g key={x} stroke="var(--text-tertiary)" fill="none" opacity={0.35 + field}>
+          <circle cx={x} cy="84" r="7" />
+          {bSign > 0 ? <circle cx={x} cy="84" r="1.8" fill="var(--text-tertiary)" /> : <path d={`M${x - 4.5} 79.5 l9 9 m0 -9 l-9 9`} />}
+        </g>
+      ))}
+      <path d={iSign > 0 ? "M14 84 H48" : "M48 84 H14"} stroke="var(--accent)" strokeWidth="2.5" markerEnd="url(#hall-arrow)" />
+      <path d={iSign > 0 ? "M332 84 H366" : "M366 84 H332"} stroke="var(--accent)" strokeWidth="2.5" markerEnd="url(#hall-arrow)" />
+      <g stroke="var(--text-secondary)" strokeWidth="1.5" fill="none">
+        <path d="M186 52 V26 M194 116 V144" />
+        <path d="M100 116 V144 M280 116 V144" />
+      </g>
+      <g fill="var(--text-secondary)" fontSize="11">
+        <text x="20" y="72" fill="var(--accent)">I</text>
+        <text x="186" y="19" textAnchor="middle">V_H −</text>
+        <text x="194" y="158" textAnchor="middle">V_H +</text>
+        <text x="100" y="158" textAnchor="middle">V_L +</text>
+        <text x="280" y="158" textAnchor="middle">V_L −</text>
+        <text x="330" y="44" textAnchor="end">{field === 0 ? "B off" : bSign > 0 ? "B out of page" : "B into page"}</text>
+      </g>
+    </svg>
+  );
+}
 
-  const result = useMemo(() => {
-    const { current: I, field: B, thickness: tMm, width: wMm, probeSpacing: Lmm, hallVoltage: vhUv, longitudinalVoltage: vlMv } = values;
-    const t = tMm * 1e-3;
-    const width = wMm * 1e-3;
-    const length = Lmm * 1e-3;
-    const vh = vhUv * 1e-6;
-    const vl = vlMv * 1e-3;
-    const signedVh = (polarity === "positive" ? 1 : -1) * vh;
-    const rh = (signedVh * t) / (I * B);
-    const resistivity = (vl / I) * (width * t) / length;
-    const density = 1 / (Math.abs(rh) * E);
-    const mobility = Math.abs(rh) / resistivity;
-    return { rh, resistivity, density, mobility, signedVh };
-  }, [values, polarity]);
+function ReadingsCard({ run }: { run: LabRun | undefined }) {
+  const readings = run?.readings ?? [];
+  return (
+    <section className={CARD}>
+      <SectionTitle icon={<ClipboardCheck size={16} />} title="Recorded readings" note={readings.length ? `${readings.length} saved in the Record Book` : undefined} />
+      {!run || !readings.length ? (
+        <p className="text-xs text-[var(--text-tertiary)]">Nothing recorded yet. Each reading you record is also written to your Record Book.</p>
+      ) : (
+        <div className="overflow-auto max-h-56">
+          <table className="w-full text-xs tabular-nums" data-testid="sim-readings">
+            <thead>
+              <tr className="text-right text-[var(--text-tertiary)] border-b border-[var(--border)]">
+                {["#", "T (K)", "I (mA)", "B (T)", "V_H (mV)", "V_L (mV)", ""].map((h, i) => <th key={i} className="py-1.5 pr-3 font-medium">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {[...readings].reverse().map((r) => (
+                <tr key={r.id} className={`text-right border-b border-[var(--border-soft)] ${r.excluded ? "line-through text-[var(--text-muted)]" : ""}`}>
+                  <td className="py-1.5 pr-3">{r.id}</td>
+                  <td className="py-1.5 pr-3">{r.values.T}</td>
+                  <td className="py-1.5 pr-3">{signed(r.values.I, 1)}</td>
+                  <td className="py-1.5 pr-3">{signed(r.values.B, 2)}</td>
+                  <td className="py-1.5 pr-3">{signed(r.values.VH, 4)}</td>
+                  <td className="py-1.5 pr-3">{signed(r.values.VL, 4)}</td>
+                  <td className="py-1.5">
+                    <button disabled={Boolean(run.submittedAt)} onClick={() => setExcluded(LAB, run.id, r.id, !r.excluded)} className="text-[var(--accent)] disabled:text-[var(--text-muted)]">
+                      {r.excluded ? "Use again" : "Exclude"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
-  const update = (key: keyof HallValues) => (value: number) =>
-    setValues((prev) => ({ ...prev, [key]: value }));
-  const polarityLabel = result.rh < 0 ? "negative Hall sign → n-type" : "positive Hall sign → p-type";
-  const hallLevel = Math.min(1, Math.max(0, values.hallVoltage / 35));
+interface PlotPoint {
+  x: number;
+  y: number;
+}
 
-  const sweepData = useMemo(() => {
-    const sign = polarity === "positive" ? 1 : -1;
-    const t = values.thickness * 1e-3;
-    const baseHall = Math.abs(result.rh);
-    const points = sweepVariable === "field"
-      ? Array.from({ length: 25 }, (_, index) => 0.05 + index * 0.05).map((B) => ({ x: B, label: B.toFixed(2), hallVoltage: sign * baseHall * values.current * 1e-3 * B / t * 1e6 }))
-      : sweepVariable === "current"
-        ? Array.from({ length: 25 }, (_, index) => 1 + index * 0.5).map((I) => ({ x: I, label: I.toFixed(1), hallVoltage: sign * baseHall * I * 1e-3 * values.field / t * 1e6 }))
-        : Array.from({ length: 25 }, (_, index) => 0.10 + index * 0.05).map((thickness) => ({ x: thickness, label: thickness.toFixed(2), hallVoltage: sign * baseHall * values.current * 1e-3 * values.field / (thickness * 1e-3) * 1e6 }));
-    return points;
-  }, [polarity, result.rh, sweepVariable, values]);
+const PLOTS: Record<PlotKind, { tab: string; x: string; y: string; hint: string; slopeUnit: string }> = {
+  field: {
+    tab: "Hall voltage vs I·B",
+    x: "I·B (mA·T)",
+    y: "V_H (mV)",
+    hint: "At one temperature, change the field or the current. The slope is R_H / t.",
+    slopeUnit: "V/(A·T)",
+  },
+  gap: {
+    tab: "Resistance vs 1/T",
+    x: "1000 / T (1/K)",
+    y: "ln(V_L / I in Ω)",
+    hint: "Choose the temperature range where conduction is intrinsic. There the slope equals E_g / (2000 k).",
+    slopeUnit: "K (per 1000/T)",
+  },
+  sign: {
+    tab: "Hall signal vs T",
+    x: "T (K)",
+    y: "V_H / (I·B) (V/(A·T))",
+    hint: "A flat region means a fixed carrier density. Look for where it ends, and for a change of sign.",
+    slopeUnit: "",
+  },
+};
 
-  const pythonCode = useMemo(() => `import numpy as np
-import matplotlib.pyplot as plt
+function AnalysisCard({ sets, run, sample }: { sets: ReturnType<typeof polaritySets>; run: LabRun | undefined; sample: HallSample }) {
+  const [plot, setPlot] = useState<PlotKind>("field");
+  const [fitT, setFitT] = useState<number | null>(null);
+  const [fromT, setFromT] = useState(400);
+  const [savedFor, setSavedFor] = useState("");
 
-e = 1.602176634e-19       # C
-I = ${values.current / 1000}      # A
-B = ${values.field}             # T
-t = ${values.thickness / 1000}       # m
-w = ${values.width / 1000}       # m
-L = ${values.probeSpacing / 1000}      # m
-VH = ${values.hallVoltage * 1e-6}    # V
-VL = ${values.longitudinalVoltage / 1000}   # V
+  const temps = [...new Set(sets.map((s) => s.T))];
+  const activeT = fitT !== null && temps.includes(fitT) ? fitT : temps[0];
 
-RH = VH*t/(I*B)
-n = 1/(e*abs(RH))
-rho = (VL/I)*(w*t/L)
-mu = abs(RH)/rho
+  const points: PlotPoint[] = sets
+    .filter((s) => plot !== "field" || s.T === activeT)
+    .map((s) =>
+      plot === "field" ? { x: s.I * s.B, y: s.vh } : plot === "gap" ? { x: 1000 / s.T, y: Math.log(Math.abs(s.vl / s.I)) } : { x: s.T, y: s.vh / (s.I * s.B) },
+    )
+    .sort((a, b) => a.x - b.x);
+  const fitPoints = plot === "gap" ? points.filter((p) => p.x <= 1000 / fromT + 1e-9) : points;
+  const distinct = new Set(fitPoints.map((p) => p.x.toFixed(6))).size;
+  const fit = plot === "sign" || distinct < 3 ? null : linearFit(fitPoints);
+  const line = fit ? [fitPoints[0], fitPoints[fitPoints.length - 1]].map((p) => ({ x: p.x, y: fit.slope * p.x + fit.intercept })) : [];
+  const signature = fit ? `${run?.id}|${plot}|${fit.slope}|${fitPoints.length}` : "";
+  const spec = PLOTS[plot];
+  const xs = points.map((p) => p.x);
+  const pad = Math.max((Math.max(...xs) - Math.min(...xs)) * 0.06, Math.max(...xs) * 0.02);
+  const xDomain: [number, number] = points.length ? [Math.min(...xs) - pad, Math.max(...xs) + pad] : [0, 1];
 
-B_sweep = np.linspace(0.05, 1.25, 100)
-VH_sweep = RH*I*B_sweep/t
-plt.plot(B_sweep, VH_sweep*1e6)
-plt.xlabel("Magnetic field B (T)")
-plt.ylabel("Predicted Hall voltage (microV)")
-plt.grid(True); plt.show()`, [values]);
-
-  function reset() {
-    setValues(DEFAULTS);
-    setSampleType("n");
-    setPolarity("positive");
+  function saveFit() {
+    if (!fit || !run) return;
+    const range = plot === "field" ? `T = ${activeT} K` : `T from ${fromT} K upwards`;
+    addAnalysis(LAB, run.id, `${spec.tab} (${range})`, [
+      { label: "Slope", value: `${fit.slope.toPrecision(5)} ± ${fit.slopeErr.toPrecision(2)} ${spec.slopeUnit}` },
+      { label: "Intercept", value: `${fit.intercept.toPrecision(4)} ± ${fit.interceptErr.toPrecision(2)}` },
+      { label: "Points", value: String(fitPoints.length) },
+      { label: "R²", value: fit.r2.toFixed(5) },
+    ]);
+    setSavedFor(signature);
   }
-
-  function exportCsv() {
-    const csv = [
-      "Hall coefficient experiment observation",
-      "quantity,value,unit",
-      `sample type,${sampleType}-type,—`,
-      `current,${values.current},mA`,
-      `magnetic field,${values.field},T`,
-      `wafer thickness,${values.thickness},mm`,
-      `wafer width,${values.width},mm`,
-      `probe spacing,${values.probeSpacing},mm`,
-      `Hall voltage,${values.hallVoltage},µV`,
-      `longitudinal voltage,${values.longitudinalVoltage},mV`,
-      `Hall coefficient,${result.rh},m³/C`,
-      `carrier density,${result.density},m⁻³`,
-      `resistivity,${result.resistivity},Ω·m`,
-      `mobility,${result.mobility},m²/V·s`,
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "hall-effect-observation.csv";
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-
-  const sweepTabs: Array<[SweepVariable, string]> = [
-    ["field", "B sweep"],
-    ["current", "I sweep"],
-    ["thickness", "t sweep"],
-  ];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] font-body">
-      <style>{`input[type=range]{accent-color:var(--accent)} .hall-electron{animation:hall-drift 2.8s linear infinite} @keyframes hall-drift{0%{transform:translateX(-10px);opacity:.2}15%{opacity:1}85%{opacity:1}100%{transform:translateX(190px);opacity:.2}}`}</style>
-      <div className="max-w-6xl mx-auto p-4 md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 text-[var(--accent)] text-xs font-data tracking-widest uppercase mb-1"><Magnet size={14} /> Virtual Hall Bench</div>
-            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Hall coefficient, carrier density &amp; mobility</h1>
-            <p className="text-sm text-[var(--text-tertiary)] mt-1 max-w-2xl">Measure the transverse Hall voltage of a semiconductor wafer and connect its sign and magnitude to the dominant charge carriers.</p>
-          </div>
-          <div className="text-right text-xs font-data text-[var(--text-quaternary)]"><div>SAMPLE HW-042</div><div className="text-[var(--accent)] mt-1">● LIVE ANALYSIS</div></div>
-        </div>
-
-        <div className="grid lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 space-y-5">
-            <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 font-medium"><Activity size={16} className="text-[var(--accent)]" /> Measurement workspace</div><div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{(["n", "p"] as const).map((type) => <button key={type} onClick={() => setSampleType(type)} className={`px-3 py-1 rounded-md text-xs font-data ${sampleType === type ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{type}-type wafer</button>)}</div></div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <NumberField label="Bias current, I" unit="mA" value={values.current} onChange={update("current")} step="0.1" />
-                <NumberField label="Magnetic flux density, B" unit="T" value={values.field} onChange={update("field")} step="0.01" />
-                <NumberField label="Wafer thickness, t" unit="mm" value={values.thickness} onChange={update("thickness")} step="0.01" />
-                <NumberField label="Wafer width, w" unit="mm" value={values.width} onChange={update("width")} step="0.1" />
-                <NumberField label="Longitudinal probe spacing, L" unit="mm" value={values.probeSpacing} onChange={update("probeSpacing")} step="0.1" />
-                <NumberField label="Longitudinal voltage, Vₗ" unit="mV" value={values.longitudinalVoltage} onChange={update("longitudinalVoltage")} step="0.1" />
-              </div>
-              <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface-2)] p-3">
-                <div className="flex flex-wrap justify-between items-center gap-3"><label className="text-xs text-[var(--text-secondary)]">Hall voltage, V<sub>H</sub> <span className="text-[var(--text-quaternary)]">(reverse field and use half-difference for best practice)</span></label><span className="font-data text-sm text-[var(--accent)]">{values.hallVoltage.toFixed(1)} µV</span></div>
-                <input type="range" min="1" max="35" step="0.1" value={values.hallVoltage} onChange={(event) => update("hallVoltage")(Number(event.target.value))} className="w-full mt-3" />
-                <div className="flex justify-between text-[10px] text-[var(--text-quaternary)] font-data mt-1"><span>1 µV</span><span>35 µV</span></div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 mt-4"><div className="text-xs text-[var(--text-tertiary)]">Measured V<sub>H</sub> terminal polarity</div><div className="flex gap-2">{(["positive", "negative"] as const).map((p) => <button key={p} onClick={() => setPolarity(p)} className={`px-3 py-1.5 rounded-lg text-xs border ${polarity === p ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10" : "border-[var(--border)] text-[var(--text-tertiary)]"}`}>{p === "positive" ? "+ V_H" : "− V_H"}</button>)}</div></div>
-            </section>
-
-            <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
-              <div className="flex items-center justify-between mb-3"><div className="flex items-center gap-2 font-medium"><Zap size={16} className="text-[var(--accent)]" /> Four-probe wafer view</div><span className="text-[10px] font-data text-[var(--text-quaternary)]">I → x · B ⊙ z · V<sub>H</sub> → y</span></div>
-              <div className="relative h-36 rounded-xl overflow-hidden border border-[var(--border)] bg-gradient-to-br from-slate-900 via-cyan-950/60 to-slate-900">
-                <div className="absolute inset-x-12 top-1/2 h-14 -translate-y-1/2 rounded-[45%] bg-cyan-500/15 border border-cyan-300/50 transition-all duration-300" style={{ boxShadow: "0 0 " + (18 + hallLevel * 35) + "px rgba(34,211,238," + (0.12 + hallLevel * 0.28) + ")" }} />
-                <div className="absolute left-16 right-16 top-1/2 h-12 -translate-y-1/2 rounded-[45%] transition-all duration-300" style={{ opacity: 0.25 + hallLevel * 0.75, background: "linear-gradient(90deg, rgba(251,191,36,.8) 0%, rgba(34,211,238,.08) 50%, rgba(251,113,133,.8) 100%)" }} />
-                <div className="absolute left-12 top-1/2 -translate-y-1/2 h-12 w-2 rounded-l-full bg-amber-300 transition-all duration-300" style={{ opacity: 0.25 + hallLevel * 0.75, transform: "translateY(-50%) scaleX(" + (0.7 + hallLevel * 1.8) + ")" }} />
-                <div className="absolute right-12 top-1/2 -translate-y-1/2 h-12 w-2 rounded-r-full bg-rose-300 transition-all duration-300" style={{ opacity: 0.25 + hallLevel * 0.75, transform: "translateY(-50%) scaleX(" + (0.7 + hallLevel * 1.8) + ")" }} />
-                <div className="absolute inset-x-16 top-1/2 -translate-y-1/2 flex justify-between text-[10px] font-data text-cyan-200"><span>● I+</span><span>● V₊ &nbsp;&nbsp; V₋ ●</span><span>● I−</span></div>
-                <div className="absolute left-24 top-[calc(50%-13px)] hall-electron text-amber-300 text-xs" style={{ animationDuration: (3.2 - hallLevel * 1.8) + "s" }}>e⁻</div><div className="absolute left-40 top-[calc(50%+13px)] hall-electron text-amber-300 text-xs" style={{ animationDelay: "-1.2s", animationDuration: (3.2 - hallLevel * 1.8) + "s" }}>e⁻</div>
-                <div className="absolute right-3 top-3 text-[10px] text-cyan-200 font-data">B = {values.field.toFixed(2)} T ⊙</div><div className="absolute bottom-3 left-3 text-[10px] text-amber-200 font-data">V_H = {polarity === "positive" ? "+" : "−"}{values.hallVoltage.toFixed(1)} µV · ΔV gradient {Math.round(hallLevel * 100)}%</div>
-              </div>
-              <div className="grid grid-cols-3 gap-2 mt-4"><Metric label="Hall sign" value={result.rh < 0 ? "−" : "+"} unit={polarityLabel} tone={result.rh < 0 ? "warn" : "accent"} /><Metric label="Dominant carrier" value={result.rh < 0 ? "electrons" : "holes"} unit="from Hall polarity" /><Metric label="Check" value="4 / 4" unit="quantities resolved" tone="good" /></div>
-            </section>
+    <section className={CARD}>
+      <SectionTitle icon={<Activity size={16} />} title="Analysis" note={`${sets.length} complete ${sets.length === 1 ? "set" : "sets"}`} />
+      {!sets.length ? (
+        <p className="text-xs text-[var(--text-tertiary)]">
+          A set is complete when all four polarities are recorded. The offsets then cancel: V_H = [V(+I,+B) − V(+I,−B) − V(−I,+B) + V(−I,−B)] / 4.
+        </p>
+      ) : (
+        <>
+          <div className="overflow-auto max-h-48 mb-4">
+            <table className="w-full text-xs tabular-nums" data-testid="sets">
+              <thead>
+                <tr className="text-right text-[var(--text-tertiary)] border-b border-[var(--border)]">
+                  {["T (K)", "I (mA)", "B (T)", "V_H, offsets removed (mV)", "V_L, offset removed (mV)"].map((h) => <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {sets.map((s) => (
+                  <tr key={s.key} className="text-right border-b border-[var(--border-soft)]">
+                    <td className="py-1.5 pr-3">{s.T}</td>
+                    <td className="py-1.5 pr-3">{s.I.toFixed(1)}</td>
+                    <td className="py-1.5 pr-3">{s.B.toFixed(2)}</td>
+                    <td className="py-1.5 pr-3">{signed(s.vh, 4)}</td>
+                    <td className="py-1.5 pr-3">{signed(s.vl, 4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          <aside className="space-y-5">
-            <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5"><div className="flex items-center gap-2 font-medium mb-4"><Gauge size={16} className="text-[var(--accent)]" /> Derived quantities</div><div className="space-y-2"><Metric label="Hall coefficient, R_H" value={result.rh.toExponential(3)} unit="m³ C⁻¹" /><Metric label="Carrier density, n" value={result.density.toExponential(3)} unit="m⁻³" /><Metric label="Resistivity, ρ" value={result.resistivity.toExponential(3)} unit="Ω m" /><Metric label="Mobility, μ" value={result.mobility.toExponential(3)} unit="m² V⁻¹ s⁻¹" /></div><button onClick={() => setShowFormula((prev) => !prev)} className="w-full mt-4 text-xs text-[var(--accent)] hover:text-[var(--accent-soft)]">{showFormula ? "Hide equations" : "Show equations"}</button>{showFormula && <div className="mt-3 p-3 rounded-lg bg-[var(--bg-surface-2)] text-[11px] font-data text-[var(--text-secondary)] leading-7">R_H = V_H t / IB<br />n = 1 / (e |R_H|)<br />ρ = (Vₗ/I) · wt/L<br />μ = |R_H| / ρ</div>}</section>
-            <section className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5"><div className="flex items-center gap-2 font-medium mb-3"><Sparkles size={16} className="text-[var(--accent)]" /> Experimental checklist</div><div className="space-y-3 text-xs text-[var(--text-tertiary)]"><div className="flex gap-2"><CheckCircle2 size={15} className="text-[var(--good)] shrink-0" /> Keep the current low to limit Joule heating.</div><div className="flex gap-2"><CheckCircle2 size={15} className="text-[var(--good)] shrink-0" /> Reverse B and average V<sub>H</sub> to remove offsets.</div><div className="flex gap-2"><CheckCircle2 size={15} className="text-[var(--good)] shrink-0" /> Record units before calculating powers of ten.</div></div></section>
-            <div className="flex gap-2"><button onClick={exportCsv} className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent)]"><Download size={14} /> Export CSV</button><button onClick={reset} title="Reset" className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 text-[var(--text-secondary)] hover:text-[var(--accent)]"><RotateCcw size={14} /></button></div>
-          </aside>
-        </div>
-
-        <section className="mt-5 bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-            <div><div className="flex items-center gap-2 font-medium"><Activity size={16} className="text-[var(--accent)]" /> Computational analysis</div><p className="text-xs text-[var(--text-quaternary)] mt-1">Sweep one input while the other measured quantities remain fixed. The chart is generated from the same equations used for the live result.</p></div>
-            <div className="flex gap-1 bg-[var(--bg-surface-2)] rounded-lg p-1">{sweepTabs.map(([key, label]) => <button key={key} onClick={() => setSweepVariable(key)} className={`px-2.5 py-1 rounded-md text-xs ${sweepVariable === key ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)]"}`}>{label}</button>)}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <Segmented label="Plot" options={(Object.keys(PLOTS) as PlotKind[]).map((k): [PlotKind, string] => [k, PLOTS[k].tab])} value={plot} onChange={setPlot} />
+            {plot === "field" && (
+              <label className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
+                Temperature
+                <select className={`${FIELD} w-auto py-1 text-xs`} value={activeT} onChange={(e) => setFitT(Number(e.target.value))}>
+                  {temps.map((t) => <option key={t} value={t}>{t} K</option>)}
+                </select>
+              </label>
+            )}
+            {plot === "gap" && (
+              <label className="flex items-center gap-2 text-xs text-[var(--text-tertiary)] whitespace-nowrap">
+                Fit from
+                <input type="number" min={T_MIN} max={T_MAX} step={5} value={fromT} onChange={(e) => setFromT(Math.max(T_MIN, Number(e.target.value) || T_MIN))} className={`${FIELD} w-20 py-1 text-xs`} />
+                K upwards
+              </label>
+            )}
           </div>
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5">
-            <div>
-              <ResponsiveContainer width="100%" height={290}>
-                <LineChart data={sweepData} margin={{ top: 8, right: 12, bottom: 22, left: 4 }}>
-                  <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="x" stroke="var(--text-muted)" tick={{ fill: "var(--text-quaternary)", fontSize: 10 }} label={{ value: sweepVariable === "field" ? "B (T)" : sweepVariable === "current" ? "I (mA)" : "t (mm)", position: "insideBottom", offset: -12, fill: "var(--text-quaternary)", fontSize: 11 }} />
-                  <YAxis stroke="var(--text-muted)" tick={{ fill: "var(--text-quaternary)", fontSize: 10 }} label={{ value: "V_H (µV)", angle: -90, position: "insideLeft", fill: "var(--text-quaternary)", fontSize: 11 }} />
-                  <Tooltip contentStyle={{ background: "var(--bg-surface-2)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 11 }} formatter={(value) => [`${Number(value).toFixed(2)} µV`, "predicted V_H"]} />
-                  <Line type="monotone" dataKey="hallVoltage" name="Predicted Hall voltage" stroke="var(--accent)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+          <p className="text-xs text-[var(--text-tertiary)] mb-2">{spec.hint}</p>
+
+          <ResponsiveContainer width="100%" height={270}>
+            <ScatterChart margin={{ top: 8, right: 16, bottom: 24, left: 12 }}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis type="number" dataKey="x" domain={xDomain} tickCount={6} stroke="var(--text-muted)" tick={{ fill: "var(--text-tertiary)", fontSize: 11 }} tickFormatter={(v: number) => String(+v.toPrecision(3))} label={{ value: spec.x, position: "insideBottom", offset: -14, fill: "var(--text-tertiary)", fontSize: 12 }} />
+              <YAxis type="number" dataKey="y" domain={["auto", "auto"]} width={64} stroke="var(--text-muted)" tick={{ fill: "var(--text-tertiary)", fontSize: 11 }} tickFormatter={(v: number) => String(+v.toPrecision(3))} label={{ value: spec.y, angle: -90, position: "insideLeft", dy: 50, fill: "var(--text-tertiary)", fontSize: 12 }} />
+              <Tooltip contentStyle={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} formatter={(v) => Number(v).toPrecision(5)} />
+              <Scatter data={points} fill="var(--accent)" isAnimationActive={false} />
+              {line.length > 0 && <Scatter data={line} line={{ stroke: "var(--warn)", strokeWidth: 2 }} shape={() => <g />} isAnimationActive={false} />}
+            </ScatterChart>
+          </ResponsiveContainer>
+
+          {plot !== "sign" && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface-2)] px-3 py-2.5">
+              {fit ? (
+                <span className="text-xs tabular-nums" data-testid="fit">
+                  Slope <strong>{fit.slope.toPrecision(5)} ± {fit.slopeErr.toPrecision(2)}</strong> {spec.slopeUnit}, R² = {fit.r2.toFixed(4)}, {fitPoints.length} points
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--text-tertiary)]">A fit needs at least three different {plot === "field" ? "values of I·B at this temperature" : "temperatures in the range"}.</span>
+              )}
+              <button className={SECONDARY} disabled={!fit || Boolean(run?.submittedAt) || savedFor === signature} onClick={saveFit}>
+                <Save size={13} /> {fit && savedFor === signature ? "Saved to record" : "Save fit to record"}
+              </button>
             </div>
-            <div className="rounded-xl bg-[var(--bg-surface-2)] border border-[var(--border)] overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border)]"><span className="text-xs font-medium text-[var(--text-secondary)]">Python / NumPy analysis</span><span className="text-[10px] font-data text-[var(--accent)]">REPRODUCIBLE</span></div>
-              <pre className="p-3 text-[10px] leading-relaxed font-data text-[var(--text-tertiary)] overflow-x-auto max-h-[290px]">{pythonCode}</pre>
+          )}
+          <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+            Work out the results yourself: R_H = slope × t, N = 1/(e|R_H|), ρ = (V_L / I) × (w t / L), μ = |R_H| / ρ. Here t = {sample.tMm.toFixed(2)} mm.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AnswerForm({ answers, onChange, canSubmit, onSubmit }: { answers: Answers; onChange: (a: Answers) => void; canSubmit: boolean; onSubmit: () => void }) {
+  const set = (key: keyof Answers, value: string) => onChange({ ...answers, [key]: value });
+  const numeric: Array<[keyof Answers, keyof Answers, string, string]> = [
+    ["N", "NErr", "Doping N (m⁻³)", "e.g. 4.2e20"],
+    ["mu", "muErr", "Mobility at 80 K (m²/V·s)", "e.g. 1.8"],
+    ["Eg", "EgErr", "Band gap (eV)", "e.g. 0.5"],
+  ];
+  return (
+    <section className={CARD}>
+      <h2 className="text-sm font-semibold mb-3">Your answers</h2>
+      <div className="space-y-3 text-xs text-[var(--text-tertiary)]">
+        <label className="block">
+          <span className="block mb-1">Material</span>
+          <select className={FIELD} value={answers.material} onChange={(e) => set("material", e.target.value)}>
+            <option value="">Choose</option>
+            {UNKNOWN_MATERIALS.map((m) => <option key={m} value={HALL_MATERIALS[m].label}>{HALL_MATERIALS[m].label}</option>)}
+          </select>
+        </label>
+        <label className="block">
+          <span className="block mb-1">Doping type</span>
+          <select className={FIELD} value={answers.type} onChange={(e) => set("type", e.target.value)}>
+            <option value="">Choose</option>
+            <option value="n-type">n-type</option>
+            <option value="p-type">p-type</option>
+          </select>
+        </label>
+        {numeric.map(([key, errKey, label, hint]) => (
+          <div key={key}>
+            <span className="block mb-1">{label}</span>
+            <div className="flex items-center gap-2">
+              <input aria-label={label} inputMode="decimal" className={FIELD} placeholder={hint} value={answers[key]} onChange={(e) => set(key, e.target.value)} />
+              <span aria-hidden="true">±</span>
+              <input aria-label={`${label} uncertainty`} inputMode="decimal" className={`${FIELD} max-w-24`} value={answers[errKey]} onChange={(e) => set(errKey, e.target.value)} />
             </div>
           </div>
-        </section>
+        ))}
+        <p>The ± is marked too: it must cover the true value without being needlessly large.</p>
+        <button className={`${PRIMARY} w-full`} disabled={!canSubmit} onClick={onSubmit}>Submit and show true values</button>
+        {!canSubmit && <p>Record at least one full set of readings first.</p>}
       </div>
-    </div>
+    </section>
   );
 }

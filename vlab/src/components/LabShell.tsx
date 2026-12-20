@@ -6,7 +6,8 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import RecordSheet from "./RecordSheet";
-import { RECORD_SCHEMAS } from "../content/recordSchemas";
+import RunRecord from "./RunRecord";
+import { RECORD_SCHEMAS, RUN_SCHEMAS } from "../content/recordSchemas";
 
 type TabId = "sim" | "docs" | "record" | "media";
 
@@ -28,8 +29,8 @@ export interface LabShellProps {
 
 /**
  * Wraps a lab's simulation component with shared Documentation, Record
- * Book, and Media tabs. The simulation itself never needs to know these
- * tabs exist.
+ * Book, and Media tabs. The simulation stays mounted while another tab is
+ * open, so looking at the Record Book never resets a running experiment.
  */
 export default function LabShell({ labId, docs, docsPdf, record, media = [], children }: LabShellProps) {
   const [tab, setTab] = useState<TabId>("sim");
@@ -55,7 +56,7 @@ export default function LabShell({ labId, docs, docsPdf, record, media = [], chi
         </div>
       </div>
 
-      {tab === "sim" && children}
+      <div className={tab === "sim" ? "" : "hidden"}>{children}</div>
 
       {tab === "docs" && (
         docsPdf ? (
@@ -64,22 +65,52 @@ export default function LabShell({ labId, docs, docsPdf, record, media = [], chi
           <MarkdownPanel content={docs} fallback="Documentation for this lab is coming soon." />
         )
       )}
-      {tab === "record" && (
-        <>
-          <MarkdownPanel content={record} fallback="A sample record book for this lab is coming soon." />
-          {labId && RECORD_SCHEMAS[labId] && (
-            <div className="max-w-4xl mx-auto px-6 md:px-10 pb-10">
-              <RecordSheet
-                schema={RECORD_SCHEMAS[labId]}
-                storageKey={`vlab:record:${labId}`}
-                logKey={`vlab:log:${labId}`}
-              />
-            </div>
-          )}
-        </>
-      )}
+      {tab === "record" && <RecordTab labId={labId} guide={record} onGoToSimulation={() => setTab("sim")} />}
       {tab === "media" && <MediaPanel files={media} />}
     </div>
+  );
+}
+
+/**
+ * Two parts: the student's own record, and the guide that says how to write one.
+ * Labs that don't record their readings yet keep the hand-filled sheet.
+ */
+function RecordTab({ labId, guide, onGoToSimulation }: { labId?: string; guide?: string; onGoToSimulation: () => void }) {
+  const [part, setPart] = useState<"mine" | "guide">("mine");
+  const runSchema = labId ? RUN_SCHEMAS[labId] : undefined;
+  const sheetSchema = labId ? RECORD_SCHEMAS[labId] : undefined;
+  const guidePanel = <MarkdownPanel content={guide} fallback="A record guide for this lab is coming soon." />;
+  if (!labId || (!runSchema && !sheetSchema)) return guidePanel;
+
+  return (
+    <>
+      <div className="max-w-5xl mx-auto px-4 md:px-6 pt-6 flex gap-5 border-b border-[var(--border)]" role="tablist" aria-label="Record Book">
+        {([["mine", "My record"], ["guide", "Guide and blank template"]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={part === id}
+            onClick={() => setPart(id)}
+            className={`pb-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              part === id ? "border-[var(--accent)] text-[var(--text-primary)]" : "border-transparent text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {part === "guide" ? (
+        guidePanel
+      ) : (
+        <div className="max-w-5xl mx-auto px-4 md:px-6 py-6">
+          {runSchema ? (
+            <RunRecord labId={labId} schema={runSchema} onGoToSimulation={onGoToSimulation} />
+          ) : (
+            sheetSchema && <RecordSheet schema={sheetSchema} storageKey={`vlab:record:${labId}`} logKey={`vlab:log:${labId}`} />
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

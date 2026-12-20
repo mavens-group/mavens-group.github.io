@@ -1,0 +1,141 @@
+// Turns one recorded run into files a student can hand in.
+import type { RunSchema } from "../content/recordSchemas";
+import type { LabRun, RunFact } from "./runStore";
+
+export interface StudentInfo {
+  name: string;
+  regNo: string;
+  course: string;
+}
+
+const STUDENT_KEY = "vlab:student";
+
+export function loadStudent(): StudentInfo {
+  const blank: StudentInfo = { name: "", regNo: "", course: "" };
+  try {
+    return { ...blank, ...(JSON.parse(localStorage.getItem(STUDENT_KEY) ?? "{}") as Partial<StudentInfo>) };
+  } catch {
+    return blank;
+  }
+}
+
+export function saveStudent(info: StudentInfo): void {
+  try {
+    localStorage.setItem(STUDENT_KEY, JSON.stringify(info));
+  } catch {
+    /* private mode: details last until the page is closed */
+  }
+}
+
+export const formatTime = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+
+type Block =
+  | { kind: "facts"; title: string; facts: RunFact[] }
+  | { kind: "table"; title: string; head: string[]; rows: string[][] }
+  | { kind: "text"; title: string; text: string };
+
+function blocks(schema: RunSchema, run: LabRun, student: StudentInfo): Block[] {
+  const out: Block[] = [
+    {
+      kind: "facts",
+      title: "Details",
+      facts: [
+        { label: "Student", value: student.name || "—" },
+        { label: "Registration no.", value: student.regNo || "—" },
+        { label: "Course / batch", value: student.course || "—" },
+        { label: "Run", value: `${run.number}: ${run.label}` },
+        { label: "Started", value: formatTime(run.startedAt) },
+        { label: "Submitted", value: run.submittedAt ? formatTime(run.submittedAt) : "not submitted" },
+        ...run.conditions,
+      ],
+    },
+    {
+      kind: "table",
+      title: "Recorded readings",
+      head: ["#", "Time", ...schema.columns.map((c) => c.label), "Status"],
+      rows: run.readings.map((r) => [
+        String(r.id),
+        new Date(r.t).toLocaleTimeString(),
+        ...schema.columns.map((c) => (r.values[c.key] ?? NaN).toFixed(c.digits)),
+        r.excluded ? `excluded: ${r.reason || "no reason given"}` : "used",
+      ]),
+    },
+    ...run.analyses.map((a): Block => ({ kind: "facts", title: `Saved analysis: ${a.title}`, facts: a.items })),
+  ];
+  if (run.score) {
+    out.push({
+      kind: "table",
+      title: `Submitted answers (score ${run.score.points} / ${run.score.max})`,
+      head: ["Quantity", "Answer", "±", "True value", "Error", "Points"],
+      rows: run.score.rows.map((r) => [r.quantity, r.studentDisplay, r.errDisplay, r.truthDisplay, r.errorPctDisplay, `${r.points}/${r.maxPoints}`]),
+    });
+  }
+  schema.sections.forEach((s) => out.push({ kind: "text", title: s.label, text: run.notes[s.key] || "(not filled in)" }));
+  return out;
+}
+
+const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+export function toMarkdown(schema: RunSchema, run: LabRun, student: StudentInfo): string {
+  const lines = [`# ${schema.title}`];
+  for (const b of blocks(schema, run, student)) {
+    lines.push("", `## ${b.title}`, "");
+    if (b.kind === "facts") b.facts.forEach((f) => lines.push(`- **${f.label}:** ${f.value}`));
+    else if (b.kind === "text") lines.push(b.text);
+    else {
+      lines.push(`| ${b.head.join(" | ")} |`, `|${b.head.map(() => "---").join("|")}|`);
+      b.rows.forEach((r) => lines.push(`| ${r.map(cell).join(" | ")} |`));
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function toCsv(schema: RunSchema, run: LabRun): string {
+  const quote = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const head = ["reading", "time", ...schema.columns.map((c) => c.label), "excluded", "reason"].map(quote).join(",");
+  const rows = run.readings.map((r) =>
+    [r.id, r.t, ...schema.columns.map((c) => r.values[c.key] ?? ""), r.excluded ? "yes" : "no", quote(r.reason ?? "")].join(","),
+  );
+  return `${[head, ...rows].join("\n")}\n`;
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function toHtml(schema: RunSchema, run: LabRun, student: StudentInfo): string {
+  const body = blocks(schema, run, student).map((b) => {
+    const title = `<h2>${esc(b.title)}</h2>`;
+    if (b.kind === "text") return `${title}<p class="text">${esc(b.text)}</p>`;
+    if (b.kind === "facts") return `${title}<table>${b.facts.map((f) => `<tr><th>${esc(f.label)}</th><td>${esc(f.value)}</td></tr>`).join("")}</table>`;
+    return `${title}<table><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows
+      .map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`)
+      .join("")}</tbody></table>`;
+  });
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(schema.title)}</title><style>
+body{font:11pt/1.45 Georgia,serif;margin:18mm 15mm;color:#111}h1{font-size:17pt}h2{font-size:12.5pt;margin:16pt 0 5pt;break-after:avoid}
+table{border-collapse:collapse;width:100%;font-size:9.5pt}th,td{border:1px solid #999;padding:3px 6px;text-align:left}tr{break-inside:avoid}.text{white-space:pre-wrap}
+</style></head><body><h1>${esc(schema.title)}</h1>${body.join("")}</body></html>`;
+}
+
+export function download(filename: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Print through a hidden frame, so the page itself needs no print styles. */
+export function printHtml(html: string): void {
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  frame.onload = () => {
+    const win = frame.contentWindow;
+    if (!win) return;
+    win.onafterprint = () => frame.remove();
+    win.focus();
+    win.print();
+  };
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+}
