@@ -7,8 +7,8 @@ title: 'Auditing machine-learning models and their training data with explainabi
 # If you created a profile for a user (e.g. the default `admin` user at `content/authors/admin/`),
 # write the username (folder name) here, and it will be replaced with their full name and linked to their profile.
 authors:
-- Mohammed Mahshook
-- Rudra Banerjee
+- Mahshook
+- Rudra
 
 # Author notes (such as 'Equal Contribution')
 # A YAML list of notes for each author in the above `authors` list
@@ -40,7 +40,7 @@ while remaining applicable to the far larger space of compositions for which no 
 _model audit_ reveals that the average _p_-valence descriptor becomes statistically entangled with Pt content --- a
 property of the learned representation rather than the physics; DFT confirms the consequence, a Pt-free compound
 HgOsPb₂ whose true SHC is nearly four times the prediction. The _data audit_ exposes a thirtyfold error in the
-\ce{HfC} training label, inherited undetectably by every black-box model trained on the same data. The protocol audits a
+HfC training label, inherited undetectably by every black-box model trained on the same data. The protocol audits a
 model and its training data for the cost of a few DFT calculations, wherever one element dominates the high-property regime.
 '
 
