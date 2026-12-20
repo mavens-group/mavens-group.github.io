@@ -10,7 +10,7 @@
     "qe-server": "node server/qe-server.mjs",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-framework.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

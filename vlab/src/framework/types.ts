@@ -1,0 +1,121 @@
+// What a lab may say. A lab describes its content with these types and nothing else:
+// layout, colour, type and spacing belong to the framework. In any text, an underscore
+// makes a subscript, as in "V_H".
+import type { RunScore } from "../utils/runStore";
+
+export type Control =
+  | { kind: "slider"; label: string; unit: string; min: number; max: number; step: number; digits: number; value: number; onChange: (value: number) => void }
+  | { kind: "menu"; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void }
+  | { kind: "switch"; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void }
+  | { kind: "entry"; label: string; unit?: string; placeholder?: string; value: string; onChange: (value: string) => void };
+
+export interface Action {
+  label: string;
+  onPress: () => void;
+  main?: boolean; // the one thing to do next
+  disabled?: boolean;
+  why?: string; // shown on hover when disabled
+}
+
+export interface Meter {
+  id: string;
+  label: string;
+  value: string;
+  unit: string;
+}
+
+export type Shape =
+  | { shape: "body"; x: number; y: number; w: number; h: number }
+  | { shape: "wire"; points: Array<[number, number]> }
+  | { shape: "arrow"; from: [number, number]; to: [number, number] }
+  | { shape: "fieldOut" | "fieldIn"; x: number; y: number; strength: number }
+  | { shape: "label"; x: number; y: number; text: string; align?: "start" | "middle" | "end"; strong?: boolean };
+
+export interface DiagramView {
+  width: number;
+  height: number;
+  description: string;
+  shapes: Shape[];
+}
+
+export interface PlotView {
+  mode: "points" | "line";
+  description: string;
+  xLabel: string;
+  yLabel: string;
+  points: Array<{ x: number; y: number }>;
+  xRange?: [number, number]; // otherwise taken from the data
+  xReversed?: boolean; // large values on the left, as for wavenumbers
+  fit?: { at: (x: number) => number; from: number; to: number };
+  window?: [number, number | null];
+  onPick?: (x: number) => void;
+}
+
+export interface Table {
+  id: string;
+  columns: string[];
+  rows: Array<{ id: string | number; cells: string[]; excluded?: boolean; action?: Action }>;
+}
+
+export interface StageView {
+  name: string;
+  visual: { kind: "diagram"; diagram: DiagramView } | { kind: "plot"; plot: PlotView } | { kind: "empty"; text: string };
+  meters?: Meter[];
+  controls: Control[];
+  actions: Action[];
+  message?: { tone: "hint" | "warning"; text: string };
+}
+
+export interface AnalysisView {
+  note?: string;
+  empty?: string; // shown instead of everything below
+  table?: Table;
+  views?: Extract<Control, { kind: "switch" }>;
+  controls?: Control[];
+  hint?: string;
+  plot?: PlotView;
+  result?: { lead: string; value: string; rest: string } | { missing: string };
+  save?: Action;
+  footnote?: string;
+}
+
+export interface FactGroup {
+  title: string;
+  facts: Array<[string, string]>;
+  note?: string;
+  folded?: boolean; // hidden until asked for
+}
+
+export interface AnswerField {
+  key: string; // the uncertainty is stored under `${key}Err`
+  label: string;
+  hint?: string;
+  options?: string[]; // a choice instead of a number with an uncertainty
+}
+
+export interface AnswersView {
+  fields: AnswerField[];
+  values: Record<string, string>;
+  onChange: (values: Record<string, string>) => void;
+  blocked?: string; // why the answers can't be submitted yet
+  onSubmit: () => void;
+}
+
+export interface SamplesView {
+  unknown: boolean;
+  onMode: (unknown: boolean) => void;
+  known: { label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void };
+  onNew: () => void;
+}
+
+export interface LabView {
+  title: string;
+  summary: string;
+  samples: SamplesView;
+  stage: StageView;
+  readings: { title: string; note?: string; empty: string; table: Table };
+  analysis: AnalysisView;
+  facts: FactGroup[];
+  answers?: AnswersView;
+  score?: RunScore;
+}

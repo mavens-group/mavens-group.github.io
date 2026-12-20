@@ -34,7 +34,8 @@ export function formatValue(column: RunColumn, value: number | string | undefine
   return typeof value === "number" && column.digits !== undefined ? value.toFixed(column.digits) : String(value);
 }
 
-const SERIES_COLOURS = ["#0d9488", "#d97706", "#7c3aed", "#2563eb", "#db2777", "#65a30d"];
+// Theme colours on the page; the fallbacks are for the printed report, which has no theme
+const SERIES_COLOURS = ["var(--series-1, #257de0)", "var(--series-2, #f47230)", "var(--series-3, #00b894)", "var(--series-4, #f2a600)", "var(--series-5, #ee7fac)", "var(--series-6, #008a17)", "var(--series-7, #6a4ce2)", "var(--series-8, #ec4647)"];
 
 /** The recorded spectra as an SVG, for both the Record Book and the printed report. */
 export function seriesSvg(schema: SeriesSchema, readings: RunReading[]): string {
@@ -45,21 +46,25 @@ export function seriesSvg(schema: SeriesSchema, readings: RunReading[]): string 
   const lo = Math.min(0, ...all);
   const hi = Math.max(...all);
   const count = Math.max(...shown.map((r) => r.series?.length ?? 0));
-  const px = (i: number) => left + (i / Math.max(count - 1, 1)) * (w - left - 10);
+  const right = 20;
+  const px = (i: number) => left + ((schema.reversed ? count - 1 - i : i) / Math.max(count - 1, 1)) * (w - left - right);
+  const grey = Math.max(0, shown.length - SERIES_COLOURS.length); // only the latest scans are coloured
+  const keyX = (k: number) => w - right - (shown.length - k) * 44;
   const py = (v: number) => h - bottom - ((v - lo) / (hi - lo || 1)) * (h - bottom - top);
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   const text = (x: number, y: number, s: string, anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="11" fill="currentColor">${s}</text>`;
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Recorded spectra">
-<path d="M${left} ${top}V${h - bottom}H${w - 10}" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+<path d="M${left} ${top}V${h - bottom}H${w - right}" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
 ${ticks.map((f) => text(px(f * (count - 1)), h - bottom + 15, String(Math.round(schema.x0 + f * (count - 1) * schema.dx)))).join("")}
 ${ticks.map((f) => text(left - 6, py(lo + f * (hi - lo)) + 4, (lo + f * (hi - lo)).toFixed(1), "end")).join("")}
 ${text((w + left) / 2, h - 6, schema.xLabel)}
 ${text(left, 12, schema.yLabel, "start")}
 ${shown
   .map((r, k) => {
-    const colour = SERIES_COLOURS[k % SERIES_COLOURS.length];
+    const colour = SERIES_COLOURS[k - grey] ?? "currentColor";
+    const faint = k < grey ? ' stroke-opacity="0.35"' : "";
     const d = (r.series ?? []).map((v, i) => `${i ? "L" : "M"}${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join("");
-    return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.4"${r.excluded ? ' stroke-dasharray="3 3"' : ""}/><text x="${w - 12 - (shown.length - 1 - k) * 30}" y="12" text-anchor="end" font-size="11" font-weight="600" fill="${colour}">#${r.id}</text>`;
+    return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.5"${faint}${r.excluded ? ' stroke-dasharray="3 3"' : ""}/>${k < grey ? "" : `<line x1="${keyX(k)}" x2="${keyX(k) + 14}" y1="8" y2="8" stroke="${colour}" stroke-width="2"/>${text(keyX(k) + 18, 12, `#${r.id}`, "start")}`}`;
   })
   .join("")}
 </svg>`;

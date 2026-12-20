@@ -1,0 +1,93 @@
+import { useRef, type MouseEvent } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { PlotView } from "./types";
+import { Rich } from "./parts";
+
+/** Round tick values (1, 2 or 5 times a power of ten) covering a range. */
+function ticksFor(lo: number, hi: number, count: number): number[] {
+  const raw = (hi - lo) / count || 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? raw;
+  const out: number[] = [];
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k += 1) out.push(Number((k * step).toPrecision(12)));
+  return out;
+}
+
+const AXIS = { stroke: "var(--plot-axis)", tickLine: false, tick: { fill: "var(--text-tertiary)", fontSize: 12 } } as const;
+const show = (v: number) => String(Number(v.toPrecision(5))).replace("-", "−");
+
+interface TipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{ dataKey?: unknown; value?: unknown }>;
+  label?: unknown;
+}
+
+export default function Plot({ plot }: { plot: PlotView }) {
+  const box = useRef<HTMLDivElement>(null);
+  const xs = plot.points.map((p) => p.x);
+  const ys = plot.points.map((p) => p.y);
+  const pad = (lo: number, hi: number, part: number): [number, number] => {
+    const gap = (hi - lo || Math.abs(hi) || 1) * part;
+    return [lo - gap, hi + gap];
+  };
+  const xRange = plot.xRange ?? pad(Math.min(...xs), Math.max(...xs), 0.05);
+  const inView = plot.xRange ? ys.filter((_, i) => xs[i] >= xRange[0] && xs[i] <= xRange[1]) : ys;
+  const yRange = pad(Math.min(...inView), Math.max(...inView), 0.08);
+  const { fit } = plot;
+  const onLine = (x: number) => (fit ? fit.at(x) : null);
+  const visible = plot.points.filter((p) => p.x >= xRange[0] && p.x <= xRange[1]);
+  const data: Array<{ x: number; y: number | null; fit: number | null }> = visible.map((p) => ({ ...p, fit: fit && p.x >= fit.from - 1e-9 && p.x <= fit.to + 1e-9 ? onLine(p.x) : null }));
+  if (fit && plot.mode === "points") {
+    // Run the line a little past its points, or closely spaced points would hide it
+    const past = (xRange[1] - xRange[0]) * 0.035;
+    for (const x of [fit.from - past, fit.to + past]) data.push({ x, y: null, fit: onLine(x) });
+    data.sort((a, b) => a.x - b.x);
+  }
+
+  function pick(event: MouseEvent) {
+    const grid = box.current?.querySelector(".recharts-cartesian-grid")?.getBoundingClientRect();
+    if (!plot.onPick || !grid?.width || event.clientX < grid.left || event.clientX > grid.right) return;
+    const across = (event.clientX - grid.left) / grid.width;
+    plot.onPick(xRange[0] + (plot.xReversed ? 1 - across : across) * (xRange[1] - xRange[0]));
+  }
+
+  const tip = ({ active, payload, label }: TipProps) =>
+    active && payload?.length ? (
+      <div className="fw-tip">
+        {payload.filter((p) => p.value != null).map((p) => (
+          <div key={String(p.dataKey)}><i className={p.dataKey === "fit" ? "fw-key-fit" : "fw-key-data"} /><strong>{show(Number(p.value))}</strong> {p.dataKey === "fit" ? "fit" : ""}</div>
+        ))}
+        <span><Rich text={plot.xLabel} />: {show(Number(label))}</span>
+      </div>
+    ) : null;
+
+  return (
+    <figure className="fw-plot" aria-label={plot.description}>
+      <figcaption>
+        <span><Rich text={plot.yLabel} /></span>
+        {fit && <span className="fw-legend"><i className="fw-key-data" /> Data <i className="fw-key-fit" /> Fit</span>}
+      </figcaption>
+      <div ref={box} className={plot.onPick ? "fw-pickable" : undefined} onClick={pick}>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="var(--plot-grid)" vertical={false} />
+            <XAxis dataKey="x" type="number" domain={xRange} reversed={plot.xReversed} allowDataOverflow ticks={ticksFor(xRange[0], xRange[1], 7)} tickFormatter={show} {...AXIS} />
+            <YAxis type="number" domain={yRange} allowDataOverflow ticks={ticksFor(yRange[0], yRange[1], 5)} tickFormatter={show} width={52} {...AXIS} axisLine={false} />
+            <Tooltip content={tip} cursor={{ stroke: "var(--plot-axis)" }} isAnimationActive={false} />
+            {plot.window && <ReferenceArea x1={plot.window[0]} x2={plot.window[1] ?? plot.window[0] + (xRange[1] - xRange[0]) * 0.003} fill="var(--plot-fit)" fillOpacity={0.12} />}
+            <Line
+              dataKey="y"
+              stroke={plot.mode === "line" ? "var(--plot-data)" : "none"}
+              strokeWidth={2}
+              dot={plot.mode === "line" ? false : { r: 5, fill: "var(--plot-data)", stroke: "var(--plot-surface)", strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: "var(--plot-data)", stroke: "var(--plot-surface)", strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+            <Line dataKey="fit" stroke="var(--plot-fit)" strokeWidth={2} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="fw-x-label"><Rich text={plot.xLabel} /></div>
+    </figure>
+  );
+}

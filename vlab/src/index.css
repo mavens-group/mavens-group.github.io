@@ -1,23 +1,19 @@
 @import "tailwindcss";
 @import "./theme/theme.css";
+@import "./framework/framework.css";
 
-/* Theme tokens need a value before React mounts and sets data-theme,
-   otherwise there's a flash of unstyled/wrong-color content on first paint. */
-html {
-  color-scheme: dark;
+/* One typeface for the whole suite: the reader's own system font */
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-html:not([data-theme]),
-[data-theme="dark"] {
-  background: #020617;
-}
+body { background: var(--bg-canvas); color: var(--text-primary); }
+button:not(:disabled) { cursor: pointer; }
 
-/* Safety net: nothing in this app should intentionally cause the whole
-   page to scroll horizontally (only specific containers like the header
-   and tab bar do, via their own overflow-x:auto). This guards against
-   any element that overflows its container on a narrow screen dragging
-   the entire page into horizontal scroll instead of just wrapping/
-   clipping locally. */
-html, body, #root {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
+/* Pages not yet converted to the framework still name their own fonts. Remove with the last of them. */
+.font-body, .font-display, .font-data, .font-mono { font-family: inherit !important; }
+.font-data, .font-mono { font-variant-numeric: tabular-nums; }
+pre, pre.font-data, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace !important; }
+
+/* Nothing may push the page sideways. "clip" keeps the sticky top bar working. */
+html, body, #root { max-width: 100vw; overflow-x: clip; }

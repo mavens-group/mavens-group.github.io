@@ -1,5 +1,17 @@
 # Virtual Lab Suite
 
+## Adding or changing a lab
+
+`src/framework` owns the whole look: layout, type, colour, plots, tables and forms. A lab in `src/labs` is a plain `.ts` file with one hook that returns a `LabView` (see `src/framework/types.ts`): what to show, never how it looks. `src/labs/hall.ts` is the example to copy.
+
+1. Put the physics in `src/utils/<lab>.ts` as pure functions.
+2. Describe the page in `src/labs/<lab>.ts`, using `useLabSession` for samples, recording and submitting.
+3. Add it to `src/labs/registry.ts`, and its record columns to `RUN_SCHEMAS`.
+
+`npm run lint` fails if a lab file contains markup, colours or styles. If a lab needs something new, add it to the framework so that every lab gets it.
+
+Labs still in `src/components` have not been converted yet.
+
 ## Running the Quantum ESPRESSO lab
 
 The Quantum ESPRESSO demonstration is fully static and includes precomputed Quantum ESPRESSO 7.5 SCF eigenvalues, DOS curves, and portable input files for all four molecules. Clicking Run loads the matching stored data, so it works in GitLab Pages without `pw.x` or pseudopotentials on the web host.

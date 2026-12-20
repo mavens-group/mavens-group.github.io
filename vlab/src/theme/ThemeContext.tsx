@@ -15,7 +15,8 @@ const MODE_KEY = "vlab-theme-mode";
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>(() => {
     const stored = localStorage.getItem(MODE_KEY);
-    return stored === "light" ? "light" : "dark";
+    if (stored === "light" || stored === "dark") return stored;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
 
   useEffect(() => {

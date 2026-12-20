@@ -1,0 +1,170 @@
+import { useId, type CSSProperties } from "react";
+import type { Action, AnswersView, Control, DiagramView, FactGroup, Table } from "./types";
+import type { RunScore } from "../utils/runStore";
+
+/** Plain text in which "V_H" becomes V with a subscript H. */
+export function Rich({ text }: { text: string }) {
+  const parts = text.split(/(?<=[A-Za-zρμν])_([A-Za-z0-9]+)/g);
+  return <>{parts.map((part, i) => (i % 2 ? <sub key={i}>{part}</sub> : part))}</>;
+}
+
+export function Button({ action }: { action: Action }) {
+  return (
+    <button type="button" className={`fw-button ${action.main ? "fw-button-main" : ""}`} disabled={action.disabled} title={action.disabled ? action.why : undefined} onClick={action.onPress}>
+      <Rich text={action.label} />
+    </button>
+  );
+}
+
+export function ControlView({ control }: { control: Control }) {
+  const id = useId();
+  if (control.kind === "slider") {
+    const filled = ((control.value - control.min) / (control.max - control.min)) * 100;
+    return (
+      <div className="fw-control">
+        <div className="fw-control-head">
+          <label htmlFor={id}><Rich text={control.label} /></label>
+          <output htmlFor={id}>{control.value.toFixed(control.digits)} {control.unit}</output>
+        </div>
+        <input id={id} type="range" className="fw-slider" style={{ "--filled": `${filled}%` } as CSSProperties} min={control.min} max={control.max} step={control.step} value={control.value} onChange={(e) => control.onChange(Number(e.target.value))} />
+      </div>
+    );
+  }
+  if (control.kind === "switch") {
+    return (
+      <div role="group" aria-label={control.label} className="fw-switch">
+        {control.options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={o.value === control.value} onClick={() => control.onChange(o.value)}><Rich text={o.label} /></button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="fw-control fw-control-inline">
+      <label htmlFor={id}><Rich text={control.label} /></label>
+      {control.kind === "menu" ? (
+        <select id={id} className="fw-field" value={control.value} onChange={(e) => control.onChange(e.target.value)}>
+          {control.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      ) : (
+        <input id={id} className="fw-field fw-field-short" inputMode="decimal" placeholder={control.placeholder} value={control.value} onChange={(e) => control.onChange(e.target.value)} />
+      )}
+      {control.kind === "entry" && control.unit && <span>{control.unit}</span>}
+    </div>
+  );
+}
+
+/** Columns of words read from the left; columns of numbers line up on the right. */
+const isWords = (cells: string[]) => {
+  const filled = cells.filter((c) => c && c !== "—");
+  return filled.length > 0 && filled.every((c) => /^\p{L}/u.test(c));
+};
+
+export function DataTable({ table }: { table: Table }) {
+  const side = table.columns.map((_, i) => (isWords(table.rows.map((r) => r.cells[i] ?? "")) ? "fw-words" : undefined));
+  return (
+    <div className="fw-table-scroll">
+      <table className="fw-table" data-testid={table.id}>
+        <thead>
+          <tr>{table.columns.map((c, i) => <th key={c} scope="col" className={side[i]}><Rich text={c} /></th>)}{table.rows.some((r) => r.action) && <th aria-label="Action" />}</tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r) => (
+            <tr key={r.id} className={r.excluded ? "fw-excluded" : undefined}>
+              {r.cells.map((c, i) => <td key={i} className={side[i]}>{c}</td>)}
+              {r.action && <td><button type="button" className="fw-link" disabled={r.action.disabled} onClick={r.action.onPress}>{r.action.label}</button></td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Facts({ group }: { group: FactGroup }) {
+  const body = (
+    <>
+      <dl className="fw-facts">
+        {group.facts.map(([k, v]) => <div key={k}><dt><Rich text={k} /></dt><dd><Rich text={v} /></dd></div>)}
+      </dl>
+      {group.note && <p className="fw-small">{group.note}</p>}
+    </>
+  );
+  return group.folded ? (
+    <details className="fw-fold"><summary>{group.title}</summary>{body}</details>
+  ) : (
+    <section><h2 className="fw-heading">{group.title}</h2>{body}</section>
+  );
+}
+
+export function Answers({ view }: { view: AnswersView }) {
+  const set = (key: string, value: string) => view.onChange({ ...view.values, [key]: value });
+  return (
+    <section>
+      <h2 className="fw-heading">Your answers</h2>
+      <div className="fw-answers">
+        {view.fields.map((f) =>
+          f.options ? (
+            <label key={f.key}>
+              <span><Rich text={f.label} /></span>
+              <select aria-label={f.label} className="fw-field" value={view.values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)}>
+                <option value="">Choose</option>
+                {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </label>
+          ) : (
+            <div key={f.key}>
+              <span><Rich text={f.label} /></span>
+              <div className="fw-value-pair">
+                <input aria-label={f.label} className="fw-field" inputMode="decimal" placeholder={f.hint} value={view.values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} />
+                <span aria-hidden="true">±</span>
+                <input aria-label={`${f.label} uncertainty`} className="fw-field" inputMode="decimal" value={view.values[`${f.key}Err`] ?? ""} onChange={(e) => set(`${f.key}Err`, e.target.value)} />
+              </div>
+            </div>
+          ),
+        )}
+        <p className="fw-small">Give each ± as one standard error. It earns its mark if the true value lies within two of them and it is not needlessly large.</p>
+        <Button action={{ label: "Submit and show true values", main: true, disabled: Boolean(view.blocked), why: view.blocked, onPress: view.onSubmit }} />
+        {view.blocked && <p className="fw-small">{view.blocked}</p>}
+      </div>
+    </section>
+  );
+}
+
+export function ScoreTable({ score, id }: { score: RunScore; id: string }) {
+  return (
+    <DataTable
+      table={{
+        id,
+        columns: ["Quantity", "Your answer", "±", "True value", "Error", "Points"],
+        rows: score.rows.map((r) => ({ id: r.quantity, cells: [r.quantity, r.studentDisplay, r.errDisplay, r.truthDisplay, r.errorPctDisplay, `${r.points} of ${r.maxPoints}`] })),
+      }}
+    />
+  );
+}
+
+export function Diagram({ diagram }: { diagram: DiagramView }) {
+  const arrow = useId();
+  return (
+    <svg className="fw-diagram" viewBox={`0 0 ${diagram.width} ${diagram.height}`} role="img" aria-label={diagram.description}>
+      <defs><marker id={arrow} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path className="fw-arrow-head" d="M0 0 10 5 0 10z" /></marker></defs>
+      {diagram.shapes.map((s, i) => {
+        switch (s.shape) {
+          case "body": return <rect key={i} className="fw-body" x={s.x} y={s.y} width={s.w} height={s.h} rx="4" />;
+          case "wire": return <polyline key={i} className="fw-wire" points={s.points.map((p) => p.join()).join(" ")} />;
+          case "arrow": return <line key={i} className="fw-arrow" x1={s.from[0]} y1={s.from[1]} x2={s.to[0]} y2={s.to[1]} markerEnd={`url(#${arrow})`} />;
+          case "label": {
+            const [head, sub, ...tail] = s.text.split(/_([A-Za-z0-9]+)/);
+            return <text key={i} className={s.strong ? "fw-label-strong" : "fw-label"} x={s.x} y={s.y} textAnchor={s.align ?? "middle"}>{head}{sub && <tspan dy="3" fontSize="75%">{sub}</tspan>}{sub && <tspan dy="-3">{tail.join("")}</tspan>}</text>;
+          }
+          default: return (
+            <g key={i} className="fw-field-mark" opacity={0.3 + 0.7 * s.strength}>
+              <circle cx={s.x} cy={s.y} r="7" />
+              {s.shape === "fieldOut" ? <circle className="fw-dot" cx={s.x} cy={s.y} r="1.8" /> : <path d={`M${s.x - 4.5} ${s.y - 4.5}l9 9m0-9l-9 9`} />}
+            </g>
+          );
+        }
+      })}
+    </svg>
+  );
+}

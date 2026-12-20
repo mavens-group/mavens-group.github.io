@@ -80,6 +80,7 @@ export interface SeriesSchema {
   dx: number;
   xLabel: string;
   yLabel: string;
+  reversed?: boolean; // large values on the left
 }
 
 export interface RunSchema {
@@ -113,6 +114,27 @@ export const RUN_SCHEMAS: Record<string, RunSchema> = {
       { key: "conclusion", label: "6. Conclusion", placeholder: "Phase, purity, size, strain and lattice parameter, each with its uncertainty." },
     ],
   },
+  ftir: {
+    title: "ATR-FTIR Record Book",
+    columns: [
+      { key: "what", label: "Recorded" },
+      { key: "centre", label: "Centre (cm⁻¹)", digits: 1 },
+      { key: "centreErr", label: "±", digits: 1 },
+      { key: "width", label: "Width (cm⁻¹)", digits: 1 },
+      { key: "area", label: "Area (cm⁻¹)", digits: 3 },
+      { key: "areaErr", label: "± ", digits: 3 },
+      { key: "assignment", label: "Assignment" },
+    ],
+    series: { x0: 400, dx: 2, xLabel: "Wavenumber (cm⁻¹)", yLabel: "Detector signal", reversed: true },
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "What will you identify and measure?" },
+      { key: "settings", label: "2. Choice of settings", placeholder: "Why this resolution and number of scans? When did you take the background? Did you dry the sample, and what changed?" },
+      { key: "evidence", label: "3. Evidence", placeholder: "Which bands are present, which expected ones are absent, and what does each rule in or out?" },
+      { key: "alternative", label: "4. Strongest alternative", placeholder: "Which other molecule came closest, and which observation excludes it?" },
+      { key: "coverage", label: "5. Coverage", placeholder: "Areas, positions and strengths used, with the calculation and its uncertainty. Why a ratio and not a height?" },
+      { key: "conclusion", label: "6. Conclusion", placeholder: "Oxide, surface molecule and coverage, with your confidence in each." },
+    ],
+  },
   uvvis: {
     title: "UV-Vis Record Book",
     columns: [
@@ -143,7 +165,7 @@ export const RUN_SCHEMAS: Record<string, RunSchema> = {
     sections: [
       { key: "aim", label: "1. Aim", placeholder: "What will you determine, and how well do you need to know it?" },
       { key: "plan", label: "2. Choice of settings", placeholder: "Why these currents, fields and temperatures? How did you limit heating and cancel the offsets?" },
-      { key: "calculation", label: "3. Calculation", placeholder: "Show R_H, N, resistivity, mobility and band gap worked out from your own slopes, with units." },
+      { key: "calculation", label: "3. Calculation", placeholder: "Show the Hall coefficient, doping, resistivity, mobility and band gap worked out from your own slopes, with units." },
       { key: "uncertainty", label: "4. Uncertainty", placeholder: "Combine the slope error with the thickness and field calibration. Which term dominates?" },
       { key: "discussion", label: "5. Discussion", placeholder: "Where does conduction become intrinsic? Did the Hall sign change, and why?" },
       { key: "conclusion", label: "6. Conclusion", placeholder: "State each result with its uncertainty." },

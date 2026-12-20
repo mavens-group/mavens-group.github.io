@@ -13,80 +13,115 @@
    ========================================================================== */
 
 [data-theme="dark"] {
-  --bg-canvas: #020617;      /* page background            (was slate-950) */
-  --bg-surface: #0f172a;     /* card background             (was slate-900) */
-  --bg-surface-2: #1e293b;   /* nested / hover background   (was slate-800) */
-  --border: #1e293b;         /* card / divider border       (was slate-800) */
-  --border-soft: rgba(30, 41, 59, 0.6);
+  color-scheme: dark;
+  --bg-canvas: #0d0f12;
+  --bg-surface: #16191e;
+  --bg-surface-2: #21252c;
+  --bg-raised: #2b3038; /* fields, selected switch, tooltips */
+  --border: #2b3038;
+  --border-soft: #21252c;
 
-  --text-primary: #f8fafc;   /* headings, key values        (was slate-50/100) */
-  --text-secondary: #cbd5e1; /* card labels                 (was slate-300) */
-  --text-tertiary: #94a3b8;  /* body / captions             (was slate-400) */
-  --text-quaternary: #64748b;/* de-emphasized                (was slate-500) */
-  --text-muted: #475569;     /* faint / disabled            (was slate-600) */
-
-  --text-on-accent: #020617; /* text sitting on a solid accent background */
-  --text-on-warn: #020617;
+  --text-primary: #f2f3f7;
+  --text-secondary: #cdd0d8;
+  --text-tertiary: #a0a5b0;
+  --text-quaternary: #858b97;
+  --text-muted: #6b717d;
+  --text-on-accent: #003063;
+  --text-on-warn: #231500;
   --shadow-color: 0deg 0% 0%;
 
-  /* fixed accent — teal */
-  --accent: #2dd4bf;
-  --accent-soft: #5eead4;
-  --accent-strong: #14b8a6;
-  --accent-glow: rgba(45, 212, 191, 0.15);
+  /* the main MAVENs site's primary colour, and the only accent */
+  --accent: #a9c7ff;
+  --accent-soft: #c3d7ff;
+  --accent-strong: #c3d7ff;
+  --accent-glow: rgba(169, 199, 255, 0.15);
 
-  /* fixed semantic status colors */
-  --warn: #fbbf24;      /* amber-400 */
-  --warn-strong: #f59e0b;
-  --warn-soft: rgba(251, 191, 36, 0.15);
-  --danger: #fb7185;    /* rose-400 */
-  --danger-soft: rgba(251, 113, 133, 0.15);
-  --danger-border: rgba(159, 18, 57, 0.5);
-  --success: #34d399;   /* emerald-400 */
-  --success-border: rgba(6, 95, 70, 0.5);
+  --warn: #f5b544;
+  --warn-strong: #f5b544;
+  --warn-text: #f5b544;
+  --warn-soft: rgba(245, 181, 68, 0.14);
+  --danger: #fb8b97;
+  --danger-soft: rgba(251, 139, 151, 0.14);
+  --danger-border: rgba(251, 139, 151, 0.35);
+  --success: #5fd39a;
+  --success-border: rgba(95, 211, 154, 0.35);
 
-  /* a bright, mode-inverted "neutral" chip — used where a control needs to
-     read as neutral/selected without borrowing the accent or warn color */
-  --surface-inverse: #f1f5f9;
+  --surface-inverse: #f2f3f7;
   --surface-inverse-hover: #ffffff;
-  --text-on-inverse: #020617;
+  --text-on-inverse: #0d0f12;
+
+  /* checked as a pair for colour-blind readers */
+  --plot-data: #4a8ff0;
+  --plot-fit: #d4703f;
+  --plot-grid: #262b33;
+  --plot-axis: #434953;
+  --plot-surface: #0d0f12;
+
+  /* several recorded spectra in one picture: fixed order, never reused */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
 }
 
 [data-theme="light"] {
-  --bg-canvas: #f1f5f9;      /* slate-100 */
-  --bg-surface: #ffffff;
-  --bg-surface-2: #f1f5f9;   /* slate-100 */
-  --border: #e2e8f0;         /* slate-200 */
-  --border-soft: rgba(226, 232, 240, 0.8);
+  color-scheme: light;
+  --bg-canvas: #ffffff;
+  --bg-surface: #f5f6f8;
+  --bg-surface-2: #eaecf0;
+  --bg-raised: #ffffff; /* fields, selected switch, tooltips */
+  --border: #dcdfe5;
+  --border-soft: #eaecf0;
 
-  --text-primary: #0f172a;   /* slate-900 */
-  --text-secondary: #334155; /* slate-700 */
-  --text-tertiary: #64748b;  /* slate-500 */
-  --text-quaternary: #94a3b8;/* slate-400 */
-  --text-muted: #94a3b8;     /* slate-400 */
-
-  --text-on-accent: #f8fafc;
-  --text-on-warn: #451a03;
+  --text-primary: #191c21;
+  --text-secondary: #3d424b;
+  --text-tertiary: #5c626d;
+  --text-quaternary: #6d737f;
+  --text-muted: #8b919c;
+  --text-on-accent: #ffffff;
+  --text-on-warn: #ffffff;
   --shadow-color: 220deg 40% 60%;
 
-  /* fixed accent — requested blue-grey */
-  --accent: #37474f;
-  --accent-soft: #546e7a;
-  --accent-strong: #263238;
-  --accent-glow: rgba(55, 71, 79, 0.15);
+  /* the main MAVENs site's primary colour, and the only accent */
+  --accent: #005db7;
+  --accent-soft: #1a6fc4;
+  --accent-strong: #004a94;
+  --accent-glow: rgba(0, 93, 183, 0.14);
 
-  --warn: #d97706;      /* amber-600 */
+  --warn: #b45309;
   --warn-strong: #b45309;
-  --warn-soft: rgba(217, 119, 6, 0.12);
-  --danger: #e11d48;    /* rose-600 */
-  --danger-soft: rgba(225, 29, 72, 0.1);
-  --danger-border: rgba(225, 29, 72, 0.3);
-  --success: #059669;   /* emerald-600 */
-  --success-border: rgba(5, 150, 105, 0.35);
+  --warn-text: #93430a;
+  --warn-soft: rgba(180, 83, 9, 0.1);
+  --danger: #c81e3f;
+  --danger-soft: rgba(200, 30, 63, 0.08);
+  --danger-border: rgba(200, 30, 63, 0.3);
+  --success: #047857;
+  --success-border: rgba(4, 120, 87, 0.35);
 
-  --surface-inverse: #0f172a;
-  --surface-inverse-hover: #1e293b;
-  --text-on-inverse: #f8fafc;
+  --surface-inverse: #191c21;
+  --surface-inverse-hover: #3d424b;
+  --text-on-inverse: #ffffff;
+
+  /* checked as a pair for colour-blind readers */
+  --plot-data: #005db7;
+  --plot-fit: #c2571f;
+  --plot-grid: #eaecf0;
+  --plot-axis: #c3c8d1;
+  --plot-surface: #ffffff;
+
+  /* several recorded spectra in one picture: fixed order, never reused */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -103,9 +138,9 @@
   margin-top: 1.6em;
   margin-bottom: 0.6em;
 }
-.prose-lab h1 { font-size: 1.5rem; margin-top: 0; }
-.prose-lab h2 { font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4em; }
-.prose-lab h3 { font-size: 1.05rem; color: var(--accent); }
+.prose-lab h1 { font-size: 2.125rem; letter-spacing: -0.025em; line-height: 1.15; margin-top: 0; }
+.prose-lab h2 { font-size: 1.375rem; letter-spacing: -0.015em; }
+.prose-lab h3 { font-size: 1.05rem; }
 .prose-lab p { margin: 0.9em 0; }
 .prose-lab ul, .prose-lab ol { margin: 0.9em 0; padding-left: 1.4em; }
 .prose-lab li { margin: 0.3em 0; }

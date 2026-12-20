@@ -1,72 +1,65 @@
-# Sample Record Book — ATR-FTIR
+# Writing your ATR-FTIR record
 
-*This is a worked example of a completed record. Use it as a reference for
-the level of detail and layout expected in your own submitted record.*
+Your scans, fitted bands and score go into **My record** by themselves. This guide covers what you add, and shows a worked example.
 
-**Sample ID:** MO-cap-unknown-03
-**Operator:** P. Sarvanan
-**Technique (simulated):** ATR-FTIR, 400–4000 cm⁻¹
-**Mode:** Unknown sample
+## What to add
 
-## 1. Objective
+| Section | What to write |
+|---|---|
+| Aim | What you will identify and measure |
+| Choice of settings | Resolution, number of scans, the background, and what drying changed |
+| Evidence | Bands present **and** bands absent, and what each rules in or out |
+| Strongest alternative | The closest other molecule, and the observation that excludes it |
+| Coverage | The two bands used, the calculation and its uncertainty |
+| Conclusion | Each result with your confidence in it |
 
-Identify the capping agent and metal-oxide core of an unlabelled
-nanoparticle sample from its simulated ATR-FTIR spectrum.
+A missing band counts as evidence only if the noise was low enough to have shown it.
 
-## 2. Observed bands
+## Worked example: PVP on ZnO
 
-Positions were read with the cursor on the digitised minimum. Uncertainty: ±5 cm⁻¹ for
-sharp bands, ±30 cm⁻¹ for the broad O–H/N–H band (baseline- and overlap-limited).
-Noise level on the flat 1700–2700 cm⁻¹ region: about 0.5 % T peak-to-peak.
-
-| Band (cm⁻¹) | Assignment | Present? |
-|---|---|---|
-| 3300–3500 (centre 3400 ± 30) | O–H / N–H stretch, broad | Yes — broad, overlapping |
-| 2840–2980 | C–H stretch (alkyl) | Weak |
-| 1630–1680 | C=O stretch (amide I) | No — nothing above the 0.5 % T noise |
-| 1540–1580 (1580 ± 5) | Amide II (N–H bend) | Yes |
-| 1000–1150 (1050 ± 5) | C–O (ring) stretch | Yes — dominant |
-| 460 ± 5 | M–O lattice stretch | Yes |
-
-## 3. Reasoning
-
-- Broad overlapping O–H/N–H with **no distinct carbonyl (amide I)** band
-  rules out PVP.
-- A strong C–O ring band near 1050 cm⁻¹ **together with** an amide-II
-  N–H bend near 1580 cm⁻¹ is characteristic of a polysaccharide backbone
-  rather than a simple polyether (PEG) or surfactant (CTAB).
-- The lattice band near 460 cm⁻¹ is consistent with a ZnO core rather
-  than CeO₂ (~545 cm⁻¹), TiO₂ (~495 cm⁻¹), or Fe₃O₄ (~575 cm⁻¹).
-
-## 4. Evidence classification and uncertainty
+### Evidence
 
 | Observation | Class | Why |
 |---|---|---|
-| No amide I band at 1630–1680 cm⁻¹ | **Diagnostic** | Every amide-containing capping agent (PVP) shows one; its absence is above the noise level, and the ATR depth at 1650 cm⁻¹ (≈ 1.2 µm) is sufficient to detect it |
-| Strong C–O ring band at 1050 cm⁻¹ together with amide II at 1580 cm⁻¹ | **Diagnostic** (as a pair) | Together they point to a polysaccharide with amino groups; neither alone is conclusive |
-| Broad O–H/N–H at 3400 cm⁻¹ | Non-diagnostic | Present for PVP (adsorbed water), PEG, chitosan |
-| Weak C–H at 2900 cm⁻¹ | Supporting | Compatible with chitosan, but also with every other organic cap |
-| Band at 460 ± 5 cm⁻¹ | Supporting | Broad M–O lattice band; separates ZnO from TiO₂ (≈ 495) only if its position is trusted to better than ≈ 20 cm⁻¹ |
+| Strong band at 1660 cm⁻¹, still there after drying | Diagnostic | Amide I. Water at 1640 cm⁻¹ would have gone |
+| No band near 1580 cm⁻¹ | Diagnostic | Excludes chitosan, which also has amide I |
+| No strong band near 1050 to 1100 cm⁻¹ | Supporting | Against PEG and chitosan |
+| Weak C–H near 2950 cm⁻¹ | Not diagnostic | Every organic molecule has one |
+| Band at 460 cm⁻¹ | Diagnostic | Within 12 cm⁻¹ of ZnO only |
 
-**Intensity caveat.** ATR depth at 460 cm⁻¹ (≈ 4 µm) is about six times that at 3000 cm⁻¹ (≈ 0.7 µm). The M–O band is therefore exaggerated relative to the O–H and C–H bands, and the relative intensities were not used in the assignment.
+**Strongest alternative:** chitosan. It would need bands at 1580 and 1050 cm⁻¹, and neither is there.
 
-**Strongest alternative ruled out.** PVP + ZnO: would require a carbonyl band near 1650 cm⁻¹, which was not observed. Confidence in the capping-agent assignment: high (a diagnostic absence plus a diagnostic pair). Confidence in the oxide assignment: moderate (single broad band).
+### Coverage
 
-## 5. Conclusion
+Both bands come from the same scan of the dried sample.
 
-The unknown sample is assessed as **chitosan-capped ZnO** nanoparticles.
+| Band | Area $A$ (cm⁻¹) | Position (cm⁻¹) | Strength $S$ |
+|---|---:|---:|---:|
+| PVP | 3.46 | 1660 | 11.58 |
+| ZnO | 10.30 | 460 | 6.81 |
 
-## 6. Reflection
+$$
+\theta=\frac{3.46\times1.660/11.58}{10.30\times0.460/6.81}=0.71.
+$$
 
-The absence of a clear carbonyl band was the deciding clue here — it's
-easy to over-focus on which bands are present and forget that a missing
-band can be just as diagnostic.
+The fit errors of the two areas are about 1 % each. Repeating the measurement with a fresh loading moved the result by about 0.02, so $\theta=0.71\pm0.02$ of a full layer. The true value was 0.70.
 
-## 7. Submission quality check
+### Conclusion
 
-- Attach the exported measured-band CSV.
-- Include at least two organic-region observations and one lattice-region observation.
-- State both the capping-agent and oxide-core hypotheses before disclosure.
-- Separate direct evidence from supporting evidence and identify a plausible alternative that was ruled out.
-- State the position uncertainty of each band class and the noise level used to call a band "absent".
-- Classify each observation as diagnostic, supporting or non-diagnostic, and give a confidence for each of the two assignments.
+ZnO nanoparticles covered with PVP, 0.71 ± 0.02 of a layer. Confidence is high for PVP (one diagnostic band and one diagnostic absence) and good for ZnO (one broad band).
+
+## Blank template
+
+| Band (cm⁻¹) | Width (cm⁻¹) | Area (cm⁻¹) | Assignment | Class of evidence |
+|---:|---:|---:|---|---|
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+
+| Quantity | Value | Uncertainty |
+|---|---:|---:|
+| Surface molecule | | — |
+| Oxide | | — |
+| Oxide band position (cm⁻¹) | | |
+| Coverage (of a layer) | | |

@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="src/assets/mavens-inline.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MAVENs VL</title>
+    <title>MAVENs Virtual Lab</title>
+    <script>
+      // Set the theme before the first paint
+      try {
+        var saved = localStorage.getItem("vlab-theme-mode");
+        document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

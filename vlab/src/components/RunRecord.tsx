@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FlaskConical, Lock, Printer, Trash2 } from "lucide-react";
+import { Rich, ScoreTable } from "../framework/parts";
 import type { RunSchema } from "../content/recordSchemas";
 import { deleteRun, isRecordSaved, setExcluded, setNote, useRunBook, type LabRun } from "../utils/runStore";
 import { download, formatTime, formatValue, loadStudent, printHtml, saveStudent, seriesSvg, toCsv, toSeriesCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
 
-const CARD = "bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4";
-const INPUT =
-  "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]";
-const BUTTON =
-  "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors";
+const CARD = "fw-panel";
+const INPUT = "fw-field";
+const BUTTON = "fw-button inline-flex items-center gap-1.5";
 
 export interface RunRecordProps {
   labId: string;
@@ -161,7 +160,7 @@ function ReadingsTable({ labId, schema, run }: { labId: string; schema: RunSchem
             <tr className="text-left text-[var(--text-tertiary)] border-b border-[var(--border)]">
               <th className="py-1.5 pr-3 font-medium">#</th>
               <th className="py-1.5 pr-3 font-medium">Time</th>
-              {schema.columns.map((c) => <th key={c.key} className="py-1.5 pr-3 font-medium text-right whitespace-nowrap">{c.label}</th>)}
+              {schema.columns.map((c) => <th key={c.key} className={`py-1.5 pr-3 font-medium whitespace-nowrap ${c.digits === undefined ? "" : "text-right"}`}><Rich text={c.label} /></th>)}
               <th className="py-1.5 pl-3 font-medium">Status</th>
             </tr>
           </thead>
@@ -171,7 +170,7 @@ function ReadingsTable({ labId, schema, run }: { labId: string; schema: RunSchem
                 <td className="py-1.5 pr-3">{r.id}</td>
                 <td className="py-1.5 pr-3 whitespace-nowrap">{new Date(r.t).toLocaleTimeString()}</td>
                 {schema.columns.map((c) => (
-                  <td key={c.key} className={`py-1.5 pr-3 text-right ${r.excluded ? "line-through" : ""}`}>{formatValue(c, r.values[c.key])}</td>
+                  <td key={c.key} className={`py-1.5 pr-3 ${c.digits === undefined ? "" : "text-right"} ${r.excluded ? "line-through" : ""}`}>{formatValue(c, r.values[c.key])}</td>
                 ))}
                 <td className="py-1 pl-3">
                   <div className="flex items-center gap-2">
@@ -207,25 +206,8 @@ function ScoreCard({ run }: { run: LabRun }) {
   if (!run.score) return null;
   return (
     <div className={CARD} data-testid="record-score">
-      <h3 className="text-sm font-medium text-[var(--text-secondary)] mb-2">
-        Submitted answers: {run.score.points} / {run.score.max}
-      </h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs tabular-nums">
-          <thead>
-            <tr className="text-left text-[var(--text-tertiary)] border-b border-[var(--border)]">
-              {["Quantity", "Your answer", "±", "True value", "Error", "Points"].map((h) => <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {run.score.rows.map((r) => (
-              <tr key={r.quantity} className="border-b border-[var(--border-soft)] text-[var(--text-primary)]">
-                {[r.quantity, r.studentDisplay, r.errDisplay, r.truthDisplay, r.errorPctDisplay, `${r.points}/${r.maxPoints}`].map((v, i) => <td key={i} className="py-1.5 pr-3">{v}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h3 className="text-sm font-medium text-[var(--text-secondary)] mb-2">Submitted answers: {run.score.points} / {run.score.max}</h3>
+      <ScoreTable score={run.score} id="record-score-table" />
     </div>
   );
 }

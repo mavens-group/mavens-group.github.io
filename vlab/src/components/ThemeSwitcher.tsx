@@ -7,8 +7,9 @@ export default function ThemeSwitcher() {
   return (
     <button
       onClick={toggleMode}
+      aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       title={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
+      className="fw-round"
     >
       {mode === "dark" ? <Moon size={15} /> : <Sun size={15} />}
     </button>

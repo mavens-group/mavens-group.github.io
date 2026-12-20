@@ -1,6 +1,6 @@
 # ATR-FTIR Spectroscopy
 
-*Graduate-level reference notes. This lab simulates an ATR-FTIR spectrum (400–4000 cm⁻¹) of a metal-oxide nanoparticle capped with an organic surfactant/polymer, and is meant to build systematic band-assignment and evidence-based reasoning, not to substitute for a normal-mode calculation.*
+*You record spectra of oxide nanoparticles on a virtual diamond ATR spectrometer, identify the oxide and the molecule on its surface, and measure how much of the surface is covered.*
 
 ## 1. Introduction to Infrared Spectroscopy
 
@@ -84,19 +84,30 @@ Attenuated Total Reflectance (ATR) is a sampling technique that measures changes
 
 ## 7. Using This Virtual Lab
 
-*   **Explore Mode:** Choose a metal oxide and a capping agent to visually observe realistic band overlap in the combined spectrum.
-*   **Unknown Mode:** Assign specific bands on an unlabelled spectrum using the functional-group reference table, decide on the capping agent and oxide core, and then reveal the answer.
-*   **Process of Elimination:** Build your analytical reasoning by evaluating both the presence and absence of structural bands together.
+1. Start with a **known sample** to learn the spectra, then switch to an **unknown sample**.
+2. Scan the **clean crystal** and press **Record scan**. This is the background. Use the same resolution for the sample.
+3. Scan the sample as received, then dried, and record both. Compare them near 3400 and 1640 cm⁻¹.
+4. In the analysis, choose a region and click the top of a band to fit it. Fit close neighbours, such as 2924 and 2854 cm⁻¹, together.
+5. Assign each band and press **Record band**.
+6. Identify the surface molecule from its whole set of bands, and from the bands that are missing.
+7. Identify the oxide from its band below 700 cm⁻¹.
+8. Calculate the coverage from two bands **of the same scan** (section 9.4), and submit.
 
-### Evidence-first unknown-sample algorithm
+Your scans, bands and score are kept in **Record Book → My record**.
 
-1. Measure at least three absorption minima, including one below 700 cm⁻¹ when a metal-oxide core assignment is required.
-2. Classify bands as organic-group evidence, lattice evidence, or non-diagnostic overlap.
-3. Form a capping-agent hypothesis from a **set** of bands and missing expected bands; no single broad O–H/N–H feature is decisive.
-4. Form a core hypothesis from the M–O region, while noting that this band alone is broad and should be treated as supporting evidence.
-5. Record both hypotheses before revealing the answer, then export the measured-band table for the record book.
+### Bands of the surface molecules
 
-The unknown mode deliberately hides both the organic capping agent and the oxide core. It is therefore an identification exercise, not merely a functional-group lookup.
+Positions vary by a few cm⁻¹ from sample to sample. The strongest band is in bold.
+
+| Molecule | Bands (cm⁻¹) | What to look for |
+|---|---|---|
+| PVP | **1660**, 2950, 1425, 1290 | Amide I, with no amide II band near 1580 |
+| PEG | **1100**, 2880, 1460, 1350, broad 3400 | Ether C–O–C, with no band between 1500 and 1800 |
+| Oleic acid (as oleate) | **2924**, 2854, 3006, 1550, 1440 | Carboxylate pair, and a weak =C–H band above 3000 |
+| CTAB | **2918**, 2850, 1475, 950 | Strong C–H, with no carboxylate pair |
+| Chitosan | **1050**, 1580, 1650, 2870, broad 3350 | Ring C–O together with amide I and II |
+
+Moisture adds a broad band near 3400 cm⁻¹ and another at 1640 cm⁻¹, which hides or imitates amide I.
 
 ## 8. Band positions from first principles
 
@@ -170,6 +181,16 @@ An ATR correction multiplies the intensity at each wavenumber by roughly $\overl
 
 In transmission, $A=\varepsilon\,l\,c$ with a known path length $l$. In ATR the effective path length $l_{\mathrm{eff}}$ depends on $d_p$, on the number of reflections $N$, on the polarisation and on how well the sample contacts the crystal. Absolute concentrations therefore need a calibration with standards measured on the same accessory with the same contact pressure. **Ratios** of two bands in the same spectrum are more transferable than absolute absorbances, provided the correction for $d_p$ is applied.
 
+### 9.4 Coverage from a ratio
+
+Pressing the powder onto the crystal again changes the contact, and with it the height of every band in the spectrum. The *ratio* of two bands in one scan does not change. For a surface band $s$ and the oxide band $o$, with areas $A$, positions $\overline\nu$ and strengths $S$ quoted for a full layer,
+
+$$
+\theta=\frac{A_s\,\overline\nu_s/S_s}{A_o\,\overline\nu_o/S_o}.
+$$
+
+Multiplying each area by $\overline\nu$ removes the $1/\overline\nu$ dependence of the probe depth. Use areas rather than heights: a coarse resolution lowers and widens a band but leaves its area unchanged.
+
 ## 10. Resolution, sampling and signal-to-noise
 
 - **Resolution.** The spectral resolution is approximately $\Delta\overline{\nu}\approx1/\delta_{\max}$, where $\delta_{\max}$ is the maximum optical path difference. A resolution of 4 cm⁻¹ needs $\delta_{\max}\approx0.25$ cm. Condensed-phase bands are typically 10–100 cm⁻¹ wide, so 4 cm⁻¹ is more than sufficient and finer resolution mainly adds noise.
@@ -211,9 +232,9 @@ Practical rules for the record:
 
 ## 13. Limitations of This Simulation
 
-*(Note: State these limitations in any formal lab report)*
+State these in any formal report.
 
-*   No ATR-depth corrections, Christiansen effects, or Fresnel/dispersion artifacts are actively modeled.
-*   No baseline drift, atmospheric CO₂, or H₂O vapor interferences are included.
-*   No overtone bands, combination bands, or Fermi resonance are modeled.
-*   Band positions and peak depths are representative, literature-typical values chosen primarily for teaching rather than being computed via DFT normal-mode analysis.
+- The probe depth varies as $1/\overline\nu$, but dispersion effects that shift and distort strong ATR bands are left out.
+- Every band is a single Gaussian. Overtones, combination bands and Fermi resonance are not modelled.
+- The shell is assumed to be much thinner than the probe depth, so band areas are proportional to coverage.
+- Positions and strengths are typical teaching values, not calculated or measured ones.
