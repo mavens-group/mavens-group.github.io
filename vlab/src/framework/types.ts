@@ -1,6 +1,6 @@
 // What a lab may say. A lab describes its content with these types and nothing else:
 // layout, colour, type and spacing belong to the framework. In any text, an underscore
-// makes a subscript, as in "V_H".
+// makes a subscript, as in "V_H", and a caret a superscript, as in "x^2".
 import type { RunScore } from "../utils/runStore";
 
 export type Control =
@@ -47,20 +47,25 @@ export interface PlotView {
   xRange?: [number, number]; // otherwise taken from the data
   xReversed?: boolean; // large values on the left, as for wavenumbers
   fit?: { at: (x: number) => number; from: number; to: number };
-  window?: [number, number | null];
+  window?: [number, number];
+  marks?: number[]; // places picked but not yet used
+  sticks?: { label: string; items: Array<{ x: number; height: number; name: string }> }; // a reference pattern, heights from 0 to 1
   onPick?: (x: number) => void;
 }
 
 export interface Table {
   id: string;
   columns: string[];
-  rows: Array<{ id: string | number; cells: string[]; excluded?: boolean; action?: Action }>;
+  rows: Array<{ id: string | number; cells: string[]; excluded?: boolean; action?: Action; choice?: { column: number; label: string; options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void } }>;
 }
+
+export type Result = { lead: string; value: string; rest: string } | { missing: string };
 
 export interface StageView {
   name: string;
   visual: { kind: "diagram"; diagram: DiagramView } | { kind: "plot"; plot: PlotView } | { kind: "empty"; text: string };
   meters?: Meter[];
+  result?: Result; // what was just read off the plot; the actions then sit beside it
   controls: Control[];
   actions: Action[];
   message?: { tone: "hint" | "warning"; text: string };
@@ -74,7 +79,7 @@ export interface AnalysisView {
   controls?: Control[];
   hint?: string;
   plot?: PlotView;
-  result?: { lead: string; value: string; rest: string } | { missing: string };
+  result?: Result;
   save?: Action;
   footnote?: string;
 }
@@ -109,7 +114,6 @@ export interface SamplesView {
 }
 
 export interface LabView {
-  title: string;
   summary: string;
   samples: SamplesView;
   stage: StageView;

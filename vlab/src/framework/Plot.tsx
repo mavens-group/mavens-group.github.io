@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PlotView } from "./types";
 import { Rich } from "./parts";
 
@@ -14,7 +14,7 @@ function ticksFor(lo: number, hi: number, count: number): number[] {
 }
 
 const AXIS = { stroke: "var(--plot-axis)", tickLine: false, tick: { fill: "var(--text-tertiary)", fontSize: 12 } } as const;
-const show = (v: number) => String(Number(v.toPrecision(5))).replace("-", "−");
+const show = (v: number) => (Math.abs(v) >= 10000 ? Math.round(v).toLocaleString("en") : String(Number(v.toPrecision(5)))).replace("-", "−");
 
 interface TipProps {
   active?: boolean;
@@ -74,7 +74,8 @@ export default function Plot({ plot }: { plot: PlotView }) {
             <XAxis dataKey="x" type="number" domain={xRange} reversed={plot.xReversed} allowDataOverflow ticks={ticksFor(xRange[0], xRange[1], 7)} tickFormatter={show} {...AXIS} />
             <YAxis type="number" domain={yRange} allowDataOverflow ticks={ticksFor(yRange[0], yRange[1], 5)} tickFormatter={show} width={52} {...AXIS} axisLine={false} />
             <Tooltip content={tip} cursor={{ stroke: "var(--plot-axis)" }} isAnimationActive={false} />
-            {plot.window && <ReferenceArea x1={plot.window[0]} x2={plot.window[1] ?? plot.window[0] + (xRange[1] - xRange[0]) * 0.003} fill="var(--plot-fit)" fillOpacity={0.12} />}
+            {plot.window && <ReferenceArea x1={plot.window[0]} x2={plot.window[1]} fill="var(--plot-fit)" fillOpacity={0.12} />}
+            {plot.marks?.map((x) => <ReferenceLine key={x} x={x} stroke="var(--plot-fit)" strokeWidth={1.5} />)}
             <Line
               dataKey="y"
               stroke={plot.mode === "line" ? "var(--plot-data)" : "none"}
@@ -87,6 +88,17 @@ export default function Plot({ plot }: { plot: PlotView }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {plot.sticks && (
+        <div className="fw-sticks">
+          <svg viewBox="0 0 1000 30" preserveAspectRatio="none" role="img" aria-label={plot.sticks.label}>
+            {plot.sticks.items.map((s) => {
+              const x = ((s.x - xRange[0]) / (xRange[1] - xRange[0])) * 1000;
+              return <line key={s.name} x1={x} x2={x} y1={30} y2={30 - 28 * s.height}><title>{s.name}</title></line>;
+            })}
+          </svg>
+          <span>{plot.sticks.label}</span>
+        </div>
+      )}
       <div className="fw-x-label"><Rich text={plot.xLabel} /></div>
     </figure>
   );

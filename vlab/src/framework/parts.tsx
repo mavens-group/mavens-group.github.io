@@ -1,11 +1,11 @@
 import { useId, type CSSProperties } from "react";
-import type { Action, AnswersView, Control, DiagramView, FactGroup, Table } from "./types";
+import type { Action, AnswersView, Control, DiagramView, FactGroup, Result, Table } from "./types";
 import type { RunScore } from "../utils/runStore";
 
-/** Plain text in which "V_H" becomes V with a subscript H. */
+/** Plain text in which "V_H" gets a subscript and "x^2" a superscript. */
 export function Rich({ text }: { text: string }) {
-  const parts = text.split(/(?<=[A-Za-zρμν])_([A-Za-z0-9]+)/g);
-  return <>{parts.map((part, i) => (i % 2 ? <sub key={i}>{part}</sub> : part))}</>;
+  const parts = text.split(/((?<=[A-Za-zρμν])_[A-Za-z0-9]+|\^[0-9½−]+)/g);
+  return <>{parts.map((part, i) => (i % 2 === 0 ? part : part[0] === "_" ? <sub key={i}>{part.slice(1)}</sub> : <sup key={i}>{part.slice(1)}</sup>))}</>;
 }
 
 export function Button({ action }: { action: Action }) {
@@ -71,12 +71,34 @@ export function DataTable({ table }: { table: Table }) {
         <tbody>
           {table.rows.map((r) => (
             <tr key={r.id} className={r.excluded ? "fw-excluded" : undefined}>
-              {r.cells.map((c, i) => <td key={i} className={side[i]}>{c}</td>)}
+              {r.cells.map((c, i) => (
+                <td key={i} className={side[i]}>
+                  {r.choice?.column === i ? (
+                    <select aria-label={r.choice.label} className="fw-field fw-field-small" value={r.choice.value} onChange={(e) => r.choice?.onChange(e.target.value)}>
+                      {r.choice.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  ) : c}
+                </td>
+              ))}
               {r.action && <td><button type="button" className="fw-link" disabled={r.action.disabled} onClick={r.action.onPress}>{r.action.label}</button></td>}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export function ResultLine({ result, actions }: { result?: Result; actions: Action[] }) {
+  if (!result && !actions.length) return null;
+  return (
+    <div className="fw-result">
+      {result && ("missing" in result ? (
+        <p className="fw-small">{result.missing}</p>
+      ) : (
+        <p data-testid="fit"><span>{result.lead}</span> <strong>{result.value}</strong> <span>{result.rest}</span></p>
+      ))}
+      {actions.length > 0 && <div className="fw-result-actions">{actions.map((a) => <Button key={a.label} action={a} />)}</div>}
     </div>
   );
 }

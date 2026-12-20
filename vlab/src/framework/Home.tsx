@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { LabEntry, Picture } from "../labs/registry";
-import TopBar from "./TopBar";
+import { SiteBar } from "./TopBar";
 
 /** A quiet line drawing of a lab's own data. */
 function Sketch({ picture }: { picture: () => Picture }) {
@@ -17,7 +17,7 @@ function Sketch({ picture }: { picture: () => Picture }) {
 export default function Home({ labs }: { labs: LabEntry[] }) {
   return (
     <>
-      <TopBar />
+      <SiteBar />
       <main className="fw-home">
         <header><h1>Virtual Lab</h1><p>Seven experiments in materials and computational physics, run in your browser.</p></header>
         <div className="fw-tiles">

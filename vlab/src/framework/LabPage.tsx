@@ -1,5 +1,5 @@
 import type { LabView, StageView } from "./types";
-import { Answers, Button, ControlView, DataTable, Diagram, Facts, Rich, ScoreTable } from "./parts";
+import { Answers, Button, ControlView, DataTable, Diagram, Facts, ResultLine, Rich, ScoreTable } from "./parts";
 import Plot from "./Plot";
 
 function Visual({ visual }: { visual: StageView["visual"] }) {
@@ -15,7 +15,6 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
   return (
     <div className="fw-page">
       <header className="fw-head">
-        <h1>{view.title}</h1>
         <p>{view.summary}</p>
         <div className="fw-samples">
           <ControlView
@@ -52,8 +51,9 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
             </dl>
           )}
         </div>
+        {stage.result && <ResultLine result={stage.result} actions={stage.actions} />}
         <div className="fw-controls">{stage.controls.map((c) => <ControlView key={c.label} control={c} />)}</div>
-        <div className="fw-actions">{stage.actions.map((a) => <Button key={a.label} action={a} />)}</div>
+        {!stage.result && <div className="fw-actions">{stage.actions.map((a) => <Button key={a.label} action={a} />)}</div>}
         {stage.message && <p role={stage.message.tone === "warning" ? "status" : undefined} className={stage.message.tone === "warning" ? "fw-warning" : "fw-small"}><Rich text={stage.message.text} /></p>}
       </section>
 
@@ -86,16 +86,7 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
                 )}
                 {analysis.hint && <p className="fw-small"><Rich text={analysis.hint} /></p>}
                 {analysis.plot && <Plot plot={analysis.plot} />}
-                {(analysis.result || analysis.save) && (
-                  <div className="fw-result">
-                    {analysis.result && ("missing" in analysis.result ? (
-                      <p className="fw-small">{analysis.result.missing}</p>
-                    ) : (
-                      <p data-testid="fit"><span>{analysis.result.lead}</span> <strong>{analysis.result.value}</strong> <span>{analysis.result.rest}</span></p>
-                    ))}
-                    {analysis.save && <Button action={analysis.save} />}
-                  </div>
-                )}
+                <ResultLine result={analysis.result} actions={analysis.save ? [analysis.save] : []} />
                 {analysis.footnote && <p className="fw-small"><Rich text={analysis.footnote} /></p>}
               </>
             )}

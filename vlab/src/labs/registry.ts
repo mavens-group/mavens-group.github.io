@@ -3,13 +3,13 @@
 import type { ComponentType } from "react";
 import type { LabView } from "../framework/types";
 import { MEDIA_MANIFEST } from "../content/media";
-import PXRDLab from "../components/PXRD";
-import UVVisLab from "../components/UVVIS";
 import QuantumEspressoLab from "../components/QuantumEspresso";
 import SchrodingerLab from "../components/Schrodinger";
 import NonlinearBVPLab from "../components/NonlinearBVP";
 import { useFtirLab } from "./ftir";
 import { useHallLab } from "./hall";
+import { usePxrdLab } from "./pxrd";
+import { useUvvisLab } from "./uvvis";
 import { ftirPicture, hallPicture, lorenzPicture, pxrdPicture, qePicture, schrodingerPicture, uvvisPicture } from "./pictures";
 import pxrdDocs from "../content/docs/pxrd.md?raw";
 import pxrdRecord from "../content/records/pxrd.md?raw";
@@ -41,9 +41,9 @@ export interface LabEntry {
 }
 
 export const LABS: LabEntry[] = [
-  { id: "pxrd", name: "Powder XRD", description: "Identify a powder and measure its crystallite size, strain and lattice.", picture: pxrdPicture, docs: pxrdDocs, record: pxrdRecord, media: MEDIA_MANIFEST.pxrd, page: PXRDLab },
+  { id: "pxrd", name: "Powder XRD", description: "Identify a powder and measure its crystallite size, strain and lattice.", picture: pxrdPicture, docs: pxrdDocs, record: pxrdRecord, media: MEDIA_MANIFEST.pxrd, useLab: usePxrdLab },
   { id: "hall-effect", name: "Hall effect", description: "Find the doping, mobility and band gap of a semiconductor.", picture: hallPicture, docs: hallDocs, record: hallRecord, media: MEDIA_MANIFEST.hallEffect, useLab: useHallLab },
-  { id: "uvvis", name: "UV-Vis spectroscopy", description: "Band gap and particle size of a nanoparticle film.", picture: uvvisPicture, docs: uvvisDocs, record: uvvisRecord, media: MEDIA_MANIFEST.uvvis, page: UVVisLab },
+  { id: "uvvis", name: "UV-Vis spectroscopy", description: "Band gap and particle size of a nanoparticle film.", picture: uvvisPicture, docs: uvvisDocs, record: uvvisRecord, media: MEDIA_MANIFEST.uvvis, useLab: useUvvisLab },
   { id: "ftir", name: "ATR-FTIR spectroscopy", description: "Identify the molecule on a nanoparticle and measure its coverage.", picture: ftirPicture, docs: ftirDocs, record: ftirRecord, media: MEDIA_MANIFEST.ftir, useLab: useFtirLab },
   { id: "qe", name: "Quantum ESPRESSO", description: "Converge a DFT calculation of a molecule.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, page: QuantumEspressoLab },
   { id: "schrodinger", name: "Schrödinger equation", description: "Find the energy levels of a well and an oscillator with Numerov's method.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, page: SchrodingerLab },

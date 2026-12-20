@@ -7,13 +7,14 @@ import "katex/dist/katex.min.css";
 import RecordSheet from "./RecordSheet";
 import RunRecord from "./RunRecord";
 import { ControlView } from "../framework/parts";
-import TopBar from "../framework/TopBar";
+import { LabBar, SiteBar } from "../framework/TopBar";
 import { RECORD_SCHEMAS, RUN_SCHEMAS } from "../content/recordSchemas";
 
 type TabId = "sim" | "docs" | "record" | "media";
 
 export interface LabShellProps {
   labId: string;
+  name: string;
   docs: string;
   record: string;
   media: string[];
@@ -24,7 +25,7 @@ export interface LabShellProps {
  * The frame around every lab. The simulation stays mounted while another tab
  * is open, so looking at the Record Book never resets a running experiment.
  */
-export default function LabShell({ labId, docs, record, media, children }: LabShellProps) {
+export default function LabShell({ labId, name, docs, record, media, children }: LabShellProps) {
   const [tab, setTab] = useState<TabId>("sim");
   const tabs: Array<[TabId, string]> = [["sim", "Simulation"], ["docs", "Theory"], ["record", "Record Book"]];
   if (media.length) tabs.push(["media", "Videos"]);
@@ -35,11 +36,8 @@ export default function LabShell({ labId, docs, record, media, children }: LabSh
 
   return (
     <>
-      <TopBar>
-        <div className="fw-tabs" role="tablist" aria-label="Lab">
-          {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => open(id)}>{label}</button>)}
-        </div>
-      </TopBar>
+      <SiteBar current={labId} />
+      <LabBar name={name} tabs={tabs} current={tab} onOpen={open} />
       <main>
         <div className={tab === "sim" ? "" : "hidden"}>{children}</div>
         {tab === "docs" && <MarkdownPanel content={docs} />}

@@ -128,3 +128,9 @@ export function evaluateRow(row: ScoreRow): EvaluatedRow {
     maxPoints: 1,
   };
 }
+
+export function parseNumber(raw: string | undefined): number | null {
+  const text = (raw ?? "").trim();
+  const n = Number(text);
+  return text !== "" && Number.isFinite(n) ? n : null;
+}

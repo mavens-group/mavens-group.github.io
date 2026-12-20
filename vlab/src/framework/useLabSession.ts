@@ -60,8 +60,9 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
     record(label: string, conditions: RunFact[], values: RunValues[], series?: number[][]) {
       const runId =
         run?.id ?? startRun(lab, { label, conditions, mode: state.unknown ? "unknown" : "explore", config: { preset: state.preset, seed: state.seed, ...state.params } });
-      addReadings(lab, runId, values, series);
+      const ids = addReadings(lab, runId, values, series);
       if (runId !== state.runId) setState({ ...state, runId });
+      return { runId, ids };
     },
     submit(rows: ScoreRow[]) {
       if (!run || !confirm("Submit your answers? Your readings will be locked and the true values shown.")) return;

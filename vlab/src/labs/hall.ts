@@ -3,9 +3,8 @@ import type { LabView, PlotView, Shape } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
 import { gaussian, makeRng } from "../utils/rng";
 import { addAnalysis, setExcluded } from "../utils/runStore";
-import type { ScoreRow } from "../utils/score";
+import { parseNumber, type ScoreRow } from "../utils/score";
 import { linearFit } from "../utils/stats";
-import { parseNumber } from "../utils/ui";
 import { COMPLIANCE_V, HALL_MATERIALS, HALL_PRESETS, T_MAX, T_MIN, UNKNOWN_MATERIALS, majorityMobility, measure, polaritySets, unknownSample, type PresetKey, type SignedReading } from "../utils/hall";
 
 const LAB = "hall-effect";
@@ -144,7 +143,6 @@ export function useHallLab(): LabView {
   ];
 
   return {
-    title: "Hall effect",
     summary: `Find the doping, mobility and band gap of a semiconductor from its Hall voltage and resistance between ${T_MIN} and ${T_MAX} K.`,
     samples: session.samples,
     stage: {

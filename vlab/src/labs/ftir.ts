@@ -4,8 +4,7 @@ import { useLabSession } from "../framework/useLabSession";
 import { AGENTS, NU_MAX, NU_MIN, NU_STEP, OXIDES, absorbance, bandStrength, fitBands, oxidePosition, singleBeam, unknownFtirSample, type Agent, type FtirSample, type FtirSettings, type Loaded, type Oxide } from "../utils/ftir";
 import { gaussian, makeRng } from "../utils/rng";
 import { addAnalysis, setExcluded, type RunReading } from "../utils/runStore";
-import type { ScoreRow } from "../utils/score";
-import { parseNumber } from "../utils/ui";
+import { parseNumber, type ScoreRow } from "../utils/score";
 
 const LAB = "ftir";
 const KNOWN: Array<[Agent, Oxide]> = [["PVP", "ZnO"], ["PEG", "Fe3O4"], ["Oleate", "CeO2"], ["CTAB", "TiO2"], ["Chitosan", "Fe3O4"]];
@@ -134,7 +133,6 @@ export function useFtirLab(): LabView {
   });
 
   return {
-    title: "ATR-FTIR spectroscopy",
     summary: "Identify an oxide nanoparticle and the molecule on its surface, then measure how much of the surface is covered.",
     samples: session.samples,
     stage: {
@@ -200,7 +198,7 @@ export function useFtirLab(): LabView {
         xReversed: true,
         points,
         fit: fit ? { at: fit.at, from: fit.window[0], to: fit.window[1] } : undefined,
-        window: marks.length && !fit ? [marks[marks.length - 1], null] : undefined,
+        marks: fit ? undefined : marks,
         onPick: pick,
       },
       result: fit
