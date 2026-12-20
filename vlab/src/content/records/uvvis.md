@@ -1,112 +1,77 @@
-# Sample Record Book — UV-Vis Spectroscopy
+# Writing your UV-Vis record
 
-*This is a worked example of a completed record. Use it as a reference for
-the level of detail and layout expected in your own submitted record. The
-derived values follow from the quoted inputs and from the lab's own
-confinement model (ZnO: bulk $E_g$ = 3.37 eV, $m_e^*$ = 0.24, $m_h^*$ = 0.45).*
+Your recorded scans, saved fits and score go into **My record** by themselves. This guide covers what you add, and shows a worked example.
 
-**Sample ID:** ZnO-sol-unknown-05
-**Operator:** J. Rao
-**Technique (simulated):** UV-Vis absorbance, 250–800 nm
-**Mode:** Unknown sample
+## What to add
 
-## 1. Objective
+| Section | What to write |
+|---|---|
+| Aim | What you will determine from the film |
+| Choice of film and settings | Why this thickness, slit and averaging, and which scan is the blank |
+| Direct or indirect | How straight each Tauc plot is, and over how wide a window |
+| Calculation | Gap from the fit, then the shift and the radius |
+| Uncertainty | Fit error, window, film and zero, carried through to $R$ |
+| Conclusion | Each result as value ± uncertainty, and what the model leaves out |
 
-Determine the band gap and approximate particle size of an unlabelled
-ZnO nanoparticle sol from its simulated UV-Vis absorbance spectrum, with
-uncertainties.
+Save more than one fit. The spread between reasonable fits is your real uncertainty.
 
-## 2. Tauc plot fit
+## Worked example: ZnO nanoparticles
 
-Both transforms were tried. The direct transform ($n = 2$) was linear over
-a clear window; the indirect transform ($n = 1/2$) was visibly curved across
-the same window. Selected: **direct** ($n = 2$), consistent with ZnO.
+Bulk gap 3.37 eV, $m_e^*=0.24$, $m_h^*=0.45$.
+
+### Fit
+
+The direct plot was straight from 3.85 to 4.25 eV. The indirect plot was curved over the same window, so the transition is **direct**.
 
 | Quantity | Value |
-|---|---|
-| Fit region (hν) | 3.65 – 3.95 eV (0.30 eV wide, rising edge only) |
+|---|---:|
 | Slope $m$ | 1.910 |
 | Intercept $b$ | −7.147 |
-| $R^2$ of fit | 0.994 |
-| $E_g$(fit) = −$b/m$ | **3.742 eV** |
+| $E_g=-b/m$ | 3.742 eV |
 
-## 3. Particle size estimate
-
-Bulk $E_g$(ZnO) = 3.37 eV, so
+### Radius
 
 $$
-\Delta E = E_g(\text{fit}) - E_g^{\text{bulk}} = 3.742 - 3.370 = 0.372\ \text{eV}.
+\Delta E=3.742-3.370=0.372\ \text{eV},\qquad
+R=\sqrt{\frac{0.376\,(1/0.24+1/0.45)}{0.372}}=2.54\ \text{nm}.
 $$
 
-The confinement term is $\Delta E = (K_0/R^2)(1/m_e^* + 1/m_h^*)$ with
-$K_0 = h^2/8m_0 = 0.377$ eV nm². Solving for $R$:
+### Uncertainty
 
-$$
-R=\sqrt{\frac{K_0\,(1/m_e^*+1/m_h^*)}{\Delta E}}
-=\sqrt{\frac{0.377\times(4.167+2.222)}{0.372}}
-=2.54\ \text{nm}.
-$$
-
-## 4. Uncertainty analysis
-
-**Band gap.** Two contributions, combined in quadrature:
-
-| Source | $u(E_g)$ (eV) | How obtained |
+| Source | $u(E_g)$ (eV) | How it was found |
 |---|---:|---|
-| Regression (slope and intercept, including their covariance) | 0.011 | Standard error of the $x$-intercept from the fit |
-| Fit-window choice | 0.015 | Spread of $E_g$ when the window was shifted by ±0.1 eV and narrowed to 0.2 eV |
-| **Combined** | **0.019** | $\sqrt{0.011^2+0.015^2}$ |
+| Fit | 0.003 | Standard error of the crossing point |
+| Window | 0.010 | Window shifted by ±0.1 eV |
+| Film and zero | 0.012 | Thin film compared with the medium film |
+| **Combined** | **0.016** | In quadrature |
 
-The window term is larger than the regression term: *the fit window is the
-real uncertainty*, not the line fit. A high $R^2$ does not remove it.
-
-**Band-gap shift.** The literature bulk gap of ZnO is quoted between about
-3.30 and 3.40 eV depending on source and temperature; take $u(E_g^{\text{bulk}})=0.03$ eV.
+Because $R\propto\Delta E^{-1/2}$, the relative error is halved:
 
 $$
-u(\Delta E)=\sqrt{0.019^2+0.03^2}=0.035\ \text{eV}
-\quad(9.5\ \%\ \text{of}\ 0.372\ \text{eV}).
+\frac{u_R}{R}=\frac12\,\frac{0.016}{0.372}=2.2\ \%,\qquad u_R=0.05\ \text{nm}.
 $$
 
-**Radius.** Since $R\propto\Delta E^{-1/2}$, the relative errors are halved:
+**Result:** direct gap, $E_g=3.742\pm0.016$ eV, $R=2.54\pm0.05$ nm.
 
-$$
-\frac{u_R}{R}=\frac12\frac{u(\Delta E)}{\Delta E}=4.7\ \%,
-\qquad u_R=0.12\ \text{nm}.
-$$
+The bulk gap is taken as exact here. With a literature value you would add its uncertainty to $u(\Delta E)$. Leaving out the Coulomb term makes $R$ too large, and no better fit can correct that.
 
-**Result:** $E_g = 3.742\pm0.019$ eV and $R = 2.54\pm0.12$ nm.
+## Blank template
 
-**Systematic (model) errors, not included above.**
+| Scan | Specimen | Slit (nm) | Averaged | Used as |
+|---|---|---:|---:|---|
+| 1 | Blank substrate | | | blank |
+| 2 | | | | |
+| 3 | | | | |
 
-| Source | Direction |
-|---|---|
-| Coulomb term omitted from the confinement model | $R$ overestimated (largest effect at small $R$) |
-| Isotropic bulk effective masses | unknown; $R\propto\sqrt{1/m_e^*+1/m_h^*}$ so a 10 % mass error gives ≈ 5 % in $R$ |
-| Single-size assumption | real samples have a size distribution; $R$ is an ensemble-weighted value |
+| Fit | Film | Power | Window (eV) | $E_g$ (eV) | $R^2$ |
+|---|---|---|---|---:|---:|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
 
-## 5. Conclusion
-
-The unknown sample is consistent with ZnO nanoparticles of radius
-$R = 2.54\pm0.12$ nm (statistical and window uncertainty; the simplified
-model biases it slightly high), blue-shifted from the bulk gap by quantum
-confinement. On revealing the ground truth ($R$ = 2.5 nm) the estimate lies
-within its uncertainty.
-
-## 6. Reflection
-
-The first fit attempt used a wider hν window that included part of the
-flat pre-edge region, which pulled the intercept down and gave an
-unphysically small $E_g$. Restricting the fit strictly to the visibly
-linear rising portion of the Tauc plot fixed this. Quantifying how much
-$E_g$ moved when the window moved (0.015 eV) was more informative than the
-$R^2$ of any single fit: it shows the window matters as much as the data.
-
-## 7. Submission quality check
-
-- Attach the exported wavelength–energy–absorbance CSV.
-- State the selected Tauc exponent, fit window, slope, intercept, and $R^2$.
-- Explain why the fit window is physically appropriate, not merely linear.
-- Give $E_g$ with both a regression and a window-sensitivity uncertainty.
-- Propagate to the particle size (remember $R\propto\Delta E^{-1/2}$).
-- Report the simplified confinement assumption and why the optical size need not equal PXRD crystallite size.
+| Quantity | Value | Uncertainty |
+|---|---:|---:|
+| Transition | | — |
+| $E_g$ (eV) | | |
+| $\Delta E$ (eV) | | |
+| $R$ (nm) | | |

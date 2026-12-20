@@ -1,10 +1,8 @@
 # UV-Vis Absorption Spectroscopy: Band Gap and Particle Size
 
-*Graduate-level reference notes. This lab simulates a thin-film
-intensity scan (250–800 nm) from a virtual spectrophotometer, referenced
-against a blank substrate, and is meant to build quantitative
-Tauc-analysis and confinement-sizing skills, not to replace a full
-optical spectroscopy or semiconductor-physics course.*
+*You scan nanoparticle films from 250 to 800 nm on a virtual
+spectrophotometer, correct them with a blank, and find the type of gap,
+its energy and the particle radius.*
 
 ## 1. The absorption edge and the Tauc relation
 
@@ -66,24 +64,35 @@ the result.
 Real spectra also show a sub-gap **Urbach tail** — an exponential
 absorption edge below $E_g$ caused by structural disorder, phonon
 broadening, and defect/trap states — which is not modeled in this
-simulation. A real material's Tauc plot therefore departs from perfect
-linearity even for the correct $n$, particularly close to the edge.
+simulation. The spread of particle sizes in the film rounds the foot of the
+edge in a similar way, so start the fit above the rounded part.
 
-## 3. Real spectra aren't perfectly smooth
+## 3. What the instrument really reads
 
-Two further, very common effects are layered onto the ideal Tauc curve
-in this simulation, both of which show up in essentially every
-published thin-film UV-Vis spectrum:
+The measured absorbance contains more than the film:
 
-**A gentle scattering-type background.** Real films scatter more
-strongly toward shorter wavelengths, so the baseline is never perfectly
-flat — it drifts upward toward the UV even where the film isn't
-absorbing at all.
+$$
+A_{meas}=A_{film}+A_{substrate}+A_{reflection}+\text{fringes}+\text{noise}.
+$$
 
-**Thin-film interference fringes.** Below the band gap, where the film
-is largely transparent, light reflects off *both* the top surface and
-the film–substrate interface. These two reflected components travel
-slightly different path lengths and interfere.
+**Substrate.** It absorbs strongly near 250 nm. A scan of the blank substrate, taken with the same slit, removes it.
+
+**Reflection.** The film reflects a few per cent of the light, which the blank does not. This leaves a small constant. Set the spectrum to zero at a wavelength where the film is clear, far below the gap. An indirect plot is very sensitive to this, because $\sqrt{A\,h\nu}$ magnifies small values.
+
+**Stray light.** About 0.1 % of the light reaching the detector never passed through the film, so no reading can go above $A=3$:
+
+$$
+A_{meas}=-\log_{10}\frac{10^{-A}+s}{1+s},\qquad s=0.001 .
+$$
+
+Readings above about 2 are already bent and noisy. Choose the film so that the part you fit stays below that.
+
+**Film thickness.** A direct edge rises steeply and saturates in a thick film. An indirect edge is weak and needs a thick one.
+
+**Slit and averaging.** A wide slit and more scans lower the noise. A wide slit also blurs the edge.
+
+**Thin-film interference fringes.** In the clear region, light reflected
+from the two faces of the film interferes.
 
 ![Thin-film interference schematic](/diagrams/uvvis-interference-diagram.svg)
 
@@ -92,14 +101,7 @@ round trip through the film before exiting. Their path-length difference
 is approximately $2nt$ (index $n$, thickness $t$), so constructive
 interference occurs at $2nt = m\lambda$ for integer $m$ — a ripple whose
 spacing shrinks toward shorter wavelength. This is a real, deterministic
-optical effect, not measurement noise, and in this simulation it is
-damped out once the film becomes strongly absorbing (there's little
-light left to reflect off the back interface and interfere).*
-
-This is why, even with detector noise switched off, the simulated
-spectrum will never look like a perfectly smooth textbook curve — and
-why a real Tauc fit's $R^2$ typically lands just under 1.0 rather than
-exactly at it.
+optical effect, not noise, and it fades once the film absorbs strongly.*
 
 ## 4. Quantum confinement and particle size
 
@@ -137,11 +139,9 @@ closer to a molecular cluster than a confined bulk band structure.
 Tight-binding, $k\cdot p$, or empirical pseudopotential calculations are
 the appropriate tools in that regime.
 
-A further, unmodeled, real-world complication: an actual nanoparticle
-ensemble has a **size distribution**, not a single $R$. The measured
-absorption edge is an ensemble average, inhomogeneously broadened by
-that distribution — a further reason real Tauc edges are less sharp
-than the ones generated here.
+The film holds a **distribution of sizes** (4 to 12 % wide), and each
+particle absorbs in proportion to its volume. The edge is therefore
+rounded, and the radius you find is the *volume-weighted mean*.
 
 ## 5. Using this lab
 
@@ -151,27 +151,15 @@ than the ones generated here.
 raw spectrum, to a diagnostic Tauc fit, to a band gap, to a particle
 size via the confinement shift.*
 
-1. **Explore mode** — set a known particle size, toggle counting noise,
-   and watch the spectrum and both Tauc transforms update live.
-2. **Unknown mode** — read the spectrum, fit the Tauc edge under both
-   candidate $n$, keep whichever is more linear, extract $E_g$ and $R$,
-   guess the transition type, then reveal the ground truth.
-3. Cross-check the particle size against an independent PXRD
-   crystallite-size measurement on the same nominal sample. The two
-   techniques probe different things — an optical/electronic length
-   scale vs. a coherently-diffracting domain size — and needn't agree
-   exactly even for a real, well-behaved sample.
+1. **Known sample.** Set a particle radius and learn how the film, the slit and the corrections change the result.
+2. **Unknown sample.** You are given the bulk gap and the effective masses of an unnamed oxide. Find the transition type, the gap and the radius.
+3. Scan the **blank substrate** and press **Record scan**. Then scan and record the films. Only recorded scans can be analysed.
+4. Subtract the blank, and set the spectrum to zero where the film is clear.
+5. Compare both Tauc plots. Over a window about 0.4 eV wide, only the right one is straight.
+6. Mark the straight part, and press **Save fit to record**. Repeat with a shifted window and another film.
+7. Calculate $\Delta E_g$ and $R$ with uncertainties, and submit.
 
-### Fit-quality gate
-
-Before accepting a Tauc intercept, use the displayed audit rather than $R^2$ alone:
-
-1. choose the transform ($n=2$ or $n=1/2$) with physically defensible linear behavior;
-2. use a finite rising-edge window, typically around 0.2–0.6 eV wide rather than the entire curve;
-3. check that the extrapolated gap and inferred blue shift are physically compatible with the simplified confinement model; and
-4. export the raw spectrum and state the selected transform, fit interval, $R^2$, $E_g$, and size estimate in the record book.
-
-A numerical line can be fitted to many parts of a spectrum. The audit makes the modelling assumptions visible before an answer is revealed.
+Your scans, fits and score are kept in **Record Book → My record**.
 
 ## 6. Uncertainty and error analysis
 
@@ -204,7 +192,7 @@ The regression error assumes that the data are truly linear over the window. In 
 3. report the spread of the resulting $E_g$ values as a separate contribution;
 4. combine it with the regression error in quadrature.
 
-In the sample record the regression error is 0.011 eV but the window spread is 0.015 eV: *the window dominates*. A high $R^2$ is not a substitute.
+The regression error is often only a few thousandths of an eV, while the film, the zero and the window can move the gap by 0.01 to 0.03 eV: *those dominate*. A high $R^2$ is not a substitute.
 
 ### 6.3 Noise and the choice of $n$
 
@@ -240,7 +228,7 @@ $$
 \frac{\big|R_{\mathrm{opt}}-D_{\mathrm{XRD}}/2\big|}{\sqrt{u_{R}^2+u_{D}^2/4}}.
 $$
 
-A value below about 2 means the two are consistent. A larger value is not an error in either technique: it can arise from a size distribution (the optical edge weights the smallest particles, whereas the diffraction size is volume-weighted), from polycrystalline grains, or from the model errors above.
+A value below about 2 means the two are consistent. A larger value is not an error in either technique: it can arise from a size distribution (the two techniques weight the sizes differently), from polycrystalline grains, or from the model errors above.
 
 ## 7. Check your understanding
 
@@ -248,7 +236,7 @@ A value below about 2 means the two are consistent. A larger value is not an err
 2. Explain why fitting about the window centre removes the covariance between slope and intercept.
 3. A student narrows the Tauc window from 0.4 eV to 0.1 eV and $R^2$ rises from 0.990 to 0.999. Has the fit improved? What happens to $u(E_g)$?
 4. Why does the noise on $(I h\nu)^2$ exceed that on $I$, and where is the amplification largest?
-5. You obtain $E_g=3.742\pm0.019$ eV for ZnO (bulk 3.37 eV, $u=0.03$ eV). Compute $\Delta E$, $u(\Delta E)$ and the relative uncertainty of the radius. Compare your result with the sample record.
+5. You obtain $E_g=3.742\pm0.019$ eV for ZnO (bulk 3.37 eV, $u=0.03$ eV). Compute $\Delta E$, $u(\Delta E)$ and the relative uncertainty of the radius. Check your result against the worked example in the Record Book guide.
 6. Why does the optical size become unreliable for large particles, even if the Tauc fit is excellent?
 7. The Tauc plot for $n=2$ is straight over 0.15 eV and the one for $n=1/2$ over 0.35 eV. Which transform would you choose, and what further evidence would you seek?
 8. Name two reasons why $R_{\mathrm{opt}}$ and $D_{\mathrm{XRD}}/2$ need not agree even for a perfect experiment.
@@ -256,26 +244,12 @@ A value below about 2 means the two are consistent. A larger value is not an err
 
 ## 8. Limitations of this simulation (state these in any report)
 
-- The core signal is generated directly from the ideal Tauc power law,
-  so a perfectly linear region exists for the correct $n$ by
-  construction — real spectra are never this clean even after
-  accounting for the fringes and scattering background above.
-- No Urbach tail or sub-gap defect/trap absorption is modeled.
-- The Coulomb correlation term of the full Brus equation is omitted;
-  effective masses are treated as isotropic bulk constants.
-- A single, monodisperse particle size is assumed — no size
-  distribution or inhomogeneous broadening.
-- The interference fringes use one representative refractive index and
-  thickness per material rather than measured dispersion data — real
-  fringe spacing and contrast will differ from film to film.
-- No substrate absorption is modeled; the trace is treated as already
-  background/blank-referenced.
-- Fe₃O₄'s tabulated "gap" is an apparent optical gap of charge-transfer
-  origin, not a conventional band-to-band semiconductor gap; included
-  for comparison only.
-- Bulk $E_g$ and effective-mass values are literature-typical constants
-  used for teaching, not tied to a specific reference per material —
-  verify against a primary source for any reported result.
+- The edge follows the ideal Tauc law for each particle size. No Urbach tail, excitons or defect absorption are modelled.
+- The Coulomb term of the Brus equation is left out, and the masses are isotropic bulk values.
+- The refractive index, and so the fringe spacing, is the same for every film.
+- The reflection loss is taken as constant with wavelength.
+- The gap of Fe₃O₄ is an apparent optical gap of charge-transfer origin, included for comparison only.
+- Band gaps and masses are typical teaching values. Check a primary source before quoting them.
 
 ## Further reading
 

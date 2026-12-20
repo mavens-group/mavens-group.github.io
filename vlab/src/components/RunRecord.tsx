@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FlaskConical, Lock, Printer, Trash2 } from "lucide-react";
 import type { RunSchema } from "../content/recordSchemas";
 import { deleteRun, isRecordSaved, setExcluded, setNote, useRunBook, type LabRun } from "../utils/runStore";
-import { download, formatTime, formatValue, loadStudent, printHtml, saveStudent, toCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
+import { download, formatTime, formatValue, loadStudent, printHtml, saveStudent, seriesSvg, toCsv, toSeriesCsv, toHtml, toMarkdown, type StudentInfo } from "../utils/runReport";
 
 const CARD = "bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4";
 const INPUT =
@@ -64,6 +64,7 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
           <button className={BUTTON} onClick={() => printHtml(toHtml(schema, run, student))}><Printer size={13} /> Print / PDF</button>
           <button className={BUTTON} onClick={() => download(`${fileBase}.md`, toMarkdown(schema, run, student), "text/markdown")}><Download size={13} /> Report (.md)</button>
           <button className={BUTTON} onClick={() => download(`${fileBase}.csv`, toCsv(schema, run), "text/csv")}><Download size={13} /> Data (.csv)</button>
+          {schema.series && <button className={BUTTON} onClick={() => schema.series && download(`${fileBase}_spectra.csv`, toSeriesCsv(schema.series, run), "text/csv")}><Download size={13} /> Spectra (.csv)</button>}
           <button
             className={`${BUTTON} hover:text-[var(--danger)]`}
             onClick={() => {
@@ -97,6 +98,14 @@ export default function RunRecord({ labId, schema, onGoToSimulation }: RunRecord
       </div>
 
       <ReadingsTable labId={labId} schema={schema} run={run} />
+
+      {schema.series && run.readings.length > 0 && (
+        <div className={CARD}>
+          <h3 className="text-sm font-medium text-[var(--text-secondary)] mb-3">Recorded spectra</h3>
+          {/* Built only from stored numbers and this lab's fixed labels */}
+          <div className="text-[var(--text-tertiary)]" data-testid="record-spectra" dangerouslySetInnerHTML={{ __html: seriesSvg(schema.series, run.readings) }} />
+        </div>
+      )}
 
       {run.analyses.map((a) => (
         <div key={a.t} className={CARD}>

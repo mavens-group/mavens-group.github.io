@@ -186,6 +186,8 @@ interface UnknownSample {
   D: number;
   strainPct: number;
   impurity: MaterialKey | null;
+  a: number; // this sample's own lattice, slightly off the reference card
+  c?: number;
   seed: number;
   noiseSeed: number;
 }
@@ -313,8 +315,8 @@ function referencePeaksFromSpec(mat: MaterialSpec): ReferencePeak[] {
     .sort((a, b) => a.twoTheta - b.twoTheta);
 }
 
-function referencePeaks(materialKey: MaterialKey): ReferencePeak[] {
-  return referencePeaksFromSpec(MATERIALS[materialKey]);
+function referencePeaks(materialKey: MaterialKey, lattice?: { a: number; c?: number }): ReferencePeak[] {
+  return referencePeaksFromSpec({ ...MATERIALS[materialKey], ...lattice });
 }
 
 const LAB6_REF_PEAKS: ReferencePeak[] = referencePeaksFromSpec(LAB6_STANDARD);
@@ -365,6 +367,7 @@ function generatePattern({
   time,
   caglioti,
   intensityFactor,
+  lattice,
 }: {
   isCalibration: boolean;
   materialKey: MaterialKey;
@@ -377,6 +380,7 @@ function generatePattern({
   time: CountTimeSec;
   caglioti: CagliotiParams;
   intensityFactor: number;
+  lattice?: { a: number; c?: number };
 }) {
   const rng = makeRng(seed);
   const strain = strainPct / 100;
@@ -391,7 +395,7 @@ function generatePattern({
       return { ...p, thetaRad, betaTotalDeg, isImpurity: false };
     });
   } else {
-    primary = referencePeaks(materialKey).map((p) => {
+    primary = referencePeaks(materialKey, lattice).map((p) => {
       const thetaRad = ((p.twoTheta / 2) * Math.PI) / 180;
       const betaSizeRad = (SCHERRER_K * LAMBDA_NM) / (D * Math.cos(thetaRad));
       const betaStrainRad = 4 * strain * Math.tan(thetaRad);
@@ -527,14 +531,13 @@ function unknownFromSeed(seed: number): UnknownSample {
   const hasImpurity = rng() < 0.4;
   const impurityOptions = MAT_KEYS.filter((k) => k !== phase);
   const impurity = impurityOptions[Math.floor(rng() * impurityOptions.length)];
-  return {
-    phase,
-    D: +(8 + rng() * 55).toFixed(1),
-    strainPct: +(rng() * 0.55).toFixed(3),
-    impurity: hasImpurity ? impurity : null,
-    noiseSeed: Math.floor(rng() * 1e6),
-    seed,
-  };
+  const D = +(8 + rng() * 55).toFixed(1);
+  const strainPct = +(rng() * 0.55).toFixed(3);
+  const noiseSeed = Math.floor(rng() * 1e6);
+  // Doping or off-stoichiometry: 0.2 to 0.5 % larger or smaller than the card
+  const shifted = (value: number) => +(value * (1 + (rng() < 0.5 ? -1 : 1) * (0.002 + 0.003 * rng()))).toFixed(4);
+  const { a, c } = MATERIALS[phase];
+  return { phase, D, strainPct, impurity: hasImpurity ? impurity : null, a: shifted(a), c: c === undefined ? undefined : shifted(c), noiseSeed, seed };
 }
 
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
@@ -545,6 +548,8 @@ function withCalibration(m: MeasuredPeak, cal: CagliotiParams | null): MeasuredP
   const betaRad = (corrDeg * Math.PI) / 180;
   return { ...m, corrDeg, betaRad, scherrerD: (SCHERRER_K * LAMBDA_NM) / (betaRad * Math.cos(m.thetaRad)) };
 }
+
+const LATTICE_TOLERANCE_PCT = 0.1;
 
 const hklText = (m: MeasuredPeak) => (m.isImpurity ? "impurity" : m.hkl ? m.hkl.join(" ") : "unassigned");
 
@@ -715,6 +720,7 @@ export default function PXRDLab() {
         time: countTimeSec,
         caglioti: slitSpec.caglioti,
         intensityFactor: slitSpec.intensityFactor,
+        lattice: mode === "unknown" ? { a: unknown.a, c: unknown.c } : undefined,
       }),
     [
       isCalibration,
@@ -724,6 +730,8 @@ export default function PXRDLab() {
       noiseOn,
       mode,
       unknown.noiseSeed,
+      unknown.a,
+      unknown.c,
       effImpurity,
       stepDeg,
       countTimeSec,
@@ -1385,20 +1393,20 @@ export default function PXRDLab() {
     {
       label: "a",
       unit: "\u00C5",
-      truth: trueMat.a,
+      truth: unknown.a,
       student: studentAVal,
       studentErr: studentAErrVal,
-      tolerancePct: 0.3,
+      tolerancePct: LATTICE_TOLERANCE_PCT,
     },
-    ...(trueMat.c !== undefined
+    ...(unknown.c !== undefined
       ? [
           {
             label: "c",
             unit: "\u00C5",
-            truth: trueMat.c,
+            truth: unknown.c,
             student: studentCVal,
             studentErr: studentCErrVal,
-            tolerancePct: 0.3,
+            tolerancePct: LATTICE_TOLERANCE_PCT,
           },
         ]
       : []),
@@ -2555,7 +2563,7 @@ export default function PXRDLab() {
                       </div>
                     )}
                     <div className="pt-2 mt-1 border-t border-[var(--border)] text-xs text-[var(--text-quaternary)]">
-                      literature ({mat.label}): a = {mat.a.toFixed(4)} &Aring;
+                      reference card ({mat.label}): a = {mat.a.toFixed(4)} &Aring;
                       {mat.c ? `, c = ${mat.c.toFixed(4)} \u00C5` : ""}
                     </div>
                   </div>

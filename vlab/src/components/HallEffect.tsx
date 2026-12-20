@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, AlertTriangle, ArrowLeftRight, CircleDot, ClipboardCheck, Magnet, RefreshCw, Repeat, Save } from "lucide-react";
 import RevealScore from "./RevealScore";
+import { AnswerForm, Facts, SectionTitle, Segmented, Slider, type AnswerField } from "./labUi";
+import { CARD, FIELD, PRIMARY, SECONDARY, parseNumber } from "../utils/ui";
 import { evaluateRow, type ScoreRow } from "../utils/score";
 import { gaussian, makeRng } from "../utils/rng";
 import { linearFit } from "../utils/stats";
@@ -24,13 +26,13 @@ import {
 
 const LAB = "hall-effect";
 const PRESET_KEYS = Object.keys(HALL_PRESETS) as PresetKey[];
-const CARD = "bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-4 md:p-5";
-const FIELD =
-  "w-full bg-[var(--bg-surface-2)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]";
-const SECONDARY =
-  "flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface-2)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-50 disabled:hover:text-[var(--text-secondary)] disabled:cursor-not-allowed transition-colors";
-const PRIMARY =
-  "flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--text-on-accent)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition";
+const ANSWER_FIELDS: AnswerField[] = [
+  { key: "material", label: "Material", options: UNKNOWN_MATERIALS.map((m) => HALL_MATERIALS[m].label) },
+  { key: "type", label: "Doping type", options: ["n-type", "p-type"] },
+  { key: "N", label: "Doping N (m⁻³)", hint: "e.g. 4.2e20" },
+  { key: "mu", label: "Mobility at 80 K (m²/V·s)", hint: "e.g. 1.8" },
+  { key: "Eg", label: "Band gap (eV)", hint: "e.g. 0.5" },
+];
 
 type Mode = "explore" | "unknown";
 type PlotKind = "field" | "gap" | "sign";
@@ -42,26 +44,8 @@ interface Session {
   runId: string | null;
 }
 
-interface Answers {
-  material: string;
-  type: string;
-  N: string;
-  NErr: string;
-  mu: string;
-  muErr: string;
-  Eg: string;
-  EgErr: string;
-}
-
-const BLANK: Answers = { material: "", type: "", N: "", NErr: "", mu: "", muErr: "", Eg: "", EgErr: "" };
-
 const signed = (v: number, digits: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(digits)}`;
 const sci = (v: number) => v.toExponential(3);
-
-function parseNumber(raw: string): number | null {
-  const n = Number(raw.trim());
-  return raw.trim() !== "" && Number.isFinite(n) ? n : null;
-}
 
 /** Pick up an unfinished run, so a page reload does not lose the sample. */
 function initialSession(): Session {
@@ -81,7 +65,7 @@ export default function HallEffectLab() {
   const [field, setField] = useState(0.2);
   const [iSign, setISign] = useState<1 | -1>(1);
   const [bSign, setBSign] = useState<1 | -1>(1);
-  const [answers, setAnswers] = useState<Answers>(BLANK);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const rng = useRef(makeRng(Date.now() % 1e9));
   const [noise, setNoise] = useState<[number, number]>(() => {
@@ -144,14 +128,14 @@ export default function HallEffectLab() {
 
   function openSample(next: Pick<Session, "mode" | "preset" | "seed">) {
     setSession({ ...next, runId: null });
-    setAnswers(BLANK);
+    setAnswers({});
   }
   /** Go back to an unfinished unknown sample if there is one, otherwise start a new one. */
   function openUnknown() {
     const open = book.runs.findLast((r) => r.mode === "unknown" && !r.submittedAt);
     if (!open) return newUnknown();
     setSession({ mode: "unknown", preset: session.preset, seed: Number(open.config.seed) || 0, runId: open.id });
-    setAnswers(BLANK);
+    setAnswers({});
   }
   const newUnknown = () => openSample({ mode: "unknown", preset: session.preset, seed: 1 + Math.floor(Math.random() * 99999) });
 
@@ -275,7 +259,7 @@ export default function HallEffectLab() {
                 <p className="text-xs text-[var(--text-tertiary)] mt-1">Your score is below and in the Record Book.</p>
               </section>
             ) : (
-              <AnswerForm answers={answers} onChange={setAnswers} canSubmit={sets.length > 0} onSubmit={submit} />
+              <AnswerForm fields={ANSWER_FIELDS} answers={answers} onChange={setAnswers} canSubmit={sets.length > 0} blockedNote="Record at least one full set of readings first." onSubmit={submit} />
             )}
           </aside>
         </div>
@@ -295,45 +279,6 @@ function SubmittedScore({ run, rows, onReset }: { run: LabRun | undefined; rows:
   return <RevealScore rows={rows} onReset={onReset} />;
 }
 
-function SectionTitle({ icon, title, note }: { icon: ReactNode; title: string; note?: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><span className="text-[var(--accent)]">{icon}</span>{title}</h2>
-      {note && <span className="text-xs text-[var(--text-tertiary)]">{note}</span>}
-    </div>
-  );
-}
-
-function Facts({ items }: { items: Array<[string, string]> }) {
-  return (
-    <dl className="text-xs">
-      {items.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-3 py-1.5 border-b border-[var(--border-soft)] last:border-0">
-          <dt className="text-[var(--text-tertiary)]">{k}</dt>
-          <dd className="text-right tabular-nums">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: Array<[K, string]>; value: K; onChange: (key: K) => void }) {
-  return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] p-1">
-      {options.map(([key, text]) => (
-        <button
-          key={key}
-          aria-pressed={value === key}
-          onClick={() => onChange(key)}
-          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${value === key ? "bg-[var(--accent)] text-[var(--text-on-accent)]" : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"}`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function Meter({ label, value, testId }: { label: string; value: string; testId: string }) {
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface-2)] px-3 py-2.5">
@@ -343,18 +288,6 @@ function Meter({ label, value, testId }: { label: string; value: string; testId:
         <span className="text-xs text-[var(--text-tertiary)]">mV</span>
       </div>
     </div>
-  );
-}
-
-function Slider({ label, unit, min, max, step, value, digits, onChange }: { label: string; unit: string; min: number; max: number; step: number; value: number; digits: number; onChange: (v: number) => void }) {
-  return (
-    <label className="block text-xs">
-      <span className="flex justify-between mb-1.5">
-        <span className="text-[var(--text-secondary)]">{label}</span>
-        <span className="tabular-nums font-medium">{value.toFixed(digits)} {unit}</span>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
-    </label>
   );
 }
 
@@ -575,50 +508,6 @@ function AnalysisCard({ sets, run, sample }: { sets: ReturnType<typeof polarityS
           </p>
         </>
       )}
-    </section>
-  );
-}
-
-function AnswerForm({ answers, onChange, canSubmit, onSubmit }: { answers: Answers; onChange: (a: Answers) => void; canSubmit: boolean; onSubmit: () => void }) {
-  const set = (key: keyof Answers, value: string) => onChange({ ...answers, [key]: value });
-  const numeric: Array<[keyof Answers, keyof Answers, string, string]> = [
-    ["N", "NErr", "Doping N (m⁻³)", "e.g. 4.2e20"],
-    ["mu", "muErr", "Mobility at 80 K (m²/V·s)", "e.g. 1.8"],
-    ["Eg", "EgErr", "Band gap (eV)", "e.g. 0.5"],
-  ];
-  return (
-    <section className={CARD}>
-      <h2 className="text-sm font-semibold mb-3">Your answers</h2>
-      <div className="space-y-3 text-xs text-[var(--text-tertiary)]">
-        <label className="block">
-          <span className="block mb-1">Material</span>
-          <select className={FIELD} value={answers.material} onChange={(e) => set("material", e.target.value)}>
-            <option value="">Choose</option>
-            {UNKNOWN_MATERIALS.map((m) => <option key={m} value={HALL_MATERIALS[m].label}>{HALL_MATERIALS[m].label}</option>)}
-          </select>
-        </label>
-        <label className="block">
-          <span className="block mb-1">Doping type</span>
-          <select className={FIELD} value={answers.type} onChange={(e) => set("type", e.target.value)}>
-            <option value="">Choose</option>
-            <option value="n-type">n-type</option>
-            <option value="p-type">p-type</option>
-          </select>
-        </label>
-        {numeric.map(([key, errKey, label, hint]) => (
-          <div key={key}>
-            <span className="block mb-1">{label}</span>
-            <div className="flex items-center gap-2">
-              <input aria-label={label} inputMode="decimal" className={FIELD} placeholder={hint} value={answers[key]} onChange={(e) => set(key, e.target.value)} />
-              <span aria-hidden="true">±</span>
-              <input aria-label={`${label} uncertainty`} inputMode="decimal" className={`${FIELD} max-w-24`} value={answers[errKey]} onChange={(e) => set(errKey, e.target.value)} />
-            </div>
-          </div>
-        ))}
-        <p>The ± is marked too: it must cover the true value without being needlessly large.</p>
-        <button className={`${PRIMARY} w-full`} disabled={!canSubmit} onClick={onSubmit}>Submit and show true values</button>
-        {!canSubmit && <p>Record at least one full set of readings first.</p>}
-      </div>
     </section>
   );
 }

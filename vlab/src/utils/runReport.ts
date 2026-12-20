@@ -1,6 +1,6 @@
 // Turns one recorded run into files a student can hand in.
-import type { RunColumn, RunSchema } from "../content/recordSchemas";
-import type { LabRun, RunFact } from "./runStore";
+import type { RunColumn, RunSchema, SeriesSchema } from "../content/recordSchemas";
+import type { LabRun, RunFact, RunReading } from "./runStore";
 
 export interface StudentInfo {
   name: string;
@@ -32,6 +32,46 @@ export const formatTime = (iso: string): string => new Date(iso).toLocaleString(
 export function formatValue(column: RunColumn, value: number | string | undefined): string {
   if (value === undefined) return "—";
   return typeof value === "number" && column.digits !== undefined ? value.toFixed(column.digits) : String(value);
+}
+
+const SERIES_COLOURS = ["#0d9488", "#d97706", "#7c3aed", "#2563eb", "#db2777", "#65a30d"];
+
+/** The recorded spectra as an SVG, for both the Record Book and the printed report. */
+export function seriesSvg(schema: SeriesSchema, readings: RunReading[]): string {
+  const shown = readings.filter((r) => r.series?.length);
+  if (!shown.length) return "";
+  const [w, h, left, bottom, top] = [720, 260, 46, 40, 24];
+  const all = shown.flatMap((r) => r.series ?? []);
+  const lo = Math.min(0, ...all);
+  const hi = Math.max(...all);
+  const count = Math.max(...shown.map((r) => r.series?.length ?? 0));
+  const px = (i: number) => left + (i / Math.max(count - 1, 1)) * (w - left - 10);
+  const py = (v: number) => h - bottom - ((v - lo) / (hi - lo || 1)) * (h - bottom - top);
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const text = (x: number, y: number, s: string, anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="11" fill="currentColor">${s}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Recorded spectra">
+<path d="M${left} ${top}V${h - bottom}H${w - 10}" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+${ticks.map((f) => text(px(f * (count - 1)), h - bottom + 15, String(Math.round(schema.x0 + f * (count - 1) * schema.dx)))).join("")}
+${ticks.map((f) => text(left - 6, py(lo + f * (hi - lo)) + 4, (lo + f * (hi - lo)).toFixed(1), "end")).join("")}
+${text((w + left) / 2, h - 6, schema.xLabel)}
+${text(left, 12, schema.yLabel, "start")}
+${shown
+  .map((r, k) => {
+    const colour = SERIES_COLOURS[k % SERIES_COLOURS.length];
+    const d = (r.series ?? []).map((v, i) => `${i ? "L" : "M"}${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join("");
+    return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.4"${r.excluded ? ' stroke-dasharray="3 3"' : ""}/><text x="${w - 12 - (shown.length - 1 - k) * 30}" y="12" text-anchor="end" font-size="11" font-weight="600" fill="${colour}">#${r.id}</text>`;
+  })
+  .join("")}
+</svg>`;
+}
+
+/** One column per recorded spectrum. */
+export function toSeriesCsv(schema: SeriesSchema, run: LabRun): string {
+  const shown = run.readings.filter((r) => r.series?.length);
+  const count = Math.max(0, ...shown.map((r) => r.series?.length ?? 0));
+  const lines = [[schema.xLabel, ...shown.map((r) => `reading ${r.id}${r.excluded ? " (excluded)" : ""}`)].join(",")];
+  for (let i = 0; i < count; i += 1) lines.push([schema.x0 + i * schema.dx, ...shown.map((r) => r.series?.[i] ?? "")].join(","));
+  return `${lines.join("\n")}\n`;
 }
 
 type Block =
@@ -118,7 +158,7 @@ export function toHtml(schema: RunSchema, run: LabRun, student: StudentInfo): st
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(schema.title)}</title><style>
 body{font:11pt/1.45 Georgia,serif;margin:18mm 15mm;color:#111}h1{font-size:17pt}h2{font-size:12.5pt;margin:16pt 0 5pt;break-after:avoid}
 table{border-collapse:collapse;width:100%;font-size:9.5pt}th,td{border:1px solid #999;padding:3px 6px;text-align:left}tr{break-inside:avoid}.text{white-space:pre-wrap}
-</style></head><body><h1>${esc(schema.title)}</h1>${body.join("")}</body></html>`;
+</style></head><body><h1>${esc(schema.title)}</h1>${body.slice(0, 2).join("")}${schema.series ? seriesSvg(schema.series, run.readings) : ""}${body.slice(2).join("")}</body></html>`;
 }
 
 export function download(filename: string, text: string, type: string): void {

@@ -121,6 +121,8 @@ Plotting $\beta \cos\theta$ vs. $4\sin\theta$ yields a line where the intercept 
 
 ### Lattice Parameter Refinement
 
+In unknown mode the sample's lattice differs from the reference card by 0.2 to 0.5 %, as doping or off-stoichiometry would cause. Its peaks are therefore shifted slightly from the card positions, more so at high angle. The reference values are not the answer: take $a$ (and $c$) from your own indexed peaks, and say how they differ from the card.
+
 Extracting high-precision lattice parameters is confounded by angle-dependent systematic errors (sample displacement, transparency). The standard correction is the **Nelson–Riley extrapolation**, plotting apparent parameters against $\frac{1}{2}(\cos^2\theta/\sin\theta + \cos^2\theta/\theta)$ and extrapolating to $\theta \to 90^\circ$.
 
 ## Data Analysis Workflow

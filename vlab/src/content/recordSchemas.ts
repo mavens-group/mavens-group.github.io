@@ -75,9 +75,17 @@ export interface RunColumn {
   digits?: number; // numbers only
 }
 
+export interface SeriesSchema {
+  x0: number;
+  dx: number;
+  xLabel: string;
+  yLabel: string;
+}
+
 export interface RunSchema {
   title: string;
   columns: RunColumn[];
+  series?: SeriesSchema; // for labs that record whole spectra
   sections: RecordField[];
 }
 
@@ -103,6 +111,24 @@ export const RUN_SCHEMAS: Record<string, RunSchema> = {
       { key: "calculation", label: "4. Calculation", placeholder: "One Scherrer size worked out in full, then D and strain from the Williamson–Hall intercept and slope." },
       { key: "uncertainty", label: "5. Uncertainty", placeholder: "Standard errors, degrees of freedom and the matching t factor; effect of the Scherrer constant K." },
       { key: "conclusion", label: "6. Conclusion", placeholder: "Phase, purity, size, strain and lattice parameter, each with its uncertainty." },
+    ],
+  },
+  uvvis: {
+    title: "UV-Vis Record Book",
+    columns: [
+      { key: "specimen", label: "Specimen" },
+      { key: "slit", label: "Slit (nm)", digits: 1 },
+      { key: "averages", label: "Scans averaged", digits: 0 },
+      { key: "max", label: "Highest absorbance", digits: 3 },
+    ],
+    series: { x0: 250, dx: 1, xLabel: "Wavelength (nm)", yLabel: "Absorbance" },
+    sections: [
+      { key: "aim", label: "1. Aim", placeholder: "What will you determine from this film?" },
+      { key: "settings", label: "2. Choice of film and settings", placeholder: "Why this film thickness, slit and number of scans? Which scan is the blank?" },
+      { key: "transition", label: "3. Direct or indirect", placeholder: "How straight is each Tauc plot, over how wide a range? Why did you choose this one?" },
+      { key: "calculation", label: "4. Calculation", placeholder: "Band gap from the fit, then the shift from the bulk gap and the particle radius." },
+      { key: "uncertainty", label: "5. Uncertainty", placeholder: "Fit error, and how far the gap moves when you shift the window or use another film. Carry it through to R." },
+      { key: "conclusion", label: "6. Conclusion", placeholder: "Transition type, band gap and radius with uncertainties, and what the model leaves out." },
     ],
   },
   "hall-effect": {

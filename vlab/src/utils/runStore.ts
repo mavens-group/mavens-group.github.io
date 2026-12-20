@@ -10,6 +10,7 @@ export interface RunReading {
   id: number;
   t: string;
   values: RunValues;
+  series?: number[]; // a whole spectrum, on the grid given in the lab's RunSchema
   excluded?: boolean;
   reason?: string;
 }
@@ -138,12 +139,12 @@ export function startRun(lab: string, init: Pick<LabRun, "label" | "mode" | "con
 }
 
 /** Returns the numbers given to the new readings (none if the run is already submitted). */
-export function addReadings(lab: string, runId: string, values: RunValues[]): number[] {
+export function addReadings(lab: string, runId: string, values: RunValues[], series?: number[][]): number[] {
   const t = new Date().toISOString();
   const ids: number[] = [];
   updateOpen(lab, runId, (run) => {
     const first = run.readings.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-    const added = values.map((v, i) => ({ id: first + i, t, values: v }));
+    const added = values.map((v, i) => ({ id: first + i, t, values: v, ...(series?.[i] ? { series: series[i] } : {}) }));
     ids.push(...added.map((r) => r.id));
     return { ...run, readings: [...run.readings, ...added] };
   });
