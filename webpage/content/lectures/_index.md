@@ -1,5 +1,5 @@
 ---
-title: Lectures and Tutorials
+title: Research Lectures
 subtitle: Lecture notes and tutorials on computational materials science.
 
 # Listing view
