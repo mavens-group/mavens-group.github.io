@@ -64,7 +64,7 @@ skills:
 social:
   - icon: envelope-square
     icon_pack: fas
-    link: 'mailto:jpothan@proton.me'
+    link: 'mailto:jp1349@srmist.edu.in'
   - icon: github-square
     icon_pack: fab
     link: 'https://github.com/pothanj'
