@@ -48,6 +48,9 @@ export interface LabRun {
   notes: Record<string, string>;
   submittedAt?: string;
   score?: RunScore;
+  inRecord?: boolean; // the student's own choice for the index page
+  exptNo?: string; // likewise; otherwise experiments are numbered by date
+  code?: string; // a program the student wrote, instead of readings
 }
 
 export interface RunBook {
@@ -141,6 +144,12 @@ export function startRun(lab: string, init: Pick<LabRun, "label" | "mode" | "con
   return id;
 }
 
+/** Put a tested program into the record, with what each test found. It is locked from the start, like any submitted run. */
+export function recordProgram(lab: string, label: string, code: string, score: RunScore): void {
+  const id = startRun(lab, { label, mode: "code", conditions: [{ label: "Language", value: "Python, run in the browser" }], config: {} });
+  update(lab, id, (run) => ({ ...run, code, score, submittedAt: run.startedAt }));
+}
+
 /** Returns the numbers given to the new readings (none if the run is already submitted). */
 export function addReadings(lab: string, runId: string, values: RunValues[], series?: number[][]): number[] {
   const t = new Date().toISOString();
@@ -204,6 +213,10 @@ export function attachPlot(lab: string, runId: string, plot: SavedPlot): void {
 
 export function submitRun(lab: string, runId: string, score: RunScore): void {
   updateOpen(lab, runId, (run) => ({ ...run, score, submittedAt: new Date().toISOString() }));
+}
+
+export function setInIndex(lab: string, runId: string, choice: Pick<LabRun, "inRecord" | "exptNo">): void {
+  update(lab, runId, (run) => ({ ...run, ...choice }));
 }
 
 export function setNote(lab: string, runId: string, key: string, value: string): void {

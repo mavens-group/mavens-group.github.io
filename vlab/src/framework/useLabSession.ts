@@ -24,7 +24,7 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
   const book = useRunBook(lab);
   const blank: State = { unknown: false, preset: presets[0].value, params, seed: 0, runId: null };
   const [state, setState] = useState<State>(() => {
-    const last = getRunBook(lab).runs.at(-1);
+    const last = getRunBook(lab).runs.findLast((r) => !r.code);
     return last && !last.submittedAt ? stateOf(last, blank) : blank; // an unfinished run survives a reload
   });
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -45,7 +45,7 @@ export function useLabSession(lab: string, presets: Array<{ value: string; label
       if (unknown === state.unknown) return;
       if (!unknown) return open({ unknown });
       const unfinished = book.runs.findLast((r) => r.mode === "unknown" && !r.submittedAt);
-      if (unfinished) open(stateOf(unfinished, state));
+      if (unfinished) open(stateOf(unfinished, blank));
       else openNew();
     },
     known: { options: presets, value: state.preset, onChange: (preset) => open({ unknown: false, preset }) },

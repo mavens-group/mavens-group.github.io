@@ -143,6 +143,8 @@
 .prose-lab h3 { font-size: 1.05rem; }
 .prose-lab p { margin: 0.9em 0; }
 .prose-lab ul, .prose-lab ol { margin: 0.9em 0; padding-left: 1.4em; }
+.prose-lab ul { list-style: disc; }
+.prose-lab ol { list-style: decimal; }
 .prose-lab li { margin: 0.3em 0; }
 .prose-lab code {
   background: var(--bg-surface-2);

@@ -7,13 +7,16 @@ Your readings, saved fits and score go into **My record** by themselves. This gu
 | Section | What to write |
 |---|---|
 | Aim | The quantities you will determine and the uncertainty you aim for |
-| Choice of settings | Why you chose each current, field and temperature |
-| Readings | Filled in for you. Exclude a bad reading with a reason; never ignore it silently |
+| Theory | The principle in your own words. The working formulae are already printed |
+| Procedure | Why you chose each current, field and temperature |
+| Observations | Filled in for you. Exclude a bad reading with a reason; never ignore it silently |
 | Fits | Press **Save fit to record** for the fits you use |
-| Calculation | One full calculation for each quantity, with units |
+| Calculations | One full calculation for each quantity, with units |
 | Uncertainty | A budget showing which term dominates |
 | Discussion | The extrinsic and intrinsic regions, and any change of sign |
-| Conclusion | Each result as value ± uncertainty |
+| Result | Each result as value ± uncertainty |
+
+On paper the record opens like a book. Your writing is on the right-hand pages and each graph has the facing left-hand page to itself. Sections you leave empty are printed as ruled lines, so you can finish them by hand. Your name, the list of experiments and the page numbers are on the **Index page**. Print on both sides of the paper.
 
 ## Before you start
 

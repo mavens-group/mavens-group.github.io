@@ -7,6 +7,7 @@ import { addAnalysis, setExcluded, type RunValues } from "../utils/runStore";
 import { BOX_UNIT, RYDBERG, SYSTEMS, exactEnergy, lowestN, potentialAt, solve, span, unknownProblem, type Problem, type State, type System } from "../utils/schrodinger";
 import { parseNumber, type ScoreRow } from "../utils/score";
 import { linearFit } from "../utils/stats";
+import { useTunnelling } from "./tunnelling";
 
 const LAB = "schrodinger";
 const PRESETS = (Object.keys(SYSTEMS) as System[]).map((value) => ({ value, label: SYSTEMS[value].label }));
@@ -28,8 +29,18 @@ const AGAINST: Record<Against, { label: string; of: (n: number) => number }> = {
   inv: { label: "1/n^2", of: (n) => 1 / (n * n) },
 };
 
+const EXPERIMENTS = ["Energy levels", "Tunnelling"];
+
 export function useSchrodingerLab(): LabView {
-  const session = useLabSession(LAB, PRESETS, { L: 1, hw: 0.5, Z: 1 });
+  const session = useLabSession(LAB, PRESETS, { experiment: 0, L: 1, hw: 0.5, Z: 1, a: 0.36 });
+  const { experiment } = session.params;
+  const choice: Control = { kind: "switch", label: "Experiment", value: String(experiment), options: EXPERIMENTS.map((label, i) => ({ value: String(i), label })), onChange: (v) => session.setParam("experiment", Number(v)) };
+  const levels = useLevels(session, choice);
+  const tunnelling = useTunnelling(session, choice);
+  return experiment === 1 ? tunnelling : levels;
+}
+
+function useLevels(session: ReturnType<typeof useLabSession>, choice: Control): LabView {
   const { run, locked, answers, params } = session;
   const [wanted, setWanted] = useState(4);
   const [l, setL] = useState(0);
@@ -173,7 +184,7 @@ export function useSchrodingerLab(): LabView {
         : { kind: "empty", text: "Press Run to solve the Schrödinger equation." };
 
   // ---- analysis of recorded levels
-  const readings = run?.readings ?? [];
+  const readings = (run?.readings ?? []).filter((r) => r.values.level !== undefined);
   const used = readings.filter((r) => !r.excluded).map((r) => ({ n: Number(r.values.level), energy: Number(r.values.energy) }));
   const points = used.filter((p) => against !== "inv" || p.n > 0).map((p) => ({ x: AGAINST[against].of(p.n), y: p.energy })).sort((a, b) => a.x - b.x);
   const fit = new Set(points.map((p) => p.x)).size >= 3 ? linearFit(points) : null;
@@ -225,6 +236,7 @@ export function useSchrodingerLab(): LabView {
             { id: "meter-nodes", label: "Nodes", value: selected ? String(selected.nodes) : "—", unit: "" },
           ],
       controls: [
+        choice,
         ...(session.unknown ? [] : [size]),
         { kind: "slider", label: session.unknown ? "Number of levels" : "Highest n", unit: "", min: least, max: top, step: 1, digits: 0, value: highest, onChange: setWanted },
         ...(!session.unknown && system === "hydrogen" ? [{ kind: "menu", label: "Angular momentum l", value: String(l), options: ["s", "p", "d", "f"].map((s, i) => ({ value: String(i), label: `${i} (${s})` })), onChange: (v: string) => setL(Number(v)) } as Control] : []),

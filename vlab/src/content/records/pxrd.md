@@ -7,13 +7,16 @@ Your recorded peaks, saved analysis and score go into **My record** by themselve
 | Section | What to write |
 |---|---|
 | Aim | What you will determine from the sample |
-| Choice of settings | Why you chose the step, count time and slit, and how you calibrated |
+| Theory | The principle in your own words. The working formulae are already printed |
+| Procedure | Why you chose the step, count time and slit, and how you calibrated |
 | Indexing | Which card matches, which were ruled out, and what any leftover peaks mean |
-| Calculation | One Scherrer size in full, then size and strain from your Williamson–Hall fit |
+| Calculations | One Scherrer size in full, then size and strain from your Williamson–Hall fit |
 | Uncertainty | Standard errors, degrees of freedom, the matching $t$ factor, and the effect of $K$ |
-| Conclusion | Each result as value ± uncertainty, and the limit on phase purity |
+| Result | Each result as value ± uncertainty, and the limit on phase purity |
 
 Exclude a bad peak with a reason. Never leave it out silently.
+
+On paper the record opens like a book. Your writing is on the right-hand pages and each graph has the facing left-hand page to itself. Sections you leave empty are printed as ruled lines, so you can finish them by hand. Your name, the list of experiments and the page numbers are on the **Index page**. Print on both sides of the paper.
 
 ## Worked example: an unknown that turns out to be ZnO
 

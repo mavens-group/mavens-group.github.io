@@ -141,7 +141,18 @@ export interface SamplesView {
   known: { options: Array<{ value: string; label: string }>; value: string; onChange: (value: string) => void };
   onNew: () => void;
   record?: { lab: string; runId: string }; // where this experiment is being recorded
-  knownOnly?: boolean; // a demonstration, with no unknown to solve
+  names?: { known: string; unknown: string; again: string }; // when "Known sample", "Unknown sample" and "New unknown" do not fit
+}
+
+/** A program for the student to write. `checks` is Python that yields (what, found, expected, passed). */
+export interface CodeTask {
+  id: string;
+  title: string;
+  goal: string[]; // paragraphs
+  entry: string; // the function the student must define
+  template: string;
+  checks: string;
+  seconds: number; // stopped after this long
 }
 
 export interface LabView {

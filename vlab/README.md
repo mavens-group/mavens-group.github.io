@@ -8,11 +8,15 @@
 2. Describe the page in `src/labs/<lab>.ts`, using `useLabSession` for samples, recording and submitting, and `useRun` for the measurement itself: produce the data as the run advances, never all at once.
 3. Add it to `src/labs/registry.ts`, and its record columns to `RUN_SCHEMAS`.
 
+A lab may also set programs for the student to write (`tasks` in the registry; `src/labs/nonlinearTasks.ts` is the example). They get a **Python** tab. The student's program and its checks, a Python file in `src/labs/python`, run in a Web Worker with [Pyodide](https://pyodide.org) 0.27.7, which is fetched from jsDelivr when the student first presses **Run the checks**. Calibrate new checks against a correct solution and against the shortcuts a student might try.
+
 `npm run lint` fails if a lab file contains markup, colours or styles. If a lab needs something new, add it to the framework so that every lab gets it.
 
 ## The Quantum ESPRESSO lab
 
-The lab is fully static: it plays back real `pw.x` 7.5 runs stored in `src/data/qe/runs.json`, so it works in GitLab Pages without `pw.x` on the web host. `scripts/generate-qe-data.py` rebuilds that file in a few minutes.
+The lab is fully static: it plays back real `pw.x` 7.5 runs stored in `src/data/qe/runs.json`, so it works in GitLab Pages without `pw.x` on the web host. `scripts/generate-qe-data.py` rebuilds that file; finished runs are kept, so it only does what is missing. It runs two calculations at a time and needs about 3 GB of free memory for the largest (`QE_MEMORY_GB` sets the limit).
+
+The convergence task is marked by `src/utils/qeTask.ts`. It works out the right settings from the stored runs and the right energy from one stricter run per system (`reference`). Iron is not used as a task, because its energy still jumps by 3 mRy per atom between the meshes on offer.
 
 Students can run their own calculations with the input the page downloads, or with the Google Colab notebook in `public/qe/qe-lab.ipynb`, and open the output file in the page.
 

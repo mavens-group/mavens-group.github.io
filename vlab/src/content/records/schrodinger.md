@@ -7,11 +7,14 @@ The levels you record, your saved fits and your score go into **My record** by t
 | Section | What to write |
 |---|---|
 | Aim | The system you solved and what you wanted to find out |
-| The equation | The Schrödinger equation for this potential, and its boundary conditions |
-| Energy levels | How the energy depends on $n$, and what the slope of the straight plot means |
+| Theory | The Schrödinger equation for this potential, and its boundary conditions |
+| Procedure | What you set, varied and recorded |
+| Calculations | How the energy depends on $n$, and what the slope of the straight plot means |
 | Wavefunctions | Nodes, symmetry, and where the electron is most likely to be |
-| Comparison | Calculated against exact energies |
-| Conclusion | What sets the spacing of the levels |
+| Comparison and uncertainty | Your values against the exact ones or the formula |
+| Result | The value with its uncertainty, and what it shows |
+
+On paper the record opens like a book. Your writing is on the right-hand pages and each graph has the facing left-hand page to itself. Sections you leave empty are printed as ruled lines, so you can finish them by hand. Your name, the list of experiments and the page numbers are on the **Index page**. Print on both sides of the paper.
 
 ## Worked example: infinite well, $L=1$ nm
 
@@ -36,6 +39,16 @@ Measured levels: 0.589, 2.344, 5.301 and 9.378 eV.
 
 **Result:** an infinite well with $L=0.800\pm0.001$ nm.
 
+## Worked example: an unknown double well
+
+Seven splittings between $V_0=8$ and 24 eV, each uncertain by 4 %.
+
+1. $\ln(\Delta E/V_0^{3/4})$ against $\sqrt{V_0}$ has the slope $-2.31\pm0.02$ per $\sqrt{\text{eV}}$.
+2. $a=2.31/6.83=0.338$ nm. The fit adds 0.003 nm to the uncertainty.
+3. The formula itself is good to about 3 %, or 0.010 nm. This is the larger part.
+
+**Result:** $a=0.338\pm0.010$ nm. Using $\ln\Delta E$ alone would have given 0.28 nm, far outside this range.
+
 ## Blank template
 
 System: ____________________ $\;$ Size ($L$, $\hbar\omega$ or $Z$): ____________
@@ -52,3 +65,9 @@ System: ____________________ $\;$ Size ($L$, $\hbar\omega$ or $Z$): ____________
 | $E$ against $n$ | | |
 | $E$ against $n^2$ | | |
 | $E$ against $1/n^2$ | | |
+
+| $V_0$ (eV) | $\Delta E$ (meV) | $\sqrt{V_0}$ | $\ln(\Delta E/V_0^{3/4})$ |
+|---:|---:|---:|---:|
+| | | | |
+| | | | |
+| | | | |

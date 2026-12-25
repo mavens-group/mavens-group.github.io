@@ -176,14 +176,60 @@ With $\delta_0=10^{-5}$ and $\Delta=1$ this is about $13$ s. Improving the initi
 
 The lab follows two orbits that start a distance $\delta_0$ apart and plots $\ln\delta(t)$. Where this is a straight line its slope is $\lambda$. Mark that part yourself. Leave out the beginning, and the end, where the separation cannot grow beyond the size of the attractor. One pair of orbits gives a scattered estimate, so average several runs.
 
-## 5. Procedure
+## 5. Writing the solvers yourself
+
+The **Python** tab has two tasks. Your program runs in the browser and is tested there.
+
+### 5.1 The pendulum as a boundary-value problem
+
+Released from rest at $\theta_0$, the pendulum reaches $\theta=0$ after a quarter period $\tau=T/4$. Here the two conditions sit at different times, and the length of the interval is itself unknown. Put $s=t/\tau$, so that the interval is always $0\le s\le1$:
+
+$$
+\frac{d^2\theta}{ds^2}+\tau^2\frac gL\sin\theta=0,\qquad
+\theta(0)=\theta_0,\quad \theta'(0)=0,\quad \theta(1)=0 .
+$$
+
+There are three conditions for a second-order equation. The extra one fixes $\tau$.
+
+**Difference equations.** With $s_i=ih$, $h=1/N$ and $c=g/L$, for $i=0,\dots,N-1$:
+
+$$
+F_i=\frac{\theta_{i-1}-2\theta_i+\theta_{i+1}}{h^2}+\tau^2c\sin\theta_i=0 .
+$$
+
+At $i=0$ the point $\theta_{-1}$ lies outside. The central difference for $\theta'(0)=0$ gives $\theta_{-1}=\theta_1$. A one-sided difference would also work, but its error is of order $h$ and spoils the whole solution. Add the equation $\theta_0-\theta_0^{\text{release}}=0$ and set $\theta_N=0$. This makes $N+1$ equations for the $N+1$ unknowns $\theta_0,\dots,\theta_{N-1},\tau$.
+
+**Newton's method.** Solve $J\,d=-F$ and add $d$ to the unknowns until it is tiny. The derivatives are
+
+$$
+\frac{\partial F_i}{\partial\theta_i}=-\frac2{h^2}+\tau^2c\cos\theta_i,\qquad
+\frac{\partial F_i}{\partial\theta_{i\pm1}}=\frac1{h^2},\qquad
+\frac{\partial F_i}{\partial\tau}=2\tau c\sin\theta_i .
+$$
+
+**First guess.** Newton's method finds the solution nearest to its start. The pendulum also passes $\theta=0$ at $3T/4,\ 5T/4,\dots$, and a poor guess can lead there. Start from the small-angle solution.
+
+**Test.** The error is of order $h^2$, so doubling $N$ must divide it by 4. The checks test this too: a program can give a good value and still be wrong.
+
+### 5.2 The growth rate of the Lorenz system
+
+One pair of orbits can only be followed until the separation is as large as the attractor. To average over a long time, keep the separation small (Benettin's method): advance both orbits for a short time, note $\ln(d/d_0)$, and move the second orbit back to the distance $d_0$ along the same direction. After $n$ corrections, a time $t$ later,
+
+$$
+\lambda=\frac1t\sum_{k=1}^{n}\ln\frac{d_k}{d_0}.
+$$
+
+For $\rho<1$ every orbit falls into the origin, and $\lambda$ is the largest eigenvalue there, which is negative. A program that works only for the chaotic case fails this check.
+
+## 6. Procedure
 
 1. **Pendulum.** Press **Run** at small, medium and large angles and record each period. Compare $T/T_0$ with the exact curve.
 2. **Numerical method.** Choose a method, run it with several step sizes, record the error each time, and read the order from the slope. Watch the energy.
 3. **Lorenz.** Run with $\rho=28$, click the start and end of the straight part, record $\lambda$, and repeat. Then try $\rho=10$.
 4. **Unknown case.** Each experiment has one: an unknown $g$, an unnamed solver, or a hidden $\rho$.
+5. **Python.** Write the two solvers of Section 5, run the checks, and add each program to your Record Book.
 
-## 6. Check your understanding
+## 7. Check your understanding
 
 1. Why does the period of a pendulum grow with amplitude? What happens as $\theta_0\to180^\circ$?
 2. Halving the step reduces a method's error 16 times. What is its order?

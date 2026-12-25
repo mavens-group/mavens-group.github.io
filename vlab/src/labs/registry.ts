@@ -1,10 +1,11 @@
 // Every lab, in the order shown on the home page. Each gives `useLab`, a plain
 // description drawn by the framework.
-import type { LabView } from "../framework/types";
+import type { CodeTask, LabView } from "../framework/types";
 import { MEDIA_MANIFEST } from "../content/media";
 import { useFtirLab } from "./ftir";
 import { useHallLab } from "./hall";
 import { useNonlinearLab } from "./nonlinear";
+import { NONLINEAR_TASKS } from "./nonlinearTasks";
 import { usePxrdLab } from "./pxrd";
 import { useQeLab } from "./qe";
 import { useSchrodingerLab } from "./schrodinger";
@@ -35,6 +36,7 @@ export interface LabEntry {
   docs: string;
   record: string;
   media: string[];
+  tasks?: CodeTask[]; // programs to write, on a page of their own
   useLab: () => LabView;
 }
 
@@ -43,7 +45,7 @@ export const LABS: LabEntry[] = [
   { id: "hall-effect", name: "Hall effect", description: "Find the doping, mobility and band gap of a semiconductor.", picture: hallPicture, docs: hallDocs, record: hallRecord, media: MEDIA_MANIFEST.hallEffect, useLab: useHallLab },
   { id: "uvvis", name: "UV-Vis spectroscopy", description: "Band gap and particle size of a nanoparticle film.", picture: uvvisPicture, docs: uvvisDocs, record: uvvisRecord, media: MEDIA_MANIFEST.uvvis, useLab: useUvvisLab },
   { id: "ftir", name: "ATR-FTIR spectroscopy", description: "Identify the molecule on a nanoparticle and measure its coverage.", picture: ftirPicture, docs: ftirDocs, record: ftirRecord, media: MEDIA_MANIFEST.ftir, useLab: useFtirLab },
-  { id: "qe", name: "Quantum ESPRESSO", description: "Converge DFT runs of silicon, iron and two molecules, then run your own in Colab.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, useLab: useQeLab },
-  { id: "schrodinger", name: "Schrödinger equation", description: "Energy levels and wavefunctions of a well, an oscillator and the hydrogen atom.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, useLab: useSchrodingerLab },
-  { id: "nonlinear-ode", name: "Non-linear ODE", description: "A large-angle pendulum, numerical methods and the chaos of the Lorenz system.", picture: lorenzPicture, docs: nonlinearBvpDocs, record: nonlinearBvpRecord, media: MEDIA_MANIFEST.nonlinearOde, useLab: useNonlinearLab },
+  { id: "qe", name: "Quantum ESPRESSO", description: "Converge DFT runs of crystals and molecules, then run your own in Colab.", picture: qePicture, docs: qeDocs, record: qeRecord, media: MEDIA_MANIFEST.qe, useLab: useQeLab },
+  { id: "schrodinger", name: "Schrödinger equation", description: "Energy levels of a well, an oscillator and the hydrogen atom, and tunnelling between two wells.", picture: schrodingerPicture, docs: schrodingerDocs, record: schrodingerRecord, media: MEDIA_MANIFEST.schrodinger, useLab: useSchrodingerLab },
+  { id: "nonlinear-ode", name: "Non-linear ODE", description: "A large-angle pendulum, the chaos of the Lorenz system, and solvers you write yourself.", picture: lorenzPicture, docs: nonlinearBvpDocs, record: nonlinearBvpRecord, media: MEDIA_MANIFEST.nonlinearOde, tasks: NONLINEAR_TASKS, useLab: useNonlinearLab },
 ];

@@ -7,13 +7,16 @@ Your scans, fitted bands and score go into **My record** by themselves. This gui
 | Section | What to write |
 |---|---|
 | Aim | What you will identify and measure |
-| Choice of settings | Resolution, number of scans, the background, and what drying changed |
+| Theory | The principle in your own words. The working formulae are already printed |
+| Procedure | Resolution, number of scans, the background, and what drying changed |
 | Evidence | Bands present **and** bands absent, and what each rules in or out |
 | Strongest alternative | The closest other molecule, and the observation that excludes it |
-| Coverage | The two bands used, the calculation and its uncertainty |
-| Conclusion | Each result with your confidence in it |
+| Calculations | The two bands used, the calculation and its uncertainty |
+| Result | Each result with your confidence in it |
 
 A missing band counts as evidence only if the noise was low enough to have shown it.
+
+On paper the record opens like a book. Your writing is on the right-hand pages and each graph has the facing left-hand page to itself. Sections you leave empty are printed as ruled lines, so you can finish them by hand. Your name, the list of experiments and the page numbers are on the **Index page**. Print on both sides of the paper.
 
 ## Worked example: PVP on ZnO
 

@@ -3,24 +3,32 @@ import data from "../data/qe/runs.json";
 import type { Control, LabView, PlotView, Shape } from "../framework/types";
 import { useLabSession } from "../framework/useLabSession";
 import { useRun } from "../framework/useRun";
+import type { RunValues } from "../utils/runStore";
 import { parseQuantumEspressoOutput, type ParsedQeOutput } from "../utils/qeParser";
+import { RUNS_ALLOWED, TARGET, TASK_SYSTEMS, runKey, truthOf, type QeRun, type QeRuns } from "../utils/qeTask";
+import { makeRng } from "../utils/rng";
+import { parseNumber, type ScoreRow } from "../utils/score";
 
-// A demonstration: each run below was really done with pw.x (scripts/generate-qe-data.py)
-// and is played back here. Students run their own in Google Colab.
+// Each run below was really done with pw.x (scripts/generate-qe-data.py) and is played back
+// here. Students explore them, converge one system in a limited number of runs, and run
+// their own in Google Colab.
 const LAB = "qe";
 // Works once the notebook is on the main branch of the public repository
 const COLAB = "https://colab.research.google.com/github/mavens-group/mavens-group.github.io/blob/main/vlab/public/qe/qe-lab.ipynb";
 
 type Element = "H" | "C" | "N" | "Si" | "Fe";
 type Atom = [Element, number, number, number];
-interface Run { e: number; t: number[]; a: number[]; gap?: number; moment?: number; input: string }
-interface System {
-  name: string; formula: string; kind: "crystal" | "molecule"; electrons: number; atoms: number;
-  cutoffs: number[]; sizes: number[]; fixed: [number, number];
-  picture?: Atom[]; runs: Record<string, Run>; dos: { mesh?: number; x: number[]; up: number[]; down?: number[] }; levels?: number[];
+interface System extends QeRuns {
+  name: string; formula: string; electrons: number; fixed: [number, number];
+  picture?: Atom[]; dos: { mesh?: number; x: number[]; up: number[]; down?: number[] }; levels?: number[];
 }
 const SYSTEMS = data as unknown as Record<string, System>;
-const ORDER = ["si", "fe", "benzene", "ammonia"];
+const ORDER = ["si", "fe", "benzene", "ammonia", "ammonium"];
+const taskSystem = (seed: number): string => {
+  const rng = makeRng(seed);
+  rng(); // the first draw is strongly tied to the seed
+  return TASK_SYSTEMS[Math.floor(rng() * TASK_SYSTEMS.length)];
+};
 
 const RADIUS: Record<Element, number> = { H: 0.31, C: 0.76, N: 0.71, Si: 1.11, Fe: 1.32 }; // covalent radii, Å
 const corners = [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => [x, y, z])));
@@ -43,27 +51,30 @@ function download(name: string, text: string) {
 
 export function useQeLab(): LabView {
   const session = useLabSession(LAB, ORDER.map((value) => ({ value, label: SYSTEMS[value].name })));
-  const key = session.preset in SYSTEMS ? session.preset : ORDER[0];
+  const { unknown: task, locked, answers } = session;
+  const key = task ? taskSystem(session.seed) : session.preset in SYSTEMS ? session.preset : ORDER[0];
   const system = SYSTEMS[key];
   const isCrystal = system.kind === "crystal";
   const [test, setTest] = useState("cutoff"); // what the convergence graph is drawn against
-  const [picked, setPicked] = useState<{ key: string; cutoff: number; size: number } | null>(null);
+  const [picked, setPicked] = useState<{ key: string; cutoff: number; size: number; mt: boolean } | null>(null);
   const [turn, setTurn] = useState(25);
   const [tilt, setTilt] = useState(20);
   const [view, setView] = useState("energy");
   const [own, setOwn] = useState<{ name: string; out: ParsedQeOutput; metal: boolean; moment?: string } | null>(null);
 
-  const choice = picked?.key === key ? picked : { key, cutoff: system.fixed[0], size: system.fixed[1] };
-  const { cutoff, size } = choice;
+  const choice = picked?.key === key ? picked : { key, cutoff: system.fixed[0], size: system.fixed[1], mt: false };
+  const { cutoff, size, mt } = choice;
   const byCutoff = test === "cutoff";
   const sizeText = (n: number) => (isCrystal ? `${n} × ${n} × ${n}` : `${n} Å`);
   const sizeName = isCrystal ? "k-point mesh" : "Box size";
-  const stored = system.runs[`${cutoff}_${size}`];
-  const extra = key === "fe" ? { label: "Magnetic moment", unit: "μB per atom", field: "moment", digits: 2, of: (r: Run) => r.moment ?? 0 } : { label: isCrystal ? "Band gap" : "HOMO–LUMO gap", unit: "eV", field: "gap", digits: 3, of: (r: Run) => r.gap ?? 0 };
+  const stored = system.runs[runKey(cutoff, size, mt)];
+  const extra = key === "fe" ? { label: "Magnetic moment", unit: "μB per atom", field: "moment", digits: 2, of: (r: QeRun) => r.moment ?? 0 } : { label: isCrystal ? "Band gap" : "HOMO–LUMO gap", unit: "eV", field: "gap", digits: 3, of: (r: QeRun) => r.gap ?? 0 };
 
-  const id = `${key}|${cutoff}|${size}`;
+  const id = `${key}|${cutoff}|${size}|${mt}`;
   const readings = session.run?.readings ?? [];
-  const have = readings.some((r) => r.values.cutoff === cutoff && r.values.size === sizeText(size));
+  const isRun = (v: RunValues, c: number, n: number) => v.cutoff === c && v.size === sizeText(n) && (v.mt === "on") === mt;
+  const have = readings.some((r) => isRun(r.values, cutoff, size));
+  const spent = task && !have && readings.length >= RUNS_ALLOWED;
 
   // ---- the run: the stored SCF cycle is played back, one iteration after another
   const [shown, setShown] = useState<{ id: string; steps: number } | null>(null);
@@ -74,9 +85,9 @@ export function useQeLab(): LabView {
       if (!complete) return setShown(null); // a stopped job leaves no result
       if (have) return;
       session.record(
-        system.name,
+        task ? `Convergence task: ${system.name}` : system.name,
         [{ label: "System", value: `${system.name}, ${system.formula}` }, { label: "Method", value: "PBE, PAW, Quantum ESPRESSO 7.5" }],
-        [{ cutoff, size: sizeText(size), energy: stored.e / system.atoms, [extra.field]: extra.of(stored), iterations: stored.t.length }],
+        [{ cutoff, size: sizeText(size), ...(isCrystal ? {} : { mt: mt ? "on" : "off" }), energy: stored.e / system.atoms, [extra.field]: extra.of(stored), iterations: stored.t.length }],
       );
     },
   });
@@ -108,7 +119,7 @@ export function useQeLab(): LabView {
 
   const scf: PlotView = {
     mode: "line",
-    description: `SCF convergence at ${cutoff} Ry, ${sizeText(size)}`,
+    description: `SCF convergence at ${cutoff} Ry, ${sizeText(size)}${mt ? ", MT correction on" : ""}`,
     xLabel: "SCF iteration",
     yLabel: "log₁₀ error (Ry)",
     xRange: [1, stored.t.length],
@@ -118,7 +129,7 @@ export function useQeLab(): LabView {
 
   // ---- analysis: the student's runs of the chosen test
   const series = (byCutoff ? system.cutoffs : system.sizes)
-    .map((x) => ({ x, v: readings.find((r) => !r.excluded && r.values.cutoff === (byCutoff ? x : cutoff) && r.values.size === sizeText(byCutoff ? size : x))?.values }))
+    .map((x) => ({ x, v: readings.find((r) => !r.excluded && isRun(r.values, byCutoff ? x : cutoff, byCutoff ? size : x))?.values }))
     .flatMap(({ x, v }) => (v ? [{ x, y: Number(v[view === "energy" ? "energy" : extra.field]) }] : []));
   const lowest = Math.min(...series.map((p) => p.y));
   const points = view === "energy" ? series.map((p) => ({ x: p.x, y: 1000 * (p.y - lowest) })) : series; // a whole energy has too many digits for an axis
@@ -137,14 +148,25 @@ export function useQeLab(): LabView {
           ...(system.dos.down ? { names: { data: "Spin up", fit: "" }, layers: [{ tone: "fit" as const, name: "Spin down", values: system.dos.down }] } : {}),
         }
       : series.length
-        ? { mode: "points", description: `${view === "energy" ? "Energy" : extra.label} against ${byCutoff ? `cutoff at ${sizeText(size)}` : `${sizeName} at ${cutoff} Ry`}`, xLabel: byCutoff ? "Cutoff (Ry)" : isCrystal ? "n in the n × n × n mesh" : "Box size (Å)", yLabel: view === "energy" ? "Energy above your lowest run (mRy per atom)" : `${extra.label} (${extra.unit})`, xWhole: true, points }
+        ? { mode: "points", description: `${view === "energy" ? "Energy" : extra.label} against ${byCutoff ? `cutoff at ${sizeText(size)}` : `${sizeName.replace("Box", "box")} at ${cutoff} Ry`}${mt ? ", MT correction on" : ""}`, xLabel: byCutoff ? "Cutoff (Ry)" : isCrystal ? "n in the n × n × n mesh" : "Box size (Å)", yLabel: view === "energy" ? "Energy above your lowest run (mRy per atom)" : `${extra.label} (${extra.unit})`, xWhole: true, points }
         : undefined;
+
+  // ---- the convergence task
+  const truth = truthOf(system);
+  const yes = (needed: boolean) => (needed ? "needed" : "not needed");
+  const rows: ScoreRow[] = [
+    { label: "Lowest sufficient cutoff", unit: "", truth: `${truth.cutoff} Ry`, student: answers.cutoff || null },
+    { label: isCrystal ? "Smallest sufficient mesh" : "Smallest sufficient box", unit: "", truth: sizeText(truth.size), student: answers.size || null },
+    ...(isCrystal ? [] : [{ label: "Martyna–Tuckerman correction", unit: "", truth: yes(truth.correction), student: answers.mt || null }]),
+    { label: "Converged energy", unit: "Ry per atom", truth: truth.energy, student: parseNumber(answers.energy), studentErr: parseNumber(answers.energyErr), tolerancePct: 0, toleranceAbs: TARGET / 2, figures: 6 },
+  ];
+  const mtMenu: Control = { kind: "menu", label: "MT correction", value: mt ? "on" : "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], onChange: (v) => setPicked({ ...choice, mt: v === "on" }) };
 
   const sizeMenu: Control = { kind: "menu", label: sizeName, value: String(size), options: system.sizes.map((n) => ({ value: String(n), label: sizeText(n) })), onChange: (v) => setPicked({ ...choice, size: Number(v) }) };
 
   return {
     summary: "See how a density-functional calculation is run and converged, then run your own in Google Colab.",
-    samples: { ...session.samples, noun: "system", knownOnly: true },
+    samples: { ...session.samples, noun: "system", names: { known: "Explore", unknown: "Convergence task", again: "New task" } },
     stage: {
       name: `${system.name}, ${system.formula}`,
       visual: { kind: "diagram", diagram: { width: 420, height: 300, description: `Structure of ${system.name}`, shapes: picture(), look: [
@@ -158,6 +180,9 @@ export function useQeLab(): LabView {
       ],
       run: instrument.view({
         measured: have,
+        disabled: spent || (locked && !have),
+        why: locked ? "This task is submitted" : "All runs of this task are used",
+        note: task ? `${readings.length} of ${RUNS_ALLOWED} runs used` : undefined,
         onRun: () => {
           setShown({ id, steps: 0 });
           instrument.start(2);
@@ -167,19 +192,27 @@ export function useQeLab(): LabView {
         { kind: "menu", label: "Wavefunction cutoff", value: String(cutoff), options: system.cutoffs.map((c) => ({ value: String(c), label: `${c} Ry` })), onChange: (v) => setPicked({ ...choice, cutoff: Number(v) }) },
         isCrystal ? sizeMenu : { kind: "fixed", label: "k-points", value: "Γ only" },
         isCrystal ? { kind: "fixed", label: "Cell", value: `primitive, ${system.atoms} atom${system.atoms > 1 ? "s" : ""}` } : sizeMenu,
+        ...(isCrystal ? [] : [mtMenu]),
         { kind: "fixed", label: "Density cutoff", value: `${8 * cutoff} Ry` },
         { kind: "fixed", label: "Occupations", value: key === "fe" ? "smeared, 0.02 Ry" : "fixed" },
         { kind: "fixed", label: "SCF threshold", value: "10^−6 Ry" },
       ],
       actions: [],
+      message: locked
+        ? { tone: "warning", text: "This task is submitted. Start a new one to continue." }
+        : task
+          ? { tone: "hint", text: `Converge the energy to ${1000 * TARGET} mRy per atom in at most ${RUNS_ALLOWED} runs. Change one setting at a time.` }
+          : isCrystal
+            ? undefined
+            : { tone: "hint", text: "The Martyna–Tuckerman (MT) correction removes the electrostatic effect of the repeated copies of the molecule." },
     },
     readings: {
       title: "Finished runs",
       empty: "Press Run. Every finished calculation is listed here.",
       table: {
         id: "runs",
-        columns: ["Cutoff (Ry)", sizeName, "Energy per atom (Ry)", `${extra.label} (${extra.unit})`],
-        rows: readings.map((r) => ({ id: r.id, excluded: r.excluded, cells: [String(r.values.cutoff), String(r.values.size), minus(Number(r.values.energy).toFixed(5)), Number(r.values[extra.field]).toFixed(extra.digits)] })),
+        columns: ["Cutoff (Ry)", sizeName, ...(isCrystal ? [] : ["MT"]), "Energy per atom (Ry)", `${extra.label} (${extra.unit})`],
+        rows: readings.map((r) => ({ id: r.id, excluded: r.excluded, cells: [String(r.values.cutoff), String(r.values.size), ...(isCrystal ? [] : [String(r.values.mt ?? "off")]), minus(Number(r.values.energy).toFixed(5)), Number(r.values[extra.field]).toFixed(extra.digits)] })),
       },
     },
     analysis: {
@@ -190,23 +223,39 @@ export function useQeLab(): LabView {
         ? isCrystal
           ? `Calculated separately on a dense ${sizeText(system.dos.mesh!)} mesh centred on Γ, so it does not change with the settings above.${dosGap ? " The shaded part is the band gap." : " There are states at the Fermi energy, so iron is a metal."}`
           : "Each peak is a molecular level, slightly broadened to make it visible. The shaded part is the HOMO–LUMO gap."
-        : `Your runs at a fixed ${byCutoff ? `${sizeName.replace("Box", "box")} of ${sizeText(size)}` : `cutoff of ${cutoff} Ry`}. The result is converged when the points stop moving.`,
+        : `Your runs at a fixed ${byCutoff ? `${sizeName.replace("Box", "box")} of ${sizeText(size)}` : `cutoff of ${cutoff} Ry`}${isCrystal ? "" : `, with the MT correction ${mt ? "on" : "off"}`}. The result is converged when the points stop moving.`,
       plot,
       result: view === "dos" ? (dosGap ? { lead: "Gap in the density of states", value: `${dosGap.toFixed(isCrystal ? 1 : 2)} eV`, rest: "" } : undefined) : step === null ? undefined : { lead: "Change over the last step", value: view === "energy" ? `${(1000 * step).toFixed(2)} mRy per atom` : `${step.toFixed(extra.digits)} ${extra.unit}`, rest: "" },
     },
     facts: [
       {
         title: "Calculation",
-        facts: [["Atoms in the cell", String(system.atoms)], ["Valence electrons", String(system.electrons)], ["Functional", "PBE"], ["Pseudopotentials", "PAW"], ["Spin", key === "fe" ? "polarised" : "not polarised"]],
+        facts: [["Atoms in the cell", String(system.atoms)], ["Valence electrons", String(system.electrons)], ["Functional", "PBE"], ["Pseudopotentials", "PAW"], ["Spin", key === "fe" ? "polarised" : "not polarised"], ...(key === "ammonium" ? [["Charge", "+1"] as [string, string]] : [])],
         note: "These are real pw.x 7.5 runs, done in advance and played back here.",
       },
     ],
+    answers:
+      task && !locked
+        ? {
+            fields: [
+              { key: "cutoff", label: `Lowest cutoff converged to ${1000 * TARGET} mRy per atom`, options: system.cutoffs.map((c) => `${c} Ry`) },
+              { key: "size", label: `Smallest sufficient ${isCrystal ? "k-point mesh" : "box"}`, options: system.sizes.map(sizeText) },
+              ...(isCrystal ? [] : [{ key: "mt", label: "MT correction at these box sizes", options: [yes(true), yes(false)] }]),
+              { key: "energy", label: "Converged energy per atom (Ry)", hint: "e.g. −9.7640" },
+            ],
+            values: answers,
+            onChange: session.setAnswers,
+            blocked: readings.length >= 3 ? undefined : "Finish at least three runs first.",
+            onSubmit: () => session.submit(rows),
+          }
+        : undefined,
+    score: task ? session.run?.score : undefined,
     own: {
       title: "Run it yourself",
       note: "The notebook runs Quantum ESPRESSO on Google's computers; you need a Google account. Afterwards you can open the output file here. It stays in your browser.",
       actions: [
         { label: "Open in Google Colab", main: true, onPress: () => window.open(COLAB, "_blank", "noopener") },
-        { label: "Download this input", onPress: () => download(`${key}.scf.in`, stored.input) },
+        { label: "Download this input", onPress: () => download(`${key}${mt ? "_mt" : ""}.scf.in`, stored.input) },
       ],
       control: { kind: "file", label: "Open a pw.x output", accept: ".out,.log,.txt", onText: (name, text) => setOwn({ name, out: parseQuantumEspressoOutput(text), metal: text.includes("the Fermi energy is"), moment: [...text.matchAll(/total magnetization\s+=\s+(\S+)/g)].at(-1)?.[1] }) },
       result: own

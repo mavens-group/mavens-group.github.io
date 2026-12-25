@@ -7,6 +7,7 @@ export interface ScoreRow {
   studentErr?: number | null;
   tolerancePct?: number;  // numeric rows only; default 5
   toleranceAbs?: number;  // optional absolute floor for numeric rows near 0
+  figures?: number;       // significant figures shown; default 4
 }
 
 export interface EvaluatedRow {
@@ -26,7 +27,8 @@ export function evaluateRow(row: ScoreRow): EvaluatedRow {
 
   if (typeof row.truth === "number") {
     const tol = row.tolerancePct ?? 5;
-    const truthDisplay = row.truth.toPrecision(4);
+    const figures = row.figures ?? 4;
+    const truthDisplay = row.truth.toPrecision(figures);
     const scoresUncertainty = row.studentErr !== undefined;
     const maxPoints = scoresUncertainty ? 2 : 1;
 
@@ -60,7 +62,7 @@ export function evaluateRow(row: ScoreRow): EvaluatedRow {
     }
 
     const studentVal = row.student as number;
-    const studentDisplay = studentVal.toPrecision(4);
+    const studentDisplay = studentVal.toPrecision(figures);
     const absDiff = Math.abs(studentVal - row.truth);
     const errPct =
       Math.abs(row.truth) < 1e-12
@@ -130,7 +132,7 @@ export function evaluateRow(row: ScoreRow): EvaluatedRow {
 }
 
 export function parseNumber(raw: string | undefined): number | null {
-  const text = (raw ?? "").trim();
+  const text = (raw ?? "").trim().replace("−", "-"); // the page prints a true minus sign, which students copy
   const n = Number(text);
   return text !== "" && Number.isFinite(n) ? n : null;
 }

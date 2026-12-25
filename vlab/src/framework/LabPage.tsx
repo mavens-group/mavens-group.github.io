@@ -23,6 +23,7 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
   const view = useLab();
   const { samples, stage, readings, analysis } = view;
   const noun = samples.noun ?? "sample";
+  const names = samples.names ?? { known: `Known ${noun}`, unknown: `Unknown ${noun}`, again: "New unknown" };
   const busy = stage.run.status === "running" || stage.run.status === "paused"; // the instrument is locked while it works
   const keepGraphsNow = useKeepGraphs(view, busy);
   return (
@@ -30,17 +31,17 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
       <header className="fw-head">
         <p>{view.summary}</p>
         <fieldset className="fw-samples" disabled={busy}>
-          {!samples.knownOnly && <ControlView
+          <ControlView
             control={{
               kind: "switch",
               label: "Sample",
               value: samples.unknown ? "unknown" : "known",
-              options: [{ value: "known", label: `Known ${noun}` }, { value: "unknown", label: `Unknown ${noun}` }],
+              options: [{ value: "known", label: names.known }, { value: "unknown", label: names.unknown }],
               onChange: (v) => samples.onMode(v === "unknown"),
             }}
-          />}
+          />
           {samples.unknown ? (
-            <Button action={{ label: "New unknown", onPress: samples.onNew }} />
+            <Button action={{ label: names.again, onPress: samples.onNew }} />
           ) : samples.known.options.length < 2 ? null : (
             <select aria-label={`Known ${noun}`} className="fw-field" value={samples.known.value} onChange={(e) => samples.known.onChange(e.target.value)}>
               {samples.known.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -82,7 +83,7 @@ export default function LabPage({ useLab }: { useLab: () => LabView }) {
         <section className="fw-score" data-testid="score">
           <h2 className="fw-heading">Score: {view.score.points} / {view.score.max}</h2>
           <ScoreTable score={view.score} id="score-table" />
-          <Button action={{ label: "Start a new unknown", main: true, onPress: samples.onNew }} />
+          <Button action={{ label: names.again, main: true, onPress: samples.onNew }} />
         </section>
       )}
 

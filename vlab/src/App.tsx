@@ -26,7 +26,7 @@ function Pages() {
 
   if (!lab) return <Home labs={LABS} />;
   return (
-    <LabShell key={lab.id} labId={lab.id} name={lab.name} docs={lab.docs} record={lab.record} media={lab.media}>
+    <LabShell key={lab.id} labId={lab.id} name={lab.name} docs={lab.docs} record={lab.record} media={lab.media} tasks={lab.tasks}>
       <LabPage useLab={lab.useLab} />
     </LabShell>
   );

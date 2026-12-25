@@ -1,7 +1,11 @@
 """Run the few pw.x calculations shown in the Quantum ESPRESSO lab; writes src/data/qe/runs.json.
 
 For each system: every combination of a few cutoffs with a few cell sizes (molecules) or
-k-point meshes (crystals), and one density of states. Finished runs are kept, so the script can be stopped and started again.
+k-point meshes (crystals), and one density of states. Molecules are run with and without the
+Martyna-Tuckerman correction ("_mt" in the name of a run). `reference` is one run per system with
+stricter settings than the page offers, against which the student's answer is marked.
+Finished runs are kept, so the script can be stopped and started again. Two runs are done side by side
+if they fit in QE_MEMORY_GB (3 by default) together.
 
     python3 scripts/generate-qe-data.py PSEUDO_DIR src/data/qe/runs.json   # needs pw.x and dos.x
 """
@@ -12,9 +16,13 @@ import re
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BOHR = 1.889726125
+MEMORY_GB = float(os.environ.get("QE_MEMORY_GB", 3))
+THREADS = 4  # for each pw.x
+SIDE_BY_SIDE = 2
 SPECIES = {"H": ("1.008", "H.pbe-kjpaw_psl.1.0.0.UPF"), "C": ("12.011", "C.pbe-n-kjpaw_psl.1.0.0.UPF"),
            "N": ("14.007", "N.pbe-n-kjpaw_psl.1.0.0.UPF"), "Si": ("28.086", "Si.pbe-n-kjpaw_psl.1.0.0.UPF"),
            "Fe": ("55.845", "Fe.pbe-spn-kjpaw_psl.1.0.0.UPF")}
@@ -22,24 +30,28 @@ RING = [(1, 0), (.5, .8660254), (-.5, .8660254), (-1, 0), (-.5, -.8660254), (.5,
 # sizes: cell length in angstrom for molecules, n of the n x n x n mesh for crystals
 SYSTEMS = {
     "si": dict(name="Silicon", formula="Si", kind="crystal", a=5.469, ibrav=2, electrons=8, dos_k=24, dos_bands=12, dos_from=-13,
-               cutoffs=[15, 20, 30, 40, 50], sizes=[2, 4, 6, 8, 10], fixed=(30, 6),
+               cutoffs=[15, 20, 30, 40, 50], sizes=[2, 4, 6, 8, 10], fixed=(30, 6), reference=(80, 16),
                atoms=[("Si", 0, 0, 0), ("Si", .25, .25, .25)], extra=["occupations = 'fixed'", "nbnd = 8"]),
     "fe": dict(name="Iron", formula="Fe", kind="crystal", a=2.832, ibrav=3, electrons=16, dos_k=20, dos_bands=14, dos_from=-10,
                cutoffs=[30, 40, 50, 60, 70], sizes=[4, 6, 8, 10, 12], fixed=(50, 8),
                atoms=[("Fe", 0, 0, 0)], extra=["occupations = 'smearing'", "smearing = 'mv'", "degauss = 0.02",
                                                "nspin = 2", "starting_magnetization(1) = 0.4"]),
     "benzene": dict(name="Benzene", formula="C₆H₆", kind="molecule", ibrav=1, electrons=30,
-                    cutoffs=[20, 25, 30, 40, 50], sizes=[10, 12, 14, 16], fixed=(30, 14),
+                    cutoffs=[20, 25, 30, 40, 50], sizes=[10, 12, 14, 16], fixed=(30, 14), reference=(70, 12),
                     atoms=[("C", 1.396 * x, 1.396 * y, 0) for x, y in RING] + [("H", 2.479 * x, 2.479 * y, 0) for x, y in RING],
                     extra=["occupations = 'fixed'", "nbnd = 21"]),
     "ammonia": dict(name="Ammonia", formula="NH₃", kind="molecule", ibrav=1, electrons=8,
-                    cutoffs=[20, 25, 30, 40, 50], sizes=[10, 12, 14, 16], fixed=(30, 14),
+                    cutoffs=[20, 25, 30, 40, 50], sizes=[10, 12, 14, 16], fixed=(30, 14), reference=(80, 12),
                     atoms=[("N", 0, 0, .117), ("H", 0, .938, -.273), ("H", .812, -.469, -.273), ("H", -.812, -.469, -.273)],
                     extra=["occupations = 'fixed'", "nbnd = 10"]),
+    "ammonium": dict(name="Ammonium ion", formula="NH₄⁺", kind="molecule", ibrav=1, electrons=8,
+                     cutoffs=[20, 25, 30, 40, 50], sizes=[10, 12, 14, 16], fixed=(30, 14), reference=(80, 12),
+                     atoms=[("N", 0, 0, 0), ("H", .593, .593, .593), ("H", -.593, -.593, .593), ("H", -.593, .593, -.593), ("H", .593, -.593, -.593)],
+                     extra=["occupations = 'fixed'", "tot_charge = 1", "nbnd = 10"]),
 }
 
 
-def scf_input(key, cutoff, size):
+def scf_input(key, cutoff, size, mt=False):
     s = SYSTEMS[key]
     crystal = s["kind"] == "crystal"
     cell = s["a"] if crystal else size
@@ -48,7 +60,7 @@ def scf_input(key, cutoff, size):
     return "\n".join([
         "&control", "  calculation = 'scf'", f"  prefix = '{key}'", "  outdir = './tmp'", "  pseudo_dir = './pseudo'", "  verbosity = 'high'", "/",
         "&system", f"  ibrav = {s['ibrav']}", f"  celldm(1) = {cell * BOHR:.6f}", f"  nat = {len(s['atoms'])}", f"  ntyp = {len(species)}",
-        f"  ecutwfc = {cutoff:.1f}", f"  ecutrho = {cutoff * 8:.1f}", *("  " + line for line in s["extra"]), "/",
+        f"  ecutwfc = {cutoff:.1f}", f"  ecutrho = {cutoff * 8:.1f}", *("  " + line for line in s["extra"]), *(["  assume_isolated = 'mt'"] if mt else []), "/",
         "&electrons", "  conv_thr = 1.0d-6", "  mixing_beta = 0.4", "/",
         "ATOMIC_SPECIES", *(f"  {e}  {SPECIES[e][0]}  {SPECIES[e][1]}" for e in species),
         f"ATOMIC_POSITIONS {'alat' if crystal else 'angstrom'}",
@@ -85,15 +97,19 @@ def density_of_states(key, folder, env, scf_output):
     return result
 
 
-def execute(key, cutoff, size, pseudo, dos=False):
+def run_name(cutoff, size, mt):
+    return f"{cutoff}_{size}" + ("_mt" if mt else "")
+
+
+def execute(key, cutoff, size, mt, pseudo, dos=False):
     with tempfile.TemporaryDirectory() as folder:
         os.symlink(os.path.abspath(pseudo), f"{folder}/pseudo")
         with open(f"{folder}/scf.in", "w") as handle:
-            handle.write(scf_input(key, cutoff, size))
-        env = {**os.environ, "OMP_NUM_THREADS": "1"}
+            handle.write(scf_input(key, cutoff, size, mt))
+        env = {**os.environ, "OMP_NUM_THREADS": str(THREADS)}
         out = subprocess.run(["pw.x", "-in", "scf.in"], cwd=folder, capture_output=True, text=True, env=env).stdout
         if "JOB DONE." not in out or "convergence has been achieved" not in out:
-            raise RuntimeError(f"{key} {cutoff} {size}\n{out[-1500:]}")
+            raise RuntimeError(f"{key} {cutoff} {size} {mt}\n{out[-1500:]}")
         if dos:
             return density_of_states(key, folder, env, out)
     number = r"(-?[\d.]+(?:E[-+]\d+)?)"
@@ -120,6 +136,24 @@ def smear(levels, homo, sigma=0.12):
     return {"x": xs, "up": [round(sum(norm * math.exp(-.5 * ((x + homo - e) / sigma) ** 2) for e in levels), 3) for x in xs]}
 
 
+def memory(key, cutoff, size):
+    """What pw.x will need, in GB: it follows the density grid, and was 2.8 at 50 Ry in a 16 angstrom box."""
+    return .3 if SYSTEMS[key]["kind"] == "crystal" else min(MEMORY_GB, .1 + 2.8 * (cutoff / 50) ** 1.5 * (size / 16) ** 3)
+
+
+def in_turn(job, state={"free": MEMORY_GB}, change=threading.Condition()):
+    need = memory(*job[:3])
+    with change:
+        change.wait_for(lambda: state["free"] >= need - 1e-9)
+        state["free"] -= need
+    try:
+        return execute(*job)
+    finally:
+        with change:
+            state["free"] += need
+            change.notify_all()
+
+
 def save(path, data):
     with open(path + ".next", "w") as handle:
         json.dump(data, handle, separators=(",", ":"), ensure_ascii=False)
@@ -135,24 +169,33 @@ def main():
         entry.update({k: s[k] for k in ("name", "formula", "kind", "electrons", "cutoffs", "sizes", "fixed")}, atoms=len(s["atoms"]))
         if s["kind"] == "molecule":
             entry["picture"] = [[a[0], *(round(v, 4) for v in a[1:])] for a in s["atoms"]]
-        pairs = {(c, n) for c in s["cutoffs"] for n in s["sizes"]}
-        jobs += [(key, *p, pseudo) for p in sorted(pairs) if "{}_{}".format(*p) not in entry["runs"]]
-        if s["kind"] == "crystal" and "dos" not in entry:
-            jobs.append((key, *s["fixed"], pseudo, True))
+        molecule = s["kind"] == "molecule"
+        settings = [(c, n, mt) for c in s["cutoffs"] for n in s["sizes"] for mt in ([False, True] if molecule else [False])]
+        jobs += [(key, *p, pseudo) for p in settings if run_name(*p) not in entry["runs"]]
+        if "reference" in s and "reference" not in entry:
+            jobs.append((key, *s["reference"], molecule, pseudo))
+        if not molecule and "dos" not in entry:
+            jobs.append((key, *s["fixed"], False, pseudo, True))
+    jobs.sort(key=lambda job: memory(*job[:3]))
     print(len(jobs), "runs to do", flush=True)
-    with ThreadPoolExecutor(3) as pool:
-        for job, result in zip(jobs, pool.map(lambda j: execute(*j), jobs)):
+    with ThreadPoolExecutor(SIDE_BY_SIDE) as pool:
+        running = {pool.submit(in_turn, job): job for job in jobs}
+        for finished in as_completed(running):
+            job, result = running[finished], finished.result()
             entry = data[job[0]]
-            if len(job) == 5:
+            if len(job) == 6:
                 entry["dos"] = result
+            elif job[1:3] == SYSTEMS[job[0]].get("reference"):
+                entry["reference"] = {"cutoff": job[1], "size": job[2], "e": result["e"]}
             else:
-                entry["runs"][f"{job[1]}_{job[2]}"] = result
+                entry["runs"][run_name(*job[1:4])] = result
             save(path, data)
-            print(*job[:3], flush=True)
+            print(*job[:4], flush=True)
     for key, s in SYSTEMS.items():
         entry = data[key]
         for name, run in entry["runs"].items():
-            run["input"] = scf_input(key, *map(int, name.split("_")))
+            cutoff, size, *mt = name.split("_")
+            run["input"] = scf_input(key, int(cutoff), int(size), bool(mt))
         if s["kind"] == "molecule":
             for run in entry["runs"].values():
                 levels = run.pop("levels", None)

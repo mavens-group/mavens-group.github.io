@@ -1,10 +1,11 @@
 import { useId, type CSSProperties } from "react";
 import type { Action, AnswersView, Control, DiagramView, FactGroup, Result, RunView, Table } from "./types";
+import { RICH } from "../utils/rich";
 import type { RunScore } from "../utils/runStore";
 
 /** Plain text in which "V_H" gets a subscript and "x^2" a superscript. */
 export function Rich({ text }: { text: string }) {
-  const parts = text.split(/((?<=[A-Za-zρμνθ])_[A-Za-z0-9]+|\^[0-9½−]+)/g);
+  const parts = text.split(RICH);
   return <>{parts.map((part, i) => (i % 2 === 0 ? part : part[0] === "_" ? <sub key={i}>{part.slice(1)}</sub> : <sup key={i}>{part.slice(1)}</sup>))}</>;
 }
 

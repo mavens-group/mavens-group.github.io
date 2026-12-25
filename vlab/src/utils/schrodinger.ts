@@ -50,12 +50,13 @@ interface Grid {
 
 const POINTS = 2400;
 
+function build(from: number, to: number, range: [number, number], g: (t: number, energy: number) => number): Grid {
+  const h = (to - from) / POINTS;
+  const t = Array.from({ length: POINTS + 1 }, (_, i) => from + i * h);
+  return { h, t, range, g: (energy) => t.map((v) => g(v, energy)) };
+}
+
 function gridFor(p: Problem, n: number): Grid {
-  const build = (from: number, to: number, range: [number, number], g: (t: number, energy: number) => number): Grid => {
-    const h = (to - from) / POINTS;
-    const t = Array.from({ length: POINTS + 1 }, (_, i) => from + i * h);
-    return { h, t, range, g: (energy) => t.map((v) => g(v, energy)) };
-  };
   if (p.system === "box") return build(0, 1, [0, 5 * (n + 1) ** 2], (_, e) => -2 * e);
   if (p.system === "oscillator") {
     const edge = Math.sqrt(2 * n + 1) + 4.5;
@@ -102,10 +103,8 @@ export interface State {
   psiExact: (x: number) => number;
 }
 
-/** Find one level: the energy at which the wave gains its next node, then the wave itself. */
-export function solve(p: Problem, n: number): State {
-  const grid = gridFor(p, n);
-  const wanted = n - lowestN(p);
+/** Find one level: the energy at which the wave gains its next node, then the wave itself. Neither is scaled yet. */
+function level(grid: Grid, wanted: number): { e: number; y: number[] } {
   let [low, high] = grid.range;
   for (let i = 0; i < 70; i += 1) {
     const middle = (low + high) / 2;
@@ -123,6 +122,12 @@ export function solve(p: Problem, n: number): State {
     const join = y[meet] / back[meet];
     for (let i = meet + 1; i <= POINTS; i += 1) y[i] = back[i] * join;
   }
+  return { e, y };
+}
+
+export function solve(p: Problem, n: number): State {
+  const grid = gridFor(p, n);
+  const { e, y } = level(grid, n - lowestN(p));
 
   // Back to nanometres (or Bohr radii) and electronvolts, normalised, first lobe upwards
   const length = p.system === "box" ? p.value : p.system === "oscillator" ? Math.sqrt(HBAR2_M / p.value) : 1 / p.value;
@@ -143,6 +148,46 @@ export function solve(p: Problem, n: number): State {
     return wave[i] + (wave[i + 1] - wave[i]) * (place - i);
   };
   return { n, energy: e * energyUnit, exact: exactEnergy(p, n), nodes: countNodes(wave.slice(1, -1).map((v) => (Math.abs(v) > 1e-5 * peak * Math.abs(scale) ? v : 0))), psi, psiExact: exactWave(p, n) };
+}
+
+// ---- the double well V = V0 ((x/a)^2 - 1)^2, for an electron: V0 in eV, a in nm
+
+export const WELL_CONSTANT = (4 / 3) * Math.sqrt(2 / HBAR2_M); // the tunnelling exponent is this times a sqrt(V0)
+export const HBAR_FS = 0.6582119569; // hbar in eV fs
+export const doubleWellAt = (barrier: number, a: number, x: number): number => barrier * ((x / a) ** 2 - 1) ** 2;
+
+export interface DoubleWell {
+  energies: [number, number]; // the lowest pair, eV
+  waves: [(x: number) => number, (x: number) => number]; // normalised, positive in the left well
+  swing: number; // the probability of finding the electron on the left is 1/2 + swing cos(dE t / hbar)
+}
+
+export function solveDoubleWell(barrier: number, a: number): DoubleWell {
+  const unit = HBAR2_M / a ** 2; // energies in this unit and lengths in a
+  const v = barrier / unit;
+  let edge = 1; // far enough out for the wave to have died away
+  while (Math.sqrt(2 * v) * (edge ** 3 / 3 - edge + 2 / 3) < 22) edge += 0.02;
+  const grid = build(-edge, edge, [0, v + 20], (x, e) => 2 * (v * (x * x - 1) ** 2 - e));
+  const [even, odd] = [0, 1].map((nodes) => {
+    const { e, y } = level(grid, nodes);
+    const size = Math.sqrt(y.reduce((sum, value) => sum + value * value, 0) * grid.h * a);
+    const sign = Math.sign(y[Math.round(((edge - 1) / (2 * edge)) * POINTS)]);
+    return { energy: e * unit, y: y.map((value) => (sign * value) / size) };
+  });
+  const wave = (y: number[]) => (x: number) => {
+    const place = (x / a + edge) / grid.h;
+    const i = Math.floor(place);
+    return i < 0 || i >= POINTS ? 0 : y[i] + (y[i + 1] - y[i]) * (place - i);
+  };
+  let swing = 0;
+  for (let i = 0; i < POINTS / 2; i += 1) swing += even.y[i] * odd.y[i] * grid.h * a;
+  return { energies: [even.energy, odd.energy], waves: [wave(even.y), wave(odd.y)], swing };
+}
+
+/** Half the distance between the wells of an unknown sample, nm. */
+export function unknownDoubleWell(rng: () => number): number {
+  rng(); // the first draw is strongly tied to the seed
+  return Math.round((0.3 + 0.12 * rng()) * 1000) / 1000;
 }
 
 /** Textbook wavefunctions, normalised, first lobe upwards. */

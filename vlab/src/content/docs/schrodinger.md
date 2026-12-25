@@ -1,6 +1,6 @@
 # One-Dimensional Schrödinger Equation with the Numerov Method
 
-*The lab solves the Schrödinger equation for an electron in the three standard systems of a first course: the infinite square well, the harmonic oscillator and the hydrogen atom. Every energy and wavefunction is calculated numerically and shown beside the exact result.*
+*The lab solves the Schrödinger equation for an electron in the three standard systems of a first course: the infinite square well, the harmonic oscillator and the hydrogen atom. Every energy and wavefunction is calculated numerically and shown beside the exact result. A second experiment follows an electron that tunnels between two wells.*
 
 | System | Exact energy | Lowest state |
 |---|---|---|
@@ -617,7 +617,55 @@ $$
 - $u^2(r)$ is the probability of finding the electron per unit distance from the nucleus. For the ground state it peaks at the Bohr radius, $a_0=0.0529$ nm.
 - The levels crowd together towards $E=0$. Above that the electron is free.
 
-## 7. Reading the pictures
+## 7. Application IV: the double well and tunnelling
+
+### 7.1 Two wells and a barrier
+
+The second experiment of the lab puts one electron in the potential
+
+$$
+V(x)=V_0\left(\frac{x^2}{a^2}-1\right)^2 .
+$$
+
+It has two equal wells at $x=\pm a$ and a barrier of height $V_0$ between them. There is no simple exact solution, so here the numerical method is needed.
+
+The potential is symmetric, so every state is even or odd. The two lowest states look almost the same inside the wells. The even one, $\psi_0$, has the same sign in both, and the odd one, $\psi_1$, changes sign in the middle. Their energies differ by a small **splitting** $\Delta E=E_1-E_0$.
+
+### 7.2 The swing from well to well
+
+An electron released in the left well is in neither state. It is in the sum $(\psi_0+\psi_1)/\sqrt2$, whose two parts run out of step. The probability of finding it on the left is
+
+$$
+P_{\text{left}}(t)\approx\tfrac12+\tfrac12\cos\frac{\Delta E\,t}{\hbar},
+$$
+
+so it crosses the barrier and comes back in the time $T=h/\Delta E$, although its energy is below $V_0$. Measuring $T$ gives $\Delta E$. The ammonia molecule does the same: its nitrogen atom tunnels through the plane of the hydrogens.
+
+### 7.3 How the splitting depends on the barrier
+
+The wave decays inside the barrier. The semiclassical (WKB) exponent is
+
+$$
+S=\frac1\hbar\int_{-a}^{a}\sqrt{2mV(x)}\,dx=\frac{4a\sqrt{2mV_0}}{3\hbar}=6.83\,a\sqrt{V_0}\qquad(a\text{ in nm},\ V_0\text{ in eV}),
+$$
+
+and the splitting for a high barrier is
+
+$$
+\Delta E\approx2\hbar\omega\sqrt{\frac{6S}{\pi}}\;e^{-S},\qquad \omega=\sqrt{\frac{8V_0}{ma^2}} .
+$$
+
+Since $\omega\propto\sqrt{V_0}$ and $\sqrt S\propto V_0^{1/4}$,
+
+$$
+\boxed{\ \ln\frac{\Delta E}{V_0^{3/4}}=\text{const}-6.83\,a\sqrt{V_0}\ }
+$$
+
+Plotted against $\sqrt{V_0}$ this is a straight line whose slope gives $a$. A plot of $\ln\Delta E$ alone also looks straight, but its slope contains the slow growth of $V_0^{3/4}$ and gives an $a$ that is about 15 to 22 % too small. **A straight line does not prove that the model behind it is right.**
+
+The formula leaves out terms of relative size $1/S$. In the range of this lab the slope then gives $a$ to about 3 %, always slightly too small. Include this in your uncertainty: it does not shrink when you take more readings.
+
+## 8. Reading the pictures
 
 - **All energy levels** draws the potential and each wavefunction at the height of its energy. The waves are scaled to fit between the levels, so compare their shapes there, not their heights.
 - **Wavefunction $\psi$** shows one state, normalised, with the exact wave as a broad band underneath. If the calculation is right, the line runs along the middle of the band.
@@ -633,7 +681,7 @@ For hydrogen the curves are $rR(r)$ and $(rR)^2$.
 
 **Why the spacings differ.** A state with higher energy has a shorter wavelength but may also have more room. In the well the room is fixed. In the oscillator it grows just fast enough to keep the spacing equal. In the atom it grows much faster, so the levels crowd together.
 
-## 8. Using this lab
+## 9. Using this lab
 
 1. Choose a system, set its size and the **highest n**, and press **Run**. The levels are solved one after another.
 2. Compare the calculated and exact energies of each state, and count its nodes.
@@ -641,8 +689,10 @@ For hydrogen the curves are $rR(r)$ and $(rR)^2$.
 4. Press **Record levels**, then plot $E$ against $n$, $n^2$ and $1/n^2$. Only one is straight.
 5. Change the size of the system and see how the energies respond: $1/L^2$, $\hbar\omega$ or $Z^2$.
 6. Switch to an **unknown system**. Measure its levels, decide which of the three it is, and find its $L$, $\hbar\omega$ or $Z$ from the slope.
+7. Choose **Tunnelling**. Run the double well at several barrier heights from 8 to 24 eV, record each splitting, and compare the two plots with the known $a$.
+8. Switch to an **unknown double well** and find its $a$ with an honest uncertainty.
 
-## 9. Numerical limitations
+## 10. Numerical limitations
 
 - The oscillator and the atom are cut off at a large but finite distance.
 - Integrating outwards through a forbidden region lets the growing solution creep in. The lab therefore comes in from both ends and joins the two pieces inside the well.
@@ -651,9 +701,9 @@ For hydrogen the curves are $rR(r)$ and $(rR)^2$.
 
 ---
 
-## 10. Convergence, error scaling and uncertainty
+## 11. Convergence, error scaling and uncertainty
 
-### 10.1 Expected order
+### 11.1 Expected order
 
 Eliminating the fourth-derivative term in Section 2 leaves a local truncation error of order $h^6$ per step. Accumulated over $N\sim1/h$ steps this gives a global error of order $h^4$, and an eigenvalue error of the same order:
 
@@ -665,7 +715,7 @@ $$
 
 A convergence check is the only way to know that the code actually achieves this. Agreement with an analytic eigenvalue at *one* grid shows that the answer is close; agreement with the correct *rate* shows that the method is implemented correctly.
 
-### 10.2 Measured convergence
+### 11.2 Measured convergence
 
 Relative energy error $\epsilon_E$ against the number of grid intervals $N$, obtained with a Numerov solver on the unit-width well ($L=1$) and on the oscillator ($\omega=1$):
 
@@ -684,7 +734,7 @@ Observations to be able to explain:
 1. **The ratio of successive errors is 16** for the well and for oscillator $n=3$, confirming $O(h^4)$.
 2. **Higher states need finer grids.** For $n=6$ the wavefunction has 5 nodes, so a given $h$ resolves fewer points per wavelength; at $N=25$ the error is a thousand times that of $n=1$. For the well the *absolute* error grows roughly as $n^{6}$ and the *relative* error as $n^{4}$ (the table shows a factor of about 1300 between $n=1$ and $n=6$, close to $6^4=1296$), because the neglected terms scale with the sixth derivative, $\psi^{(6)}\propto n^6$, while $E_n\propto n^2$.
 3. **The $n=0$ oscillator ratio is about 1.6 and then 10 and 14 before reaching 15.** At coarse grids a second, non-$h^4$ error is present. This is consistent with the finite domain and the finite tolerance of the root search, though the lab did not isolate which. It is a reminder not to read one run, or one ratio, as proof.
-### 10.3 Other error sources
+### 11.3 Other error sources
 
 | Source | Effect | How to test |
 |---|---|---|
@@ -693,7 +743,7 @@ Observations to be able to explain:
 | Outward-shooting instability | the growing solution contaminates the tail in the forbidden region | compare with shooting from both ends and matching at a turning point |
 | Round-off | negligible at these grids, but grows if $h$ is made extremely small | not an issue for $N\lesssim10^{5}$ |
 
-### 10.4 Richardson extrapolation
+### 11.4 Richardson extrapolation
 
 Because the error has the known form $Ch^4$, two runs give an improved estimate and an error bar without any analytic value. With $E(h)$ and $E(h/2)$,
 
@@ -705,13 +755,13 @@ $$
 
 This matters in practice: for a general potential there is no analytic answer, and the difference between two grids is the *only* uncertainty estimate available.
 
-### 10.5 Reporting
+### 11.5 Reporting
 
 Quote a result as $E_n = \ldots \pm \ldots$ where the uncertainty is the Richardson estimate (or the difference between the two finest grids), and state the grid, the domain and the bisection tolerance. A relative error against an analytic value is a validation of the code, not an uncertainty on a result you could not otherwise compute.
 
 ---
 
-## 11. Check your understanding
+## 12. Check your understanding
 
 1. In the lab's units, show that the well energies obey $E_n/E_1=n^2$ and that doubling $L$ divides every energy by 4. Check both with the lab.
 2. The harmonic-oscillator level spacing is $\omega$ for every pair of adjacent states, but the well spacing grows with $n$. What does this say about how each potential confines the particle?
@@ -725,3 +775,5 @@ Quote a result as $E_n = \ldots \pm \ldots$ where the uncertainty is the Richard
 10. Why does the oscillator have a lowest energy of $\hbar\omega/2$ and not zero? Does the infinite well also have a zero-point energy?
 11. An electron in a well has $E_1=0.376$ eV. How wide is the well, and what photon energy takes the electron from $n=1$ to $n=2$?
 12. Calculate the photon energy for $n=3\to2$ in hydrogen from your recorded levels. Is this light visible?
+13. In the double well, by what factor does the time for one swing change when the barrier rises from 8 to 16 eV at $a=0.36$ nm? Predict it from the formula, then check it with the lab.
+14. A proton is 1836 times heavier than an electron. What does that do to $S$, and why does tunnelling matter much less for atoms than for electrons?
