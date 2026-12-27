@@ -2,6 +2,7 @@
 #
 #   title, description, audience, url   required
 #   prerequisites                       optional; only where the source material states them
+#   new_tab                             optional: true opens the link in a new tab, for books and courses
 #   image, or image_from                the picture: an SVG in assets/media/, or a page of this
 #                                       site whose featured image to use
 
@@ -13,12 +14,14 @@ sections:
         description: From Newtonian breakdown to Lagrangian symmetries, Hamiltonian phase-space geometry, rigid-body rotations and special relativity.
         audience: B.Sc. (Hons.) / M.Sc.
         url: https://mavensgroup.github.io/physics/#/course/classical-mechanics
+        new_tab: true
         image: lectures/classical-mechanics.svg
 
       - title: Computational Physics with Fortran
         description: Why we compute, the anatomy of a program, branching, loops and arrays.
         audience: B.Sc. (Hons.) / M.Sc.
         url: https://mavensgroup.github.io/physics/#/course/fortran-2018
+        new_tab: true
         image: lectures/computational-physics.svg
 
   - title: Lecture Notes
@@ -29,6 +32,7 @@ sections:
         audience: M.Sc. project / PhD
         prerequisites: Basic quantum mechanics, thermodynamics and statistical mechanics, solid state physics, elementary linear algebra and differential equations.
         url: /dft-notes/
+        new_tab: true
         image_from: /lectures/2024-07-dft/
 
       - title: Monte Carlo Methods for Physicists
@@ -36,6 +40,7 @@ sections:
         audience: M.Sc. / PhD
         prerequisites: Undergraduate thermodynamics and statistical mechanics, elementary probability theory and linear algebra, basic Python.
         url: /mc-notes/
+        new_tab: true
         image_from: /lectures/2026-05-mc/
 
   - title: Guides

@@ -35,7 +35,7 @@
         {{ end }}
 
         <div class="mv-card-body">
-          <h3 class="mv-card-title"><a class="mv-card-link" href="{{ .url | relURL }}">{{ .title }}</a></h3>
+          <h3 class="mv-card-title"><a class="mv-card-link" href="{{ .url | relURL }}"{{ if .new_tab }} target="_blank" rel="noopener"{{ end }}>{{ .title }}</a></h3>
           <div class="mv-card-summary">{{ .description }}</div>
           {{ with .prerequisites }}
           <div class="mv-card-summary"><strong>Prerequisites:</strong> {{ . }}</div>
