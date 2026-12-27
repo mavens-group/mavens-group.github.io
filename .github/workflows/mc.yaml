@@ -12,9 +12,12 @@ on:
 permissions:
   contents: write
 
+# Every workflow that publishes to gh-pages shares this group, so they take turns.
+# "queue: max" keeps all of them waiting; by default a new one cancels the one already waiting.
 concurrency:
-  group: "mdbook-pages"
+  group: "gh-pages"
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy-mdbook:
