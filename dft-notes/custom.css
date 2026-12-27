@@ -278,3 +278,30 @@ html.coal div.proof,     html.navy div.proof,     html.ayu div.proof       { bac
 html.coal div.remark,    html.navy div.remark,    html.ayu div.remark      { background: rgba(176,125,98,0.14) !important; }
 html.coal div.assumption, html.navy div.assumption, html.ayu div.assumption { background: rgba(122,140,110,0.13) !important; }
 html.coal div.example,   html.navy div.example,   html.ayu div.example     { background: rgba(196,168,79,0.14) !important; }
+
+/* ========================================================================
+LINK BACK TO THE GROUP SITE (theme/header.hbs)
+======================================================================== */
+.lectures-link {
+  /* mdBook pulls the page up by the height of the menu bar; move the link back down into view */
+  position: relative;
+  top: var(--menu-bar-height);
+  z-index: 102;
+  padding: 0.4rem 0 0;
+  font-size: 1.4rem;
+  line-height: 1.6;
+}
+
+.lectures-link a { color: var(--links); }
+
+/* The cover fills the screen and has no menu bar: float the link over its corner */
+html:has(#cover-page) .lectures-link {
+  position: fixed;
+  top: 0.6rem;
+  left: 1.5rem;
+}
+html:has(#cover-page) .lectures-link a { color: inherit; }
+
+@media print {
+  .lectures-link { display: none; }
+}
