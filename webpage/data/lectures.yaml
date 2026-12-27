@@ -17,8 +17,8 @@ sections:
         new_tab: true
         image: lectures/classical-mechanics.svg
 
-      - title: Computational Physics with Fortran
-        description: Why we compute, the anatomy of a program, branching, loops and arrays.
+      - title: Computational Physics with Fortran 2018
+        description: Turn a physics problem into a working program. Plan the algorithm, write clear modern code, and judge how far to trust the numbers that come out.
         audience: B.Sc. (Hons.) / M.Sc.
         url: https://mavensgroup.github.io/physics/#/course/fortran-2018
         new_tab: true
