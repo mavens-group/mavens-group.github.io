@@ -2,8 +2,8 @@
 #
 #   title, description, audience, url   required
 #   prerequisites                       optional; only where the source material states them
-#   image                               optional: an SVG in assets/media/. Without it, the card
-#                                       shows the featured image of the page at `url`.
+#   image, or image_from                the picture: an SVG in assets/media/, or a page of this
+#                                       site whose featured image to use
 
 sections:
   - title: Courses
@@ -28,13 +28,15 @@ sections:
         description: The Hohenberg–Kohn theorems, the Kohn–Sham equations, and how to run practical electronic-structure calculations using VASP and Quantum ESPRESSO.
         audience: M.Sc. project / PhD
         prerequisites: Basic quantum mechanics, thermodynamics and statistical mechanics, solid state physics, elementary linear algebra and differential equations.
-        url: /lectures/2024-07-dft/
+        url: /dft-notes/
+        image_from: /lectures/2024-07-dft/
 
       - title: Monte Carlo Methods for Physicists
         description: Sampling, MCMC, the Metropolis algorithm, the Ising and Heisenberg models, kinetic Monte Carlo and free energy methods, through hands-on Python labs.
         audience: M.Sc. / PhD
         prerequisites: Undergraduate thermodynamics and statistical mechanics, elementary probability theory and linear algebra, basic Python.
-        url: /lectures/2026-05-mc/
+        url: /mc-notes/
+        image_from: /lectures/2026-05-mc/
 
   - title: Guides
     items:

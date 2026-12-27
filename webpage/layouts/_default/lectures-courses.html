@@ -22,13 +22,15 @@
           {{ else }}
             {{ errorf "data/lectures.yaml: no image assets/media/%s" .image }}
           {{ end }}
-        {{ else }}
-          {{ with site.GetPage .url }}
+        {{ else if .image_from }}
+          {{ with site.GetPage .image_from }}
             {{ $anchor := .Params.image.focal_point | default "Smart" }}
             {{ with partial "blox-core/functions/get_featured_image.html" . }}
               {{ $image := (.Fill (printf "808x455 %s" $anchor)).Process "webp" }}
               <img class="mv-card-img" src="{{ $image.RelPermalink }}" height="{{ $image.Height }}" width="{{ $image.Width }}" alt="" loading="lazy">
             {{ end }}
+          {{ else }}
+            {{ errorf "data/lectures.yaml: no page %s" .image_from }}
           {{ end }}
         {{ end }}
 
