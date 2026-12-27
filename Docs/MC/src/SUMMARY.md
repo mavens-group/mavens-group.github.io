@@ -1,7 +1,7 @@
 # Summary
 
-<!-- [Introduction](./intro.md) -->
 [Cover](README.md)
+[Introduction](./intro.md)
 ---
 
 # Course Chapters

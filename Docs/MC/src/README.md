@@ -8,5 +8,5 @@
 <p><a href="https://mavens-group.github.io/">The Mavens Group</a></p>
 <p class="version">v0.1.0 (2026)</p>
 </div>
-<a href="ch01_foundations.md" class="cover-button">Get Started</a>
+<a href="intro.md" class="cover-button">Get Started</a>
 </div>
