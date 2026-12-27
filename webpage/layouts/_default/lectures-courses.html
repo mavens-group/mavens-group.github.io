@@ -1,0 +1,50 @@
+{{- define "main" -}}
+
+{{/* Lectures & Courses: sections of cards from data/lectures.yaml, with the
+     card styles of layouts/partials/views/card.html. Entries can point to
+     other sites, so this is not a list of the section's own pages. */}}
+
+{{ partial "page_header.html" . }}
+
+<div class="universal-wrapper mv-courses">
+  {{ range hugo.Data.lectures.sections }}
+  {{ $id := anchorize .title }}
+  <section aria-labelledby="{{ $id }}">
+    <h2 class="mv-pub-year-title" id="{{ $id }}">{{ .title }}</h2>
+    {{ with .subtitle }}<p class="section-lede">{{ . }}</p>{{ end }}
+
+    <div class="mv-list mv-list--card">
+      {{ range .items }}
+      <article class="card-simple view-card mv-card">
+        {{ if .image }}
+          {{ with resources.Get (path.Join "media" .image) }}
+          <div class="mv-card-img mv-card-fig mv-cover" aria-hidden="true">{{ .Content | safeHTML }}</div>
+          {{ else }}
+            {{ errorf "data/lectures.yaml: no image assets/media/%s" .image }}
+          {{ end }}
+        {{ else }}
+          {{ with site.GetPage .url }}
+            {{ $anchor := .Params.image.focal_point | default "Smart" }}
+            {{ with partial "blox-core/functions/get_featured_image.html" . }}
+              {{ $image := (.Fill (printf "808x455 %s" $anchor)).Process "webp" }}
+              <img class="mv-card-img" src="{{ $image.RelPermalink }}" height="{{ $image.Height }}" width="{{ $image.Width }}" alt="" loading="lazy">
+            {{ end }}
+          {{ end }}
+        {{ end }}
+
+        <div class="mv-card-body">
+          <h3 class="mv-card-title"><a class="mv-card-link" href="{{ .url | relURL }}">{{ .title }}</a></h3>
+          <div class="mv-card-summary">{{ .description }}</div>
+          {{ with .prerequisites }}
+          <div class="mv-card-summary"><strong>Prerequisites:</strong> {{ . }}</div>
+          {{ end }}
+          <span class="mv-talk-badge mv-card-audience">{{ .audience }}</span>
+        </div>
+      </article>
+      {{ end }}
+    </div>
+  </section>
+  {{ end }}
+</div>
+
+{{- end -}}

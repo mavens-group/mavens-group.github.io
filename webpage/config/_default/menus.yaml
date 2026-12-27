@@ -32,22 +32,18 @@ main:
     weight: 45
   - name: Resources
     weight: 50
-  - name: Physics Courses
-    url: https://mavensgroup.github.io/physics/
-    parent: Resources
-    weight: 1
-  - name: Research Lectures
+  - name: Lectures & Courses
     url: lectures
     parent: Resources
-    weight: 2
+    weight: 1
   - name: Virtual Lab
     url: /vlab/
     parent: Resources
-    weight: 3
+    weight: 2
   - name: Software
     url: software
     parent: Resources
-    weight: 4
+    weight: 3
   - name: News
     url: news
     weight: 60

@@ -1361,6 +1361,33 @@ body.dark .mv-hero-img-dark  { display: block; }
   .mv-card { transition: none; }
 }
 
+/* Lectures & Courses (layouts/_default/lectures-courses.html): the cards above,
+   grouped in sections, each with an audience tag along the bottom edge */
+.mv-courses {
+  section + section { margin-top: 2.5rem; }
+  .section-lede { margin-top: 0.5rem; }
+  .mv-list--card { margin-top: 1rem; }
+  .mv-card { border: 1px solid color-mix(in srgb, var(--m-outline) 35%, transparent); }
+  .mv-card-body { flex: 1; }
+  .mv-card-audience { align-self: flex-start; margin-top: auto; }
+}
+
+/* Line-art covers (assets/media/lectures/*.svg), coloured by the role of each path */
+.mv-cover path {
+  fill: none;
+  stroke: var(--m-on-surface);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+
+  &[data-role="secondary"],
+  &[data-role="accent"] { stroke: var(--m-outline); }
+  &[data-role="accent"] { stroke-dasharray: 4 4; }
+  &[data-role="body"] { fill: var(--fig-bg); }
+  &[data-role="node"] { stroke: var(--m-outline); stroke-width: 0.75; }
+  &[data-role="lit"] { stroke: var(--m-primary); fill: var(--m-primary); fill-opacity: 0.3; }
+}
+
 .mv-list--compact {
   margin: 1.5rem 0 2rem;
 

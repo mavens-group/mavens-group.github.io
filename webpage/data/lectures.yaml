@@ -1,0 +1,45 @@
+# The Lectures & Courses page (/lectures/). To add an entry, copy one below and edit it.
+#
+#   title, description, audience, url   required
+#   prerequisites                       optional; only where the source material states them
+#   image                               optional: an SVG in assets/media/. Without it, the card
+#                                       shows the featured image of the page at `url`.
+
+sections:
+  - title: Courses
+    subtitle: Notes, demonstrations, workbenches and practice questions
+    items:
+      - title: Classical Mechanics
+        description: From Newtonian breakdown to Lagrangian symmetries, Hamiltonian phase-space geometry, rigid-body rotations and special relativity.
+        audience: B.Sc. (Hons.) / M.Sc.
+        url: https://mavensgroup.github.io/physics/#/course/classical-mechanics
+        image: lectures/classical-mechanics.svg
+
+      - title: Computational Physics with Fortran
+        description: Why we compute, the anatomy of a program, branching, loops and arrays.
+        audience: B.Sc. (Hons.) / M.Sc.
+        url: https://mavensgroup.github.io/physics/#/course/fortran-2018
+        image: lectures/computational-physics.svg
+
+  - title: Lecture Notes
+    subtitle: Online books to read at your own pace
+    items:
+      - title: Density Functional Theory
+        description: The Hohenberg–Kohn theorems, the Kohn–Sham equations, and how to run practical electronic-structure calculations using VASP and Quantum ESPRESSO.
+        audience: M.Sc. project / PhD
+        prerequisites: Basic quantum mechanics, thermodynamics and statistical mechanics, solid state physics, elementary linear algebra and differential equations.
+        url: /lectures/2024-07-dft/
+
+      - title: Monte Carlo Methods for Physicists
+        description: Sampling, MCMC, the Metropolis algorithm, the Ising and Heisenberg models, kinetic Monte Carlo and free energy methods, through hands-on Python labs.
+        audience: M.Sc. / PhD
+        prerequisites: Undergraduate thermodynamics and statistical mechanics, elementary probability theory and linear algebra, basic Python.
+        url: /lectures/2026-05-mc/
+
+  - title: Guides
+    items:
+      - title: PBS job submission
+        description: A tutorial on submitting jobs to clusters and supercomputers with PBS.
+        audience: New group members, HPC users
+        url: /lectures/2024-07-pbs/
+        image: lectures/pbs.svg
