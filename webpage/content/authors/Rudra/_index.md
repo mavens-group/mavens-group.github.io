@@ -102,4 +102,4 @@ Rudra Banerjee leads the **M**aterials **A**dvancing a **V**iable **EN**ergy fut
 
 The group treats random alloys with the coherent potential approximation and individual defects with density functional theory, computes magnetic exchange interactions and ordering temperatures from first principles, and uses interpretable machine learning when there are too many compositions to compute. Its systems include disordered Heusler and FeRh alloys, vacancy-doped two-dimensional materials, oxygen-deficient ceria and Janus MXenes.
 
-Beyond research, he teaches classical mechanics, mathematical methods, computational physics, and graduate-level computational materials science, having developed open graduate monographs on [Density Functional Theory](/lectures/2024-07-dft/) and [Monte Carlo methods](/lectures/2026-05-mc/) for PhD coursework.
+Beyond research, he teaches classical mechanics, mathematical methods, computational physics, and graduate-level computational materials science, having developed open graduate monographs on [Density Functional Theory](/dft-notes/) and [Monte Carlo methods](/mc-notes/) for PhD coursework.
